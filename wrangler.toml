@@ -1,0 +1,16 @@
+name = "flub"
+compatibility_date = "2024-03-20"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = ".vercel/output/static"
+
+# [d1_databases]
+# binding = "DB"
+# database_name = "flub_db"
+# database_id = "..."
+
+# [[r2_buckets]]
+# binding = "BUCKET"
+# bucket_name = "flub-assets"
+
+# [durable_objects]
+# bindings = [{name = "CHAT_ROOM", class_name = "ChatRoom"}]
