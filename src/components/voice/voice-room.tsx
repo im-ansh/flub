@@ -109,7 +109,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
       sendVoiceSignaling({ type: "offer", targetUserId: newUserId, userId: currentUser.id, offer });
     };
 
-    voiceRoomParticipants.forEach(p => {
+    (voiceRoomParticipants || []).forEach(p => {
       if (p.userId !== currentUser.id && !peersRef.current[p.userId]) {
         initiateCall(p.userId);
       }
@@ -192,7 +192,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
             </div>
 
             {/* Other participants */}
-            {voiceRoomParticipants.filter(p => p.userId !== currentUser.id).map((p) => {
+            {(voiceRoomParticipants || []).filter(p => p.userId !== currentUser.id).map((p) => {
               const hasStream = !!remoteStreams[p.userId];
               return (
                 <div key={p.userId} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${hasStream ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>

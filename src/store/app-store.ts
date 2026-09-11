@@ -639,7 +639,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       try {
         const msg = JSON.parse(event.data);
         if (msg.type === 'room-state') {
-          set({ voiceRoomParticipants: msg.participants });
+          set({ voiceRoomParticipants: msg.participants || [] });
         } else if (msg.type === 'peer-joined') {
           const current = get().voiceRoomParticipants;
           if (!current.find(p => p.userId === msg.userId)) {
