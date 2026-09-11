@@ -323,11 +323,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
-          const currentMsgs = get().messages[channelId] || [];
-          if (!currentMsgs.find((m) => m.id === msg.id)) {
+          if (msg.id && msg.content !== undefined) {
+            const currentMsgs = get().messages[channelId] || [];
+            if (!currentMsgs.find((m) => m.id === msg.id)) {
             set((s) => ({
               messages: { ...s.messages, [channelId]: [...(s.messages[channelId] || []), msg] },
             }));
+          }
           }
         } catch (e) {}
       };
@@ -592,11 +594,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
-          const currentMsgs = get().roomMessages[roomId] || [];
-          if (!currentMsgs.find((m) => m.id === msg.id)) {
+          if (msg.id && msg.content !== undefined) {
+            const currentMsgs = get().roomMessages[roomId] || [];
+            if (!currentMsgs.find((m) => m.id === msg.id)) {
             set((s) => ({
               roomMessages: { ...s.roomMessages, [roomId]: [...(s.roomMessages[roomId] || []), msg] },
             }));
+          }
           }
         } catch (e) {}
       };
