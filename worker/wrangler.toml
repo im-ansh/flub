@@ -1,7 +1,6 @@
 name = "flub-api"
 main = "src/index.ts"
 compatibility_date = "2024-03-20"
-
 account_id = "1d98e4c828e80b928193651939557b1c"
 
 [[d1_databases]]
@@ -14,14 +13,10 @@ migrations_dir = "src/db/migrations"
 binding = "BUCKET"
 bucket_name = "flub-assets"
 
-[durable_objects]
-bindings = [
-  { name = "CHAT_ROOM", class_name = "ChatRoom" }
-]
+[[durable_objects.bindings]]
+name = "CHAT_ROOM"
+class_name = "ChatRoom"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["ChatRoom"]
-
-
-
+new_sqlite_classes = [ "ChatRoom" ]
