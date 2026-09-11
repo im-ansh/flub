@@ -193,6 +193,7 @@ interface AppState {
   fetchVoiceRooms: (serverId: string) => Promise<void>;
   voiceRoomWs: WebSocket | null;
   voiceRoomParticipants: any[];
+  localPeerId: string | null;
   connectVoiceRoomWebSocket: (roomId: string) => void;
   sendVoiceSignaling: (message: any) => void;
   disconnectVoiceRoom: () => void;
@@ -239,6 +240,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceRooms: [],
   voiceRoomWs: null,
   voiceRoomParticipants: [],
+  localPeerId: null,
 
   fetchServers: async () => {
     try {
@@ -637,7 +639,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     
     const user = get().currentUser;
     const wsUrl = API_URL.replace('http://', 'ws://').replace('https://', 'wss://');
-    const ws = new WebSocket(`${wsUrl}/ws/room/${roomId}?userId=${user.id}&userName=${encodeURIComponent(user.name)}`);
+    const peerId = Math.random().toString(36).slice(2, 12);
+    set({ localPeerId: peerId });
+    const ws = new WebSocket(`${wsUrl}/ws/room/${roomId}?userId=${user.id}&userName=${encodeURIComponent(user.name)}&peerId=${peerId}`);
     
     ws.onmessage = (event) => {
       try {
@@ -646,11 +650,11 @@ export const useAppStore = create<AppState>((set, get) => ({
           set({ voiceRoomParticipants: msg.participants || [] });
         } else if (msg.type === 'peer-joined') {
           const current = get().voiceRoomParticipants;
-          if (!current.find(p => p.userId === msg.userId)) {
+          if (!current.find(p => p.peerId === msg.peerId)) {
             set({ voiceRoomParticipants: [...current, msg] });
           }
         } else if (msg.type === 'peer-left') {
-          set({ voiceRoomParticipants: get().voiceRoomParticipants.filter(p => p.userId !== msg.userId) });
+          set({ voiceRoomParticipants: get().voiceRoomParticipants.filter(p => p.peerId !== msg.peerId) });
         } else if (['offer', 'answer', 'ice-candidate'].includes(msg.type)) {
           window.dispatchEvent(new CustomEvent('voice-signaling', { detail: msg }));
         }

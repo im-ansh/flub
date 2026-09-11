@@ -5,7 +5,7 @@ import { ArrowLeft, Mic, MicOff, Headphones, LogOut } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 
 export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () => void }) {
-  const { currentUser, voiceRoomParticipants, connectVoiceRoomWebSocket, sendVoiceSignaling, disconnectVoiceRoom } = useAppStore();
+  const { currentUser, voiceRoomParticipants, localPeerId, connectVoiceRoomWebSocket, sendVoiceSignaling, disconnectVoiceRoom } = useAppStore();
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   
@@ -21,14 +21,14 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
     ]
   };
 
-  const createPeerConnection = useCallback((targetUserId: string) => {
+  const createPeerConnection = useCallback((targetPeerId: string) => {
     const pc = new RTCPeerConnection(ICE_SERVERS);
     
     pc.onicecandidate = (event) => {
       if (event.candidate) {
         sendVoiceSignaling({
           type: "ice-candidate",
-          targetUserId,
+          targetPeerId,
           userId: currentUser.id,
           candidate: event.candidate
         });
@@ -36,7 +36,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
     };
 
     pc.ontrack = (event) => {
-      setRemoteStreams(prev => ({ ...prev, [targetUserId]: event.streams[0] }));
+      setRemoteStreams(prev => ({ ...prev, [targetPeerId]: event.streams[0] }));
     };
 
     if (localStreamRef.current) {
@@ -45,7 +45,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
       });
     }
 
-    peersRef.current[targetUserId] = pc;
+    peersRef.current[targetPeerId] = pc;
     return pc;
   }, [currentUser.id, sendVoiceSignaling]);
 
@@ -76,16 +76,16 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
   useEffect(() => {
     const handleSignaling = async (e: Event) => {
       const msg = (e as CustomEvent).detail;
-      if (msg.targetUserId !== currentUser.id) return; // Not for me
+      if (msg.targetPeerId !== localPeerId) return; // Not for me
 
-      let pc = peersRef.current[msg.userId];
+      let pc = peersRef.current[msg.peerId];
 
       if (msg.type === "offer") {
-        if (!pc) pc = createPeerConnection(msg.userId);
+        if (!pc) pc = createPeerConnection(msg.peerId);
         await pc.setRemoteDescription(new RTCSessionDescription(msg.offer));
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        sendVoiceSignaling({ type: "answer", targetUserId: msg.userId, userId: currentUser.id, answer });
+        sendVoiceSignaling({ type: "answer", targetPeerId: msg.peerId, peerId: localPeerId, userId: currentUser.id, answer });
       } 
       else if (msg.type === "answer") {
         if (pc) await pc.setRemoteDescription(new RTCSessionDescription(msg.answer));
@@ -101,28 +101,30 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
 
   // When a new peer joins, we create an offer
   useEffect(() => {
-    const initiateCall = async (newUserId: string) => {
-      if (peersRef.current[newUserId]) return; // Already have connection
-      const pc = createPeerConnection(newUserId);
+    const initiateCall = async (newPeerId: string) => {
+      if (peersRef.current[newPeerId]) return; // Already have connection
+      const pc = createPeerConnection(newPeerId);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      sendVoiceSignaling({ type: "offer", targetUserId: newUserId, userId: currentUser.id, offer });
+      sendVoiceSignaling({ type: "offer", targetPeerId: newPeerId, peerId: localPeerId, userId: currentUser.id, offer });
     };
 
     (voiceRoomParticipants || []).forEach(p => {
-      if (p.userId !== currentUser.id && !peersRef.current[p.userId]) {
-        initiateCall(p.userId);
+      if (p.peerId !== localPeerId && !peersRef.current[p.peerId]) {
+        if (localPeerId && p.peerId && localPeerId > p.peerId) {
+          initiateCall(p.peerId);
+        }
       }
     });
     
     // Cleanup peers that left
-    Object.keys(peersRef.current).forEach(userId => {
-      if (!voiceRoomParticipants.find(p => p.userId === userId)) {
-        peersRef.current[userId].close();
-        delete peersRef.current[userId];
+    Object.keys(peersRef.current).forEach(peerId => {
+      if (!voiceRoomParticipants.find(p => p.peerId === peerId)) {
+        peersRef.current[peerId].close();
+        delete peersRef.current[peerId];
         setRemoteStreams(prev => {
           const next = { ...prev };
-          delete next[userId];
+          delete next[peerId];
           return next;
         });
       }
@@ -131,8 +133,8 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
 
   // Handle audio attachment
   useEffect(() => {
-    Object.entries(remoteStreams).forEach(([userId, stream]) => {
-      const audioEl = audioRefs.current[userId];
+    Object.entries(remoteStreams).forEach(([peerId, stream]) => {
+      const audioEl = audioRefs.current[peerId];
       if (audioEl && audioEl.srcObject !== stream) {
         audioEl.srcObject = stream;
       }
@@ -151,10 +153,10 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
   return (
     <div className="flex-1 flex flex-col bg-background h-full">
       {/* Hidden audio elements for remote streams */}
-      {Object.entries(remoteStreams).map(([userId]) => (
+      {Object.entries(remoteStreams).map(([peerId]) => (
         <audio
-          key={userId}
-          ref={el => { if (el) audioRefs.current[userId] = el; }}
+          key={peerId}
+          ref={el => { if (el) audioRefs.current[peerId] = el; }}
           autoPlay
           muted={isDeafened}
         />
@@ -192,10 +194,10 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
             </div>
 
             {/* Other participants */}
-            {(voiceRoomParticipants || []).filter(p => p.userId !== currentUser.id).map((p) => {
-              const hasStream = !!remoteStreams[p.userId];
+            {(voiceRoomParticipants || []).filter(p => p.peerId !== localPeerId).map((p) => {
+              const hasStream = !!remoteStreams[p.peerId];
               return (
-                <div key={p.userId} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${hasStream ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>
+                <div key={p.peerId} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${hasStream ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>
                   <div className="w-16 h-16 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-2xl mb-2">
                     {p.userName ? p.userName.charAt(0).toUpperCase() : "?"}
                   </div>

@@ -17,18 +17,19 @@ export class ChatRoom extends DurableObject {
     const url = new URL(request.url);
     const userId = url.searchParams.get('userId') || 'anonymous';
     const userName = url.searchParams.get('userName') || 'User';
+    const peerId = url.searchParams.get('peerId') || crypto.randomUUID();
 
     const [client, server] = Object.values(new WebSocketPair());
 
     this.ctx.acceptWebSocket(server);
-    this.sessions.set(server, { userId, userName });
+    this.sessions.set(server, { userId, userName, peerId });
 
     // Send existing participants to the new user
-    const existingParticipants = Array.from(this.sessions.values()).filter(p => p.userId !== userId);
+    const existingParticipants = Array.from(this.sessions.values()).filter(p => p.peerId !== peerId);
     server.send(JSON.stringify({ type: 'room-state', participants: existingParticipants }));
 
     // Broadcast that a new peer joined
-    this.broadcast(JSON.stringify({ type: 'peer-joined', userId, userName }), server);
+    this.broadcast(JSON.stringify({ type: 'peer-joined', userId, userName, peerId }), server);
 
     return new Response(null, {
       status: 101,
@@ -70,7 +71,7 @@ export class ChatRoom extends DurableObject {
   private handleLeave(ws: WebSocket) {
     const meta = this.sessions.get(ws);
     if (meta) {
-      this.broadcast(JSON.stringify({ type: 'peer-left', userId: meta.userId }));
+      this.broadcast(JSON.stringify({ type: 'peer-left', peerId: meta.peerId, userId: meta.userId }));
     }
     this.sessions.delete(ws);
   }
