@@ -638,7 +638,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
-        if (msg.type === 'peer-joined') {
+        if (msg.type === 'room-state') {
+          set({ voiceRoomParticipants: msg.participants });
+        } else if (msg.type === 'peer-joined') {
           const current = get().voiceRoomParticipants;
           if (!current.find(p => p.userId === msg.userId)) {
             set({ voiceRoomParticipants: [...current, msg] });

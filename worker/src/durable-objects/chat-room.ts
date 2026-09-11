@@ -23,6 +23,10 @@ export class ChatRoom extends DurableObject {
     this.ctx.acceptWebSocket(server);
     this.sessions.set(server, { userId, userName });
 
+    // Send existing participants to the new user
+    const existingParticipants = Array.from(this.sessions.values()).filter(p => p.userId !== userId);
+    server.send(JSON.stringify({ type: 'room-state', participants: existingParticipants }));
+
     // Broadcast that a new peer joined
     this.broadcast(JSON.stringify({ type: 'peer-joined', userId, userName }), server);
 
