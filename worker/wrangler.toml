@@ -20,3 +20,6 @@ class_name = "ChatRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = [ "ChatRoom" ]
+
+TURN_KEY_ID = "40395d4420d1fde1c95be67fce6f7007"
+TURN_API_TOKEN = "93675b492095909076c1a7c1e1b2ad89ca5c24f5c5a478eb62c27b8f6fbdb8e4"

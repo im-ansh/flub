@@ -8,6 +8,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
   const { currentUser, voiceRoomParticipants, localPeerId, connectVoiceRoomWebSocket, sendVoiceSignaling, disconnectVoiceRoom } = useAppStore();
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
+  const [iceServers, setIceServers] = useState<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
   
   const localStreamRef = useRef<MediaStream | null>(null);
   const peersRef = useRef<Record<string, RTCPeerConnection>>({});
@@ -16,9 +17,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   
   const ICE_SERVERS = {
-    iceServers: [
-      { urls: "stun:stun.l.google.com:19302" }
-    ]
+    iceServers
   };
 
   const createPeerConnection = useCallback((targetPeerId: string) => {
@@ -47,20 +46,34 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
 
     peersRef.current[targetPeerId] = pc;
     return pc;
-  }, [currentUser.id, sendVoiceSignaling]);
+  }, [currentUser.id, sendVoiceSignaling, iceServers]);
 
   useEffect(() => {
-    // 1. Get local audio
-    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-      .then(stream => {
-        localStreamRef.current = stream;
-        // 2. Connect to signaling server
-        connectVoiceRoomWebSocket(room.id);
+    // 1. Fetch ICE Servers (TURN)
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+    fetch(API_URL + "/api/turn")
+      .then(res => res.json())
+      .then(data => {
+        if (data.iceServers) {
+           // Handle array or object
+           const servers = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
+           setIceServers(servers);
+        }
       })
-      .catch(err => {
-        console.error("Failed to get microphone", err);
-        alert("Microphone access is required for voice rooms.");
-        onLeave();
+      .catch(e => console.warn("TURN fetch failed", e))
+      .finally(() => {
+        // 2. Get local audio
+        navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+          .then(stream => {
+            localStreamRef.current = stream;
+            // 3. Connect to signaling server
+            connectVoiceRoomWebSocket(room.id);
+          })
+          .catch(err => {
+            console.error("Failed to get microphone", err);
+            alert("Microphone access is required for voice rooms.");
+            onLeave();
+          });
       });
 
     return () => {

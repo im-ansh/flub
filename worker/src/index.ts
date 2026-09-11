@@ -11,6 +11,8 @@ type Bindings = {
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_REALTIME_KIT_ID?: string;
+  TURN_KEY_ID?: string;
+  TURN_API_TOKEN?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -18,6 +20,30 @@ const app = new Hono<{ Bindings: Bindings }>();
 app.use("*", cors());
 
 app.get("/", (c) => c.text("Flub API is running!"));
+
+// --------------------------------------------------------
+// TURN Configuration
+// --------------------------------------------------------
+app.get("/api/turn", async (c) => {
+  if (!c.env.TURN_KEY_ID || !c.env.TURN_API_TOKEN) {
+    return c.json({ error: "TURN credentials not configured" }, 500);
+  }
+  try {
+    const res = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/" + c.env.TURN_KEY_ID + "/credentials/generate", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + c.env.TURN_API_TOKEN,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ ttl: 86400 })
+    });
+    if (!res.ok) throw new Error("Failed to generate TURN credentials");
+    const data = await res.json();
+    return c.json(data);
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
 
 // --------------------------------------------------------
 // Servers & Channels
