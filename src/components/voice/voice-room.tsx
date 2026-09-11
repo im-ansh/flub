@@ -28,6 +28,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
         sendVoiceSignaling({
           type: "ice-candidate",
           targetPeerId,
+          peerId: localPeerId,
           userId: currentUser.id,
           candidate: event.candidate
         });
@@ -46,7 +47,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
 
     peersRef.current[targetPeerId] = pc;
     return pc;
-  }, [currentUser.id, sendVoiceSignaling, iceServers]);
+  }, [currentUser.id, localPeerId, sendVoiceSignaling, iceServers]);
 
   useEffect(() => {
     // 1. Fetch ICE Servers (TURN)
