@@ -11,23 +11,24 @@ export function ServersSidebar() {
   const { servers, activeServerId, setActiveServer, setCreateServerModalOpen } = useAppStore()
 
   return (
-    <div className="w-[72px] bg-zinc-950 flex flex-col items-center py-3 gap-2 shrink-0 h-full overflow-y-auto [&::-webkit-scrollbar]:hidden">
+    <div className="w-[60px] bg-zinc-950 flex flex-col items-center py-2 gap-1.5 shrink-0 h-full overflow-y-auto [&::-webkit-scrollbar]:hidden">
       {/* Home Button */}
       <Tooltip>
-        <TooltipTrigger>
-          <div className="group relative flex items-center justify-center cursor-pointer w-full" onClick={() => setActiveServer(null)}>
+        <TooltipTrigger
+          className="group relative flex items-center justify-center cursor-pointer w-full"
+          onClick={() => setActiveServer(null)}
+        >
             <div className={cn(
               "absolute left-0 w-1 bg-white rounded-r-full transition-all duration-200",
-              activeServerId === null ? "h-10 scale-100" : "h-5 scale-0 group-hover:scale-100"
+              activeServerId === null ? "h-8 scale-100" : "h-4 scale-0 group-hover:scale-100"
             )} />
             <div className={cn(
-              "h-12 w-12 flex items-center justify-center transition-all duration-200 cursor-pointer",
+              "h-10 w-10 flex items-center justify-center transition-all duration-200 cursor-pointer",
               activeServerId === null
-                ? "rounded-[16px] bg-indigo-500 text-white"
-                : "rounded-[24px] bg-zinc-800 text-zinc-300 hover:rounded-[16px] hover:bg-indigo-500 hover:text-white"
+                ? "rounded-[12px] bg-indigo-500 text-white"
+                : "rounded-[20px] bg-zinc-800 text-zinc-300 hover:rounded-[12px] hover:bg-indigo-500 hover:text-white"
             )}>
-              <Home className="h-6 w-6" />
-            </div>
+              <Home className="h-5 w-5" />
           </div>
         </TooltipTrigger>
         <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold">
@@ -40,25 +41,23 @@ export function ServersSidebar() {
       {/* Server Icons */}
       {servers.map((server) => (
         <Tooltip key={server.id}>
-          <TooltipTrigger>
-            <div
-              className="group relative flex items-center justify-center cursor-pointer w-full"
-              onClick={() => setActiveServer(server.id)}
-            >
+          <TooltipTrigger
+            className="group relative flex items-center justify-center cursor-pointer w-full"
+            onClick={() => setActiveServer(server.id)}
+          >
               <div className={cn(
                 "absolute left-0 w-1 bg-white rounded-r-full transition-all duration-200",
-                activeServerId === server.id ? "h-10 scale-100" : "h-5 scale-0 group-hover:scale-100"
+                activeServerId === server.id ? "h-8 scale-100" : "h-4 scale-0 group-hover:scale-100"
               )} />
               <Avatar className={cn(
-                "h-12 w-12 transition-all duration-200",
-                activeServerId === server.id ? "rounded-[16px]" : "rounded-[24px] hover:rounded-[16px]"
+                "h-10 w-10 transition-all duration-200",
+                activeServerId === server.id ? "rounded-[12px]" : "rounded-[20px] hover:rounded-[12px]"
               )}>
-                <AvatarImage src={server.icon} />
-                <AvatarFallback className="bg-zinc-800 text-zinc-300 font-semibold text-sm">
+                <AvatarImage src={server.icon || undefined} />
+                <AvatarFallback className="bg-zinc-800 text-zinc-300 font-semibold text-xs">
                   {server.name.slice(0, 2).toUpperCase()}
                 </AvatarFallback>
-              </Avatar>
-            </div>
+            </Avatar>
           </TooltipTrigger>
           <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold">
             {server.name}
@@ -68,17 +67,15 @@ export function ServersSidebar() {
 
       {/* Add Server Button */}
       <Tooltip>
-        <TooltipTrigger>
-          <div
-            className="group relative flex items-center justify-center cursor-pointer mt-1 w-full"
-            onClick={() => setCreateServerModalOpen(true)}
-          >
+        <TooltipTrigger
+          className="group relative flex items-center justify-center cursor-pointer mt-1 w-full"
+          onClick={() => setCreateServerModalOpen(true)}
+        >
             <div className={cn(
-              "h-12 w-12 flex items-center justify-center rounded-[24px] bg-zinc-800 transition-all duration-200",
-              "hover:rounded-[16px] hover:bg-emerald-600 text-emerald-400 hover:text-white"
+              "h-10 w-10 flex items-center justify-center rounded-[20px] bg-zinc-800 transition-all duration-200",
+              "hover:rounded-[12px] hover:bg-emerald-600 text-emerald-400 hover:text-white"
             )}>
-              <Plus className="h-6 w-6" />
-            </div>
+              <Plus className="h-5 w-5" />
           </div>
         </TooltipTrigger>
         <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold">

@@ -1,0 +1,243 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { ChatRoom } from "./durable-objects/chat-room";
+
+export { ChatRoom };
+
+type Bindings = {
+  DB: D1Database;
+  BUCKET: R2Bucket;
+  CHAT_ROOM: DurableObjectNamespace;
+  CLOUDFLARE_API_TOKEN?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_REALTIME_KIT_ID?: string;
+};
+
+const app = new Hono<{ Bindings: Bindings }>();
+
+app.use("*", cors());
+
+app.get("/", (c) => c.text("Flub API is running!"));
+
+// --------------------------------------------------------
+// Servers & Channels
+// --------------------------------------------------------
+
+app.get("/api/servers", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT * FROM servers ORDER BY created_at DESC").all();
+  return c.json(results);
+});
+
+app.post("/api/servers", async (c) => {
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  const channelId = crypto.randomUUID();
+
+  await c.env.DB.prepare("INSERT INTO servers (id, name, icon) VALUES (?, ?, ?)").bind(id, body.name, body.icon || null).run();
+  await c.env.DB.prepare("INSERT INTO channels (id, server_id, name, type) VALUES (?, ?, ?, ?)").bind(channelId, id, "general", "text").run();
+
+  // Auto-add creator to server
+  if (body.creatorId) {
+    await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(body.creatorId, body.creatorName || "Creator").run();
+    await c.env.DB.prepare("INSERT INTO server_members (server_id, user_id, role) VALUES (?, ?, 'Admin')").bind(id, body.creatorId).run();
+  }
+
+  return c.json({ id, name: body.name, icon: body.icon, defaultChannelId: channelId }, 201);
+});
+
+app.get("/api/servers/:serverId/channels", async (c) => {
+  const serverId = c.req.param("serverId");
+  const { results } = await c.env.DB.prepare("SELECT * FROM channels WHERE server_id = ? ORDER BY created_at ASC").bind(serverId).all();
+  return c.json(results);
+});
+
+app.post("/api/servers/:serverId/channels", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO channels (id, server_id, name, type, category_id) VALUES (?, ?, ?, ?, ?)").bind(id, serverId, body.name, body.type || "text", body.categoryId || null).run();
+  return c.json({ id, serverId, ...body }, 201);
+});
+
+// --------------------------------------------------------
+// Messages & WebSockets
+// --------------------------------------------------------
+
+app.get("/api/channels/:channelId/messages", async (c) => {
+  const channelId = c.req.param("channelId");
+  const { results } = await c.env.DB.prepare(
+    "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.channel_id = ? ORDER BY m.timestamp ASC"
+  ).bind(channelId).all();
+  return c.json(results);
+});
+
+app.post("/api/channels/:channelId/messages", async (c) => {
+  const channelId = c.req.param("channelId");
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  const userId = body.userId || "guest";
+  const userName = body.userName || "User";
+
+  try {
+    await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(userId, userName, body.userAvatar || null).run();
+    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments) VALUES (?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null).run();
+    return c.json({ id, channelId, userId, userName, content: body.content, attachments: body.attachments ? JSON.parse(body.attachments) : null, timestamp: new Date() }, 201);
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.get("/ws/:channelId", async (c) => {
+  const id = c.env.CHAT_ROOM.idFromName(c.req.param("channelId"));
+  return c.env.CHAT_ROOM.get(id).fetch(c.req.raw);
+});
+
+app.get("/ws/room/:roomId", async (c) => {
+  const id = c.env.CHAT_ROOM.idFromName(c.req.param("roomId"));
+  return c.env.CHAT_ROOM.get(id).fetch(c.req.raw);
+});
+
+// --------------------------------------------------------
+// R2 Uploads
+// --------------------------------------------------------
+
+app.post("/api/upload", async (c) => {
+  const formData = await c.req.parseBody();
+  const file = formData["file"];
+  if (!file || !(file instanceof File)) return c.json({ error: "No file provided" }, 400);
+
+  const ext = file.name.split(".").pop();
+  const key = `flub-${crypto.randomUUID()}.${ext}`;
+  
+  await c.env.BUCKET.put(key, await file.arrayBuffer(), {
+    httpMetadata: { contentType: file.type }
+  });
+
+  const url = `${new URL(c.req.url).origin}/api/files/${key}`;
+  return c.json({ url, key });
+});
+
+app.get("/api/files/:key", async (c) => {
+  const key = c.req.param("key");
+  const object = await c.env.BUCKET.get(key);
+  if (!object) return c.json({ error: "Not found" }, 404);
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+
+  return new Response(object.body, { headers });
+});
+
+// --------------------------------------------------------
+// Courses API
+// --------------------------------------------------------
+
+app.get("/api/servers/:serverId/courses", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT c.*, (SELECT COUNT(*) FROM course_lectures WHERE course_id = c.id) as lectureCount FROM courses c WHERE c.server_id = ? ORDER BY c.created_at DESC").bind(c.req.param("serverId")).all();
+  return c.json(results);
+});
+
+app.post("/api/servers/:serverId/courses", async (c) => {
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO courses (id, server_id, creator_id, title, description) VALUES (?, ?, ?, ?, ?)").bind(id, c.req.param("serverId"), body.creatorId, body.title, body.description || null).run();
+  return c.json({ id, ...body }, 201);
+});
+
+app.get("/api/courses/:courseId", async (c) => {
+  const courseId = c.req.param("courseId");
+  const { results: lectures } = await c.env.DB.prepare("SELECT l.*, (SELECT COUNT(*) FROM course_tests WHERE lecture_id = l.id) as testCount FROM course_lectures l WHERE l.course_id = ? ORDER BY l.sort_order ASC").bind(courseId).all();
+  return c.json({ lectures });
+});
+
+app.post("/api/courses/:courseId/lectures", async (c) => {
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO course_lectures (id, course_id, title, description, video_url, sort_order) VALUES (?, ?, ?, ?, ?, ?)").bind(id, c.req.param("courseId"), body.title, body.description || null, body.videoUrl || null, body.sortOrder || 0).run();
+  return c.json({ id, ...body }, 201);
+});
+
+app.get("/api/lectures/:lectureId/tests", async (c) => {
+  const lectureId = c.req.param("lectureId");
+  const { results: tests } = await c.env.DB.prepare("SELECT * FROM course_tests WHERE lecture_id = ?").bind(lectureId).all();
+  
+  for (let t of tests) {
+    const { results: questions } = await c.env.DB.prepare("SELECT * FROM test_questions WHERE test_id = ? ORDER BY sort_order ASC").bind(t.id).all();
+    (t as any).questions = questions.map(q => ({ ...q, options: JSON.parse(q.options as string) }));
+  }
+  
+  return c.json(tests);
+});
+
+app.post("/api/lectures/:lectureId/tests", async (c) => {
+  const body = await c.req.json();
+  const testId = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO course_tests (id, lecture_id, title) VALUES (?, ?, ?)").bind(testId, c.req.param("lectureId"), body.title).run();
+  
+  if (body.questions && Array.isArray(body.questions)) {
+    for (let i = 0; i < body.questions.length; i++) {
+      const q = body.questions[i];
+      await c.env.DB.prepare("INSERT INTO test_questions (id, test_id, question, options, correct_index, explanation, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), testId, q.question, JSON.stringify(q.options), q.correctIndex, q.explanation || null, i).run();
+    }
+  }
+  return c.json({ id: testId, ...body }, 201);
+});
+
+// --------------------------------------------------------
+// Discussion Rooms API
+// --------------------------------------------------------
+
+app.get("/api/servers/:serverId/rooms", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT * FROM discussion_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
+  return c.json(results);
+});
+
+app.post("/api/servers/:serverId/rooms", async (c) => {
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO discussion_rooms (id, server_id, name, topic, max_capacity, creator_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, c.req.param("serverId"), body.name, body.topic || null, body.maxCapacity || 10, body.creatorId).run();
+  return c.json({ id, ...body }, 201);
+});
+
+// --------------------------------------------------------
+// Voice Rooms & Cloudflare Realtime Kit API
+// --------------------------------------------------------
+
+app.get("/api/servers/:serverId/voice-rooms", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT * FROM voice_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
+  // Mock participant parsing since Realtime Kit webhooks would normally update this
+  const rooms = results.map(r => ({ ...r, participants: [] }));
+  return c.json(rooms);
+});
+
+app.post("/api/servers/:serverId/voice-rooms", async (c) => {
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  
+  let meetingId = null;
+  // Use Cloudflare Realtime Kit API
+  if (c.env.CLOUDFLARE_API_TOKEN && c.env.CLOUDFLARE_ACCOUNT_ID && c.env.CLOUDFLARE_REALTIME_KIT_ID) {
+    try {
+      const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${c.env.CLOUDFLARE_ACCOUNT_ID}/realtime/kit/${c.env.CLOUDFLARE_REALTIME_KIT_ID}/meetings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${c.env.CLOUDFLARE_API_TOKEN}`
+        },
+        body: JSON.stringify({ title: body.name, record_on_start: false })
+      });
+      if (res.ok) {
+        const data: any = await res.json();
+        meetingId = data.result?.meeting_id;
+      }
+    } catch (e) {
+      console.error("Realtime Kit error:", e);
+    }
+  }
+
+  await c.env.DB.prepare("INSERT INTO voice_rooms (id, server_id, name, max_participants, meeting_id, creator_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, c.req.param("serverId"), body.name, body.maxParticipants || 10, meetingId || null, body.creatorId || null).run();
+  return c.json({ id, ...body, meetingId }, 201);
+});
+
+export default app;

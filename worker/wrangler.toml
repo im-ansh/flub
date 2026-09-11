@@ -1,0 +1,27 @@
+name = "flub-api"
+main = "src/index.ts"
+compatibility_date = "2024-03-20"
+
+account_id = "1d98e4c828e80b928193651939557b1c"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "flub_db"
+database_id = "6cb1f682-343e-4cac-a47c-ef47043c9c88"
+migrations_dir = "src/db/migrations"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "flub-assets"
+
+[durable_objects]
+bindings = [
+  { name = "CHAT_ROOM", class_name = "ChatRoom" }
+]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["ChatRoom"]
+
+
+

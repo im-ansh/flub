@@ -1,295 +1,286 @@
-"use client"
+"use client";
 
-import { useAppStore } from "@/store/app-store"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Separator } from "@/components/ui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Bell, Search, Inbox, Users, Plus, PaperPlane, FaceGrin, Upload, GiftBox, Edit, TrashBin, MapPin } from "flowbite-react-icons/outline"
-import { cn } from "cn"
-import { useState, useRef, useEffect, useCallback } from "react"
-import { EmojiPicker } from "@/components/emoji-picker"
-import { MessageActions } from "@/components/message-actions"
+import { useAppStore } from "@/store/app-store";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useState, useRef, useEffect } from "react";
+
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
+  ? process.env.NEXT_PUBLIC_API_URL
+  : "http://localhost:8788";
+
+async function compressImage(file: File, maxWidth = 1920, quality = 0.8): Promise<Blob> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      let w = img.width, h = img.height;
+      if (w > maxWidth) { h = (maxWidth / w) * h; w = maxWidth; }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob((blob) => resolve(blob!), file.type === "image/png" ? "image/png" : "image/webp", quality);
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
 
 export function ChatArea() {
-  const {
-    servers, activeServerId, activeChannelId,
-    messages, addMessage, toggleMembersSidebar, isMembersSidebarOpen,
-  } = useAppStore()
+  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser } = useAppStore();
+  const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [inputValue, setInputValue] = useState("")
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const emojiPickerRef = useRef<HTMLDivElement>(null)
-
-  const activeServer = servers.find((s) => s.id === activeServerId)
-  const activeChannel = activeServer?.channels.find((ch) => ch.id === activeChannelId)
-  const channelMessages = activeChannelId ? (messages[activeChannelId] || []) : []
-
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [])
+  const activeServer = servers.find((s) => s.id === activeServerId);
+  const activeChannel = activeServer?.channels.find((c) => c.id === activeChannelId);
+  const channelMessages = messages[activeChannelId || ""] || [];
 
   useEffect(() => {
-    scrollToBottom()
-  }, [channelMessages.length, scrollToBottom])
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target as Node)) {
-        setShowEmojiPicker(false)
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [])
-
-  const handleSend = () => {
-    if (!inputValue.trim() || !activeChannelId) return
-    addMessage(activeChannelId, inputValue.trim())
-    setInputValue("")
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "44px"
-    }
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
-    }
-  }
-
-  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputValue(e.target.value)
-    const ta = e.target
-    ta.style.height = "44px"
-    ta.style.height = Math.min(ta.scrollHeight, 200) + "px"
-  }
-
-  const handleEmojiSelect = (emoji: { native: string }) => {
-    setInputValue((prev) => prev + emoji.native)
-    setShowEmojiPicker(false)
-    textareaRef.current?.focus()
-  }
-
-  const formatTime = (d: Date) => {
-    const date = new Date(d)
-    return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-  }
-
-  const formatDate = (d: Date) => {
-    const date = new Date(d)
-    const today = new Date()
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-
-    if (date.toDateString() === today.toDateString()) return `Today at ${formatTime(d)}`
-    if (date.toDateString() === yesterday.toDateString()) return `Yesterday at ${formatTime(d)}`
-    return `${date.toLocaleDateString()} ${formatTime(d)}`
-  }
-
-  const shouldGroupMessage = (msg: typeof channelMessages[0], idx: number) => {
-    if (idx === 0) return false
-    const prev = channelMessages[idx - 1]
-    const timeDiff = new Date(msg.timestamp).getTime() - new Date(prev.timestamp).getTime()
-    return prev.userId === msg.userId && timeDiff < 420000
-  }
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [channelMessages.length]);
 
   if (!activeChannel) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-zinc-800 text-zinc-400">
-        <div className="text-center">
-          <div className="text-6xl mb-4">💬</div>
-          <h2 className="text-xl font-semibold text-zinc-200 mb-2">Select a channel</h2>
-          <p className="text-zinc-400">Pick a text channel from the sidebar to start chatting</p>
-        </div>
+      <div className="flex-1 bg-background flex flex-col items-center justify-center text-muted-foreground p-8 text-center">
+        <Hash className="w-10 h-10 mb-3 opacity-30" />
+        <h3 className="font-medium text-sm text-foreground mb-1">No channel selected</h3>
+        <p className="text-xs text-muted-foreground max-w-xs">Pick a channel from the sidebar to start chatting.</p>
       </div>
-    )
+    );
   }
 
-  const textChannelIcon = (
-    <svg viewBox="0 0 24 24" className="h-6 w-6 text-zinc-400 mr-2 shrink-0" fill="currentColor">
-      <path d="M5.88657 21C5.57547 21 5.3399 20.7189 5.39427 20.4126L6.00001 17H2.59511C2.28449 17 2.04905 16.7198 2.10259 16.4138L2.27759 15.4138C2.31946 15.1746 2.52722 15 2.77011 15H6.35001L7.41001 9H4.00511C3.69449 9 3.45905 8.71977 3.51259 8.41381L3.68759 7.41381C3.72946 7.17456 3.93722 7 4.18011 7H7.76001L8.39677 3.41262C8.43914 3.17391 8.64664 3 8.88907 3H9.87344C10.1845 3 10.4201 3.28107 10.3657 3.58738L9.76001 7H15.76L16.3968 3.41262C16.4391 3.17391 16.6466 3 16.8891 3H17.8734C18.1845 3 18.4201 3.28107 18.3657 3.58738L17.76 7H21.1649C21.4755 7 21.711 7.28023 21.6574 7.58619L21.4824 8.58619C21.4406 8.82544 21.2328 9 20.9899 9H17.41L16.35 15H19.7549C20.0655 15 20.301 15.2802 20.2474 15.5862L20.0724 16.5862C20.0306 16.8254 19.8228 17 19.5799 17H16L15.3632 20.5874C15.3209 20.8261 15.1134 21 14.8709 21H13.8866C13.5755 21 13.3399 20.7189 13.3943 20.4126L14 17H8.00001L7.36325 20.5874C7.32088 20.8261 7.11337 21 6.87094 21H5.88657ZM9.41045 9L8.35045 15H14.3504L15.4104 9H9.41045Z" />
-    </svg>
-  )
+  const isVoice = activeChannel.type === "voice";
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!message.trim() && pendingFiles.length === 0) return;
+
+    let attachments: { url: string; type: string; name: string }[] = [];
+
+    if (pendingFiles.length > 0) {
+      setUploading(true);
+      try {
+        for (const file of pendingFiles) {
+          let uploadBlob: Blob = file;
+          if (file.type.startsWith("image/") && file.type !== "image/gif") {
+            uploadBlob = await compressImage(file);
+          }
+          const formData = new FormData();
+          formData.append("file", uploadBlob, file.name);
+          const res = await fetch(API_URL + "/api/upload", { method: "POST", body: formData });
+          if (res.ok) {
+            const data = await res.json();
+            attachments.push({ url: data.url, type: file.type, name: file.name });
+          }
+        }
+      } catch (err) {
+        console.error("Upload failed:", err);
+      }
+      setUploading(false);
+      setPendingFiles([]);
+    }
+
+    sendMessage(activeChannel.id, message.trim(), attachments.length > 0 ? attachments : undefined);
+    setMessage("");
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    setPendingFiles((prev) => [...prev, ...files]);
+    e.target.value = "";
+  };
+
+  const formatDate = (d: Date | number | string) => {
+    const date = new Date(d);
+    return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  };
+
+  const handleInvite = () => {
+    if (!activeServerId) return;
+    navigator.clipboard.writeText(window.location.origin + "/join/" + activeServerId);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
 
   return (
-    <div className="flex flex-col h-full bg-zinc-700 text-zinc-100">
+    <div className="flex flex-col flex-1 bg-background h-full min-w-0">
       {/* Header */}
-      <div className="h-12 border-b border-zinc-900/50 flex items-center px-4 shadow-sm shrink-0 bg-zinc-800">
-        <div className="flex items-center flex-1 min-w-0">
-          {textChannelIcon}
-          <h3 className="font-bold text-zinc-100 text-[15px] truncate">{activeChannel.name}</h3>
-          {activeChannel.description && (
-            <>
-              <Separator orientation="vertical" className="h-6 mx-3 bg-zinc-700" />
-              <span className="text-sm text-zinc-400 font-medium truncate hidden md:block">{activeChannel.description}</span>
-            </>
-          )}
-        </div>
-        <div className="flex items-center gap-4 text-zinc-400 shrink-0">
-          <Tooltip>
-            <TooltipTrigger>
-              <button className="hover:text-zinc-200 transition-colors"><Bell className="h-5 w-5" /></button>
-            </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Notification Settings</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger>
-              <button className="hover:text-zinc-200 transition-colors"><MapPin className="h-5 w-5" /></button>
-            </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Pinned Messages</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger>
-              <button onClick={toggleMembersSidebar} className={cn("hover:text-zinc-200 transition-colors", isMembersSidebarOpen && "text-zinc-100")}>
-                <Users className="h-5 w-5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">
-              {isMembersSidebarOpen ? "Hide Member List" : "Show Member List"}
-            </TooltipContent>
-          </Tooltip>
-          <div className="relative flex items-center">
-            <input
-              type="text"
-              placeholder="Search"
-              className="bg-zinc-900 rounded h-7 w-[140px] px-2 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:w-[220px] transition-all duration-200 border-none"
-            />
-            <Search className="h-4 w-4 absolute right-2 text-zinc-500 pointer-events-none" />
+      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 z-10">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-6 h-6 rounded-md bg-muted flex items-center justify-center shrink-0">
+            {isVoice ? <Volume2 className="w-3.5 h-3.5 text-muted-foreground" /> : <Hash className="w-3.5 h-3.5 text-muted-foreground" />}
           </div>
-          <Tooltip>
-            <TooltipTrigger>
-              <button className="hover:text-zinc-200 transition-colors"><Inbox className="h-5 w-5" /></button>
-            </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Inbox</TooltipContent>
-          </Tooltip>
+          <div className="min-w-0">
+            <h2 className="font-semibold text-sm text-foreground truncate">{activeChannel.name}</h2>
+            <p className="text-[10px] text-muted-foreground truncate">{activeChannel.description || "Channel"}</p>
+          </div>
         </div>
+        <button
+          onClick={handleInvite}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+            copied
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              : "bg-foreground text-background hover:opacity-90"
+          }`}
+        >
+          {copied ? <><Check className="w-3 h-3" /> Copied!</> : <><UserPlus className="w-3 h-3" /> Invite</>}
+        </button>
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-zinc-900 [&::-webkit-scrollbar-thumb]:rounded-full">
-        <div className="px-4 pt-4 pb-2">
-          {/* Welcome Message */}
-          <div className="mt-8 mb-4">
-            <div className="h-[68px] w-[68px] bg-zinc-600 rounded-full flex items-center justify-center mb-4">
-              <svg viewBox="0 0 24 24" className="h-10 w-10 text-white" fill="currentColor">
-                <path d="M5.88657 21C5.57547 21 5.3399 20.7189 5.39427 20.4126L6.00001 17H2.59511C2.28449 17 2.04905 16.7198 2.10259 16.4138L2.27759 15.4138C2.31946 15.1746 2.52722 15 2.77011 15H6.35001L7.41001 9H4.00511C3.69449 9 3.45905 8.71977 3.51259 8.41381L3.68759 7.41381C3.72946 7.17456 3.93722 7 4.18011 7H7.76001L8.39677 3.41262C8.43914 3.17391 8.64664 3 8.88907 3H9.87344C10.1845 3 10.4201 3.28107 10.3657 3.58738L9.76001 7H15.76L16.3968 3.41262C16.4391 3.17391 16.6466 3 16.8891 3H17.8734C18.1845 3 18.4201 3.28107 18.3657 3.58738L17.76 7H21.1649C21.4755 7 21.711 7.28023 21.6574 7.58619L21.4824 8.58619C21.4406 8.82544 21.2328 9 20.9899 9H17.41L16.35 15H19.7549C20.0655 15 20.301 15.2802 20.2474 15.5862L20.0724 16.5862C20.0306 16.8254 19.8228 17 19.5799 17H16L15.3632 20.5874C15.3209 20.8261 15.1134 21 14.8709 21H13.8866C13.5755 21 13.3399 20.7189 13.3943 20.4126L14 17H8.00001L7.36325 20.5874C7.32088 20.8261 7.11337 21 6.87094 21H5.88657ZM9.41045 9L8.35045 15H14.3504L15.4104 9H9.41045Z" />
-              </svg>
-            </div>
-            <h1 className="text-[32px] font-bold mb-2 leading-tight">Welcome to #{activeChannel.name}!</h1>
-            <p className="text-zinc-400 text-[15px]">This is the start of the #{activeChannel.name} channel. {activeChannel.description}</p>
+      {/* Messages or Voice */}
+      {isVoice ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+          <Mic className="w-12 h-12 text-muted-foreground/30 mb-4" />
+          <h1 className="text-lg font-semibold text-foreground mb-1">{activeChannel.name}</h1>
+          <p className="text-xs text-muted-foreground mb-6 max-w-sm">Voice channel — join to talk with others</p>
+          <div className="flex items-center gap-2">
+            <button className="px-5 py-2 rounded-md text-xs font-medium bg-foreground text-background hover:opacity-90 flex items-center gap-1.5 transition-opacity">
+              <Mic className="w-3.5 h-3.5" /> Connect
+            </button>
+            <button className="px-3.5 py-2 rounded-md text-xs font-medium border border-border text-muted-foreground hover:text-foreground hover:bg-accent flex items-center gap-1.5 transition-colors">
+              <Headphones className="w-3.5 h-3.5" /> Deafen
+            </button>
           </div>
+        </div>
+      ) : (
+        <ScrollArea className="flex-1 px-5">
+          <div className="py-4 space-y-0.5 max-w-3xl">
+            {/* Welcome */}
+            <div className="p-5 rounded-lg bg-muted/50 border border-border mb-4">
+              <Hash className="w-8 h-8 text-muted-foreground/40 mb-2" />
+              <h1 className="text-base font-semibold text-foreground mb-0.5">Welcome to #{activeChannel.name}</h1>
+              <p className="text-xs text-muted-foreground">This is the beginning of this channel.</p>
+            </div>
 
-          <Separator className="bg-zinc-600/30 my-4" />
+            <Separator className="my-3" />
 
-          {/* Messages */}
-          <div className="space-y-0">
             {channelMessages.map((msg, idx) => {
-              const grouped = shouldGroupMessage(msg, idx)
+              const isConsecutive =
+                idx > 0 &&
+                channelMessages[idx - 1].userId === msg.userId &&
+                new Date(msg.timestamp).getTime() - new Date(channelMessages[idx - 1].timestamp).getTime() < 300000;
+              const isMe = msg.userId === currentUser.id;
+
               return (
                 <div
                   key={msg.id}
-                  className={cn(
-                    "flex group hover:bg-zinc-800/30 -mx-4 px-4 relative",
-                    grouped ? "py-0.5" : "py-2 mt-1"
-                  )}
+                  className={`flex group px-2 py-1 rounded-md transition-colors hover:bg-muted/50 ${
+                    isConsecutive ? "mt-0" : "mt-3"
+                  }`}
                 >
-                  {grouped ? (
-                    <span className="w-10 shrink-0 text-[11px] text-zinc-500 opacity-0 group-hover:opacity-100 flex items-center justify-center font-mono mt-0.5">
-                      {formatTime(msg.timestamp)}
-                    </span>
+                  {!isConsecutive ? (
+                    <div className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5">
+                      {msg.userName.charAt(0).toUpperCase()}
+                    </div>
                   ) : (
-                    <Avatar className="h-10 w-10 mt-0.5 cursor-pointer hover:opacity-80 shrink-0">
-                      <AvatarImage src={msg.userAvatar} />
-                      <AvatarFallback>{msg.userName[0]}</AvatarFallback>
-                    </Avatar>
+                    <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                      <span className="text-[10px] text-muted-foreground" suppressHydrationWarning>
+                        {formatDate(msg.timestamp)}
+                      </span>
+                    </div>
                   )}
-                  <div className={cn("flex-1", grouped ? "ml-4" : "ml-4")}>
-                    {!grouped && (
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-semibold text-[15px] text-zinc-100 hover:underline cursor-pointer">{msg.userName}</span>
-                        <span className="text-xs text-zinc-500 font-medium">{formatDate(msg.timestamp)}</span>
+
+                  <div className="flex-1 min-w-0">
+                    {!isConsecutive && (
+                      <div className="flex items-baseline gap-2 mb-0.5">
+                        <span className="font-medium text-xs text-foreground">{msg.userName}</span>
+                        {isMe && (
+                          <span className="text-[9px] font-medium px-1 py-px rounded bg-muted text-muted-foreground">you</span>
+                        )}
+                        <span className="text-[10px] text-muted-foreground" suppressHydrationWarning>
+                          {formatDate(msg.timestamp)}
+                        </span>
                       </div>
                     )}
-                    <p className="text-zinc-200 leading-[1.375rem] text-[15px] whitespace-pre-wrap break-words">
+                    <p className="text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap break-words">
                       {msg.content}
-                      {msg.edited && <span className="text-[10px] text-zinc-500 ml-1">(edited)</span>}
                     </p>
+                    {/* Render attachments */}
+                    {msg.attachments && msg.attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mt-1.5">
+                        {msg.attachments.map((att, i) => (
+                          <button key={i} onClick={() => setLightboxUrl(att.url)} className="block rounded-md overflow-hidden border border-border hover:border-foreground/20 transition-colors max-w-xs">
+                            <img src={att.url} alt={att.name} className="max-h-60 object-cover" loading="lazy" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <MessageActions message={msg} channelId={activeChannelId!} />
                 </div>
-              )
+              );
             })}
+            <div ref={messagesEndRef} />
           </div>
-          <div ref={messagesEndRef} />
+        </ScrollArea>
+      )}
+
+      {/* File previews */}
+      {pendingFiles.length > 0 && !isVoice && (
+        <div className="px-5 pt-2 flex gap-2 flex-wrap">
+          {pendingFiles.map((f, i) => (
+            <div key={i} className="relative group rounded-md border border-border overflow-hidden">
+              {f.type.startsWith("image/") ? (
+                <img src={URL.createObjectURL(f)} alt={f.name} className="h-16 w-auto object-cover" />
+              ) : (
+                <div className="h-16 w-20 flex items-center justify-center bg-muted text-[10px] text-muted-foreground">{f.name.slice(-8)}</div>
+              )}
+              <button onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))} className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-foreground text-background flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </div>
+          ))}
         </div>
-      </div>
+      )}
 
       {/* Input */}
-      <div className="px-4 pb-6 pt-2 shrink-0 bg-zinc-700">
-        <div className="bg-zinc-600/60 rounded-lg flex items-end px-4 py-1 relative">
-          <Tooltip>
-            <TooltipTrigger>
-              <button className="shrink-0 mb-2.5 bg-zinc-400/80 hover:bg-zinc-300 text-zinc-800 rounded-full p-1 transition-colors">
-                <Plus className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Upload a File</TooltipContent>
-          </Tooltip>
-          <textarea
-            ref={textareaRef}
-            value={inputValue}
-            onChange={handleInput}
-            onKeyDown={handleKeyDown}
-            placeholder={`Message #${activeChannel.name}`}
-            className="flex-1 bg-transparent border-none focus:outline-none resize-none text-zinc-100 px-4 py-2.5 placeholder:text-zinc-400/70 min-h-[44px] max-h-[200px] text-[15px] leading-[1.375rem]"
-            rows={1}
-          />
-          <div className="flex items-center gap-1 mb-2 shrink-0">
-            <Tooltip>
-              <TooltipTrigger>
-                <button className="p-1.5 text-zinc-400 hover:text-zinc-200 transition-colors">
-                  <GiftBox className="h-6 w-6" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Send a Gift</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger>
-                <button className="p-1.5 text-zinc-400 hover:text-zinc-200 transition-colors">
-                  <Upload className="h-6 w-6" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Upload File</TooltipContent>
-            </Tooltip>
-            <div className="relative" ref={emojiPickerRef}>
-              <Tooltip>
-                <TooltipTrigger>
-                  <button onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="p-1.5 text-zinc-400 hover:text-zinc-200 transition-colors">
-                    <FaceGrin className="h-6 w-6" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Emoji</TooltipContent>
-              </Tooltip>
-              {showEmojiPicker && (
-                <div className="absolute bottom-12 right-0 z-50">
-                  <EmojiPicker onSelect={handleEmojiSelect} />
-                </div>
-              )}
-            </div>
-            {inputValue.trim() && (
-              <button
-                onClick={handleSend}
-                className="p-1.5 text-indigo-400 hover:text-indigo-300 transition-colors"
-              >
-                <PaperPlane className="h-6 w-6" />
-              </button>
-            )}
-          </div>
+      {!isVoice && (
+        <div className="p-4 px-5 shrink-0 border-t border-border">
+          <form
+            onSubmit={handleSend}
+            className="flex items-center gap-2 bg-muted/50 border border-border rounded-lg px-3 py-1.5 focus-within:border-foreground/30 focus-within:ring-1 focus-within:ring-ring/20 transition-all"
+          >
+            <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors">
+              <ImageIcon className="w-4 h-4" />
+            </button>
+
+            <input
+              type="text"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={uploading ? "Uploading..." : `Message #${activeChannel.name}...`}
+              className="flex-1 bg-transparent text-sm px-1 py-1 focus:outline-none placeholder:text-muted-foreground"
+              disabled={uploading}
+              autoFocus
+            />
+
+            <button
+              type="submit"
+              disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
+              className="p-1.5 rounded-md bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
+            >
+              <Send className="w-3.5 h-3.5" />
+            </button>
+          </form>
         </div>
-      </div>
+      )}
+
+      {/* Lightbox */}
+      {lightboxUrl && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-8" onClick={() => setLightboxUrl(null)}>
+          <img src={lightboxUrl} alt="" className="max-w-full max-h-full rounded-lg object-contain" />
+          <button onClick={() => setLightboxUrl(null)} className="absolute top-6 right-6 text-white/80 hover:text-white">
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+      )}
     </div>
-  )
+  );
 }

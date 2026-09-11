@@ -58,36 +58,36 @@ export function MessageActions({ message, channelId }: MessageActionsProps) {
       <div className="flex items-center bg-zinc-900 border border-zinc-700 rounded-md shadow-lg overflow-hidden">
         <Tooltip>
           <TooltipTrigger>
-            <button className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
+              <div role="button" className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
               <FaceGrin className="h-4 w-4" />
-            </button>
-          </TooltipTrigger>
+            </div>
+            </TooltipTrigger>
           <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Add Reaction</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger>
-            <button className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
+              <div role="button" className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
               <Reply className="h-4 w-4" />
-            </button>
-          </TooltipTrigger>
+            </div>
+            </TooltipTrigger>
           <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Reply</TooltipContent>
         </Tooltip>
         {isOwn && (
           <>
             <Tooltip>
               <TooltipTrigger>
-                <button onClick={() => setIsEditing(true)} className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
+              <div role="button" onClick={() => setIsEditing(true)} className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
                   <Edit className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
+                </div>
+            </TooltipTrigger>
               <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Edit</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger>
-                <button onClick={() => deleteMessage(channelId, message.id)} className="p-1.5 text-red-400 hover:text-red-300 hover:bg-zinc-800 transition-colors">
+              <div role="button" onClick={() => deleteMessage(channelId, message.id)} className="p-1.5 text-red-400 hover:text-red-300 hover:bg-zinc-800 transition-colors">
                   <TrashBin className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
+                </div>
+            </TooltipTrigger>
               <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Delete</TooltipContent>
             </Tooltip>
           </>

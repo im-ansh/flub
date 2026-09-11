@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ThemeProvider } from "@/components/theme-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Flub — Community Platform",
-  description: "A beautiful professional community app built with Next.js",
+  description: "A professional community platform with courses, voice rooms, and real-time chat",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -27,16 +26,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       suppressHydrationWarning
     >
       <body className="h-full w-full overflow-hidden bg-background text-foreground font-sans">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
-          disableTransitionOnChange
-        >
-          <TooltipProvider delay={200}>
-            {children}
-          </TooltipProvider>
-        </ThemeProvider>
+        <TooltipProvider delay={200}>
+          {children}
+        </TooltipProvider>
       </body>
     </html>
   );
