@@ -266,4 +266,42 @@ app.post("/api/servers/:serverId/voice-rooms", async (c) => {
   return c.json({ id, ...body, meetingId }, 201);
 });
 
+app.post("/api/voice-rooms/:roomId/join", async (c) => {
+  const roomId = c.req.param("roomId");
+  const body = await c.req.json();
+  const userName = body.userName || "User";
+
+  // 1. Get meeting_id from DB
+  const room = await c.env.DB.prepare("SELECT meeting_id FROM voice_rooms WHERE id = ?").bind(roomId).first();
+  if (!room || !room.meeting_id) {
+    return c.json({ error: "Room or Meeting not found" }, 404);
+  }
+
+  // 2. Generate Realtime Kit token
+  if (!c.env.CLOUDFLARE_API_TOKEN || !c.env.CLOUDFLARE_ACCOUNT_ID || !c.env.CLOUDFLARE_REALTIME_KIT_ID) {
+    return c.json({ error: "Realtime Kit not configured" }, 500);
+  }
+
+  try {
+    const res = await fetch("https://api.cloudflare.com/client/v4/accounts/" + c.env.CLOUDFLARE_ACCOUNT_ID + "/realtime/kit/" + c.env.CLOUDFLARE_REALTIME_KIT_ID + "/meetings/" + room.meeting_id + "/participants", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + c.env.CLOUDFLARE_API_TOKEN
+      },
+      body: JSON.stringify({ name: userName, preset_name: "group_call_guest" })
+    });
+    
+    if (!res.ok) {
+       const err = await res.text();
+       throw new Error("Failed to generate RTK token: " + err);
+    }
+    
+    const data = await res.json();
+    return c.json({ token: data.result?.token || data.result });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
 export default app;

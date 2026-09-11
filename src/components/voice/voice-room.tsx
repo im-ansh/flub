@@ -2,179 +2,130 @@
 
 import { VoiceRoom as VoiceRoomType, useAppStore } from "@/store/app-store";
 import { ArrowLeft, Mic, MicOff, Headphones, LogOut } from "lucide-react";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect } from "react";
+import { useRealtimeKitClient, useRealtimeKitSelector, RealtimeKitProvider } from "@cloudflare/realtimekit-react";
+import { RTKParticipantMap } from "@cloudflare/realtimekit";
 
-export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () => void }) {
-  const { currentUser, voiceRoomParticipants, localPeerId, connectVoiceRoomWebSocket, sendVoiceSignaling, disconnectVoiceRoom } = useAppStore();
+function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRoomType; onLeave: () => void, meeting: any, initMeeting: any }) {
+  const { currentUser } = useAppStore();
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
-  const [iceServers, setIceServers] = useState<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
   
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const peersRef = useRef<Record<string, RTCPeerConnection>>({});
-  const audioRefs = useRef<Record<string, HTMLAudioElement>>({});
-
-  const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
+  const participants = useRealtimeKitSelector(m => m.participants) as RTKParticipantMap | undefined;
   
-  const ICE_SERVERS = {
-    iceServers
-  };
-
-  const createPeerConnection = useCallback((targetPeerId: string) => {
-    const pc = new RTCPeerConnection(ICE_SERVERS);
-    
-    pc.onicecandidate = (event) => {
-      if (event.candidate) {
-        sendVoiceSignaling({
-          type: "ice-candidate",
-          targetPeerId,
-          peerId: localPeerId,
-          userId: currentUser.id,
-          candidate: event.candidate
-        });
-      }
-    };
-
-    pc.ontrack = (event) => {
-      setRemoteStreams(prev => ({ ...prev, [targetPeerId]: event.streams[0] }));
-    };
-
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track => {
-        pc.addTrack(track, localStreamRef.current!);
-      });
-    }
-
-    peersRef.current[targetPeerId] = pc;
-    return pc;
-  }, [currentUser.id, localPeerId, sendVoiceSignaling, iceServers]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // 1. Fetch ICE Servers (TURN)
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
-    fetch(API_URL + "/api/turn")
-      .then(res => res.json())
-      .then(data => {
-        if (data.iceServers) {
-           // Handle array or object
-           const servers = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
-           setIceServers(servers);
+    let mounted = true;
+
+    async function connectToRealtimeKit() {
+      try {
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        
+        // Fetch Auth Token
+        const tokenRes = await fetch(`${API_URL}/api/voice-rooms/${room.id}/join`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userName: currentUser.name })
+        });
+        
+        const data = await tokenRes.json();
+        
+        if (!tokenRes.ok || !data.token) {
+          throw new Error(data.error || "Failed to fetch Realtime Kit Auth Token");
         }
-      })
-      .catch(e => console.warn("TURN fetch failed", e))
-      .finally(() => {
-        // 2. Get local audio
-        navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-          .then(stream => {
-            localStreamRef.current = stream;
-            // 3. Connect to signaling server
-            connectVoiceRoomWebSocket(room.id);
-          })
-          .catch(err => {
-            console.error("Failed to get microphone", err);
-            alert("Microphone access is required for voice rooms.");
-            onLeave();
-          });
-      });
+
+        if (!mounted) return;
+
+        // Initialize Realtime Kit
+        await initMeeting({
+          authToken: data.token,
+          defaults: {
+            audio: !isMuted,
+            video: false
+          }
+        });
+
+      } catch (err: any) {
+        console.error("Voice Room Error:", err);
+        if (mounted) setError(err.message);
+      }
+    }
+
+    connectToRealtimeKit();
 
     return () => {
-      disconnectVoiceRoom();
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(t => t.stop());
-      }
-      Object.values(peersRef.current).forEach(pc => pc.close());
+      mounted = false;
+      // RealtimeKit cleanup is handled by the hook/context on unmount
     };
   }, [room.id]); // eslint-disable-line
 
-  // Handle incoming signaling
+  // Auto-join once meeting is initialized
   useEffect(() => {
-    const handleSignaling = async (e: Event) => {
-      const msg = (e as CustomEvent).detail;
-      if (msg.targetPeerId !== localPeerId) return; // Not for me
-
-      let pc = peersRef.current[msg.peerId];
-
-      if (msg.type === "offer") {
-        if (!pc) pc = createPeerConnection(msg.peerId);
-        await pc.setRemoteDescription(new RTCSessionDescription(msg.offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        sendVoiceSignaling({ type: "answer", targetPeerId: msg.peerId, peerId: localPeerId, userId: currentUser.id, answer });
-      } 
-      else if (msg.type === "answer") {
-        if (pc) await pc.setRemoteDescription(new RTCSessionDescription(msg.answer));
-      } 
-      else if (msg.type === "ice-candidate") {
-        if (pc) await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-      }
-    };
-
-    window.addEventListener("voice-signaling", handleSignaling);
-    return () => window.removeEventListener("voice-signaling", handleSignaling);
-  }, [currentUser.id, createPeerConnection, sendVoiceSignaling]);
-
-  // When a new peer joins, we create an offer
-  useEffect(() => {
-    const initiateCall = async (newPeerId: string) => {
-      if (peersRef.current[newPeerId]) return; // Already have connection
-      const pc = createPeerConnection(newPeerId);
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      sendVoiceSignaling({ type: "offer", targetPeerId: newPeerId, peerId: localPeerId, userId: currentUser.id, offer });
-    };
-
-    (voiceRoomParticipants || []).forEach(p => {
-      if (p.peerId !== localPeerId && !peersRef.current[p.peerId]) {
-        if (localPeerId && p.peerId && localPeerId > p.peerId) {
-          initiateCall(p.peerId);
-        }
-      }
-    });
-    
-    // Cleanup peers that left
-    Object.keys(peersRef.current).forEach(peerId => {
-      if (!voiceRoomParticipants.find(p => p.peerId === peerId)) {
-        peersRef.current[peerId].close();
-        delete peersRef.current[peerId];
-        setRemoteStreams(prev => {
-          const next = { ...prev };
-          delete next[peerId];
-          return next;
-        });
-      }
-    });
-  }, [voiceRoomParticipants, currentUser.id, createPeerConnection, sendVoiceSignaling]);
-
-  // Handle audio attachment
-  useEffect(() => {
-    Object.entries(remoteStreams).forEach(([peerId, stream]) => {
-      const audioEl = audioRefs.current[peerId];
-      if (audioEl && audioEl.srcObject !== stream) {
-        audioEl.srcObject = stream;
-      }
-    });
-  }, [remoteStreams]);
-
-  // Handle Mute
-  useEffect(() => {
-    if (localStreamRef.current) {
-      localStreamRef.current.getAudioTracks().forEach(track => {
-        track.enabled = !isMuted && !isDeafened;
+    if (meeting) {
+      meeting.join().catch(e => {
+        console.error("Failed to join meeting:", e);
+        setError("Failed to connect to the meeting.");
       });
     }
-  }, [isMuted, isDeafened]);
+    
+    return () => {
+      if (meeting) meeting.leave();
+    };
+  }, [meeting]);
+
+  // Handle local mute/deafen updates
+  useEffect(() => {
+    if (meeting) {
+      if (isMuted || isDeafened) {
+        meeting.self.media.disableAudio();
+      } else {
+        meeting.self.media.enableAudio();
+      }
+    }
+  }, [isMuted, isDeafened, meeting]);
+
+  if (error) {
+    return (
+      <div className="flex-1 flex flex-col bg-background h-full items-center justify-center">
+        <div className="p-6 max-w-md w-full bg-destructive/10 text-destructive border border-destructive/20 rounded-xl">
+          <h3 className="font-semibold text-lg mb-2">Connection Error</h3>
+          <p className="text-sm opacity-90">{error}</p>
+          <button onClick={onLeave} className="mt-4 px-4 py-2 bg-destructive text-destructive-foreground rounded-md text-sm font-medium hover:opacity-90">
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const participantsList = participants ? Array.from(participants.values()) : [];
 
   return (
     <div className="flex-1 flex flex-col bg-background h-full">
-      {/* Hidden audio elements for remote streams */}
-      {Object.entries(remoteStreams).map(([peerId]) => (
-        <audio
-          key={peerId}
-          ref={el => { if (el) audioRefs.current[peerId] = el; }}
-          autoPlay
-          muted={isDeafened}
-        />
-      ))}
+      {/* Audio tags for remote streams */}
+      {participantsList.map(p => {
+        if (p.isSelf || isDeafened) return null;
+        // Assume SDK auto-manages audio elements OR exposes tracks
+        // If the SDK requires manual binding, we do it here. 
+        // @cloudflare/realtimekit typically handles audio mixing automatically
+        // or provides a `<ParticipantAudio />` component. We'll use a manual bind just in case:
+        const track = p.media?.audioTrack;
+        if (!track) return null;
+        
+        return (
+          <audio
+            key={p.id}
+            autoPlay
+            ref={el => {
+              if (el && track) {
+                const stream = new MediaStream([track]);
+                if (el.srcObject !== stream) el.srcObject = stream;
+              }
+            }}
+          />
+        );
+      })}
 
       <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0">
         <div className="flex items-center gap-3">
@@ -183,7 +134,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
           </button>
           <div>
             <h2 className="font-semibold text-sm text-foreground truncate">{room.name}</h2>
-            <p className="text-[10px] text-emerald-600 font-medium">Voice Connected</p>
+            <p className="text-[10px] text-emerald-600 font-medium">Cloudflare Realtime Kit</p>
           </div>
         </div>
         <button onClick={onLeave} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive/10 transition-colors">
@@ -194,6 +145,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
       <div className="flex-1 p-8 overflow-y-auto">
         <div className="max-w-4xl mx-auto">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            
             {/* Current user */}
             <div className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative transition-colors ${!isMuted && !isDeafened ? "border-emerald-500 bg-emerald-500/10" : "border-border bg-card"}`}>
               <div className="w-16 h-16 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-2xl mb-2">
@@ -208,15 +160,21 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
             </div>
 
             {/* Other participants */}
-            {(voiceRoomParticipants || []).filter(p => p.peerId !== localPeerId).map((p) => {
-              const hasStream = !!remoteStreams[p.peerId];
+            {participantsList.filter(p => !p.isSelf).map((p) => {
+              const isSpeaking = p.media?.audioEnabled && !p.media?.audioMuted; // Simplification
               return (
-                <div key={p.peerId} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${hasStream ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>
+                <div key={p.id} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${isSpeaking ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>
                   <div className="w-16 h-16 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-2xl mb-2">
-                    {p.userName ? p.userName.charAt(0).toUpperCase() : "?"}
+                    {p.name ? p.name.charAt(0).toUpperCase() : "?"}
                   </div>
-                  <span className="font-medium text-sm text-foreground">{p.userName}</span>
-                  {!hasStream && <span className="text-[10px] text-muted-foreground mt-1">Connecting...</span>}
+                  <span className="font-medium text-sm text-foreground">{p.name || "Guest"}</span>
+                  
+                  {/* Remote Mute Indicator */}
+                  {!p.media?.audioEnabled && (
+                     <div className="absolute bottom-3 right-3 p-1.5 rounded-full bg-muted text-muted-foreground">
+                       <MicOff className="w-3 h-3" />
+                     </div>
+                  )}
                 </div>
               );
             })}
@@ -243,5 +201,16 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
         </button>
       </div>
     </div>
+  );
+}
+
+
+export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () => void }) {
+  const [meeting, initMeeting] = useRealtimeKitClient();
+  
+  return (
+    <RealtimeKitProvider value={meeting}>
+      <VoiceRoomInner room={room} onLeave={onLeave} meeting={meeting} initMeeting={initMeeting} />
+    </RealtimeKitProvider>
   );
 }
