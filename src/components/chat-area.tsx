@@ -11,18 +11,24 @@ const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
   : "http://localhost:8788";
 
-async function compressImage(file: File, maxWidth = 1920, quality = 0.8): Promise<Blob> {
-  return new Promise((resolve) => {
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
+  // Size-adaptive quality: smaller files get higher quality
+  const quality = file.size > 2 * 1024 * 1024 ? 0.70 : file.size > 500 * 1024 ? 0.80 : 0.88;
+  return new Promise((resolve, reject) => {
     const img = new window.Image();
+    img.onerror = reject;
     img.onload = () => {
       const canvas = document.createElement("canvas");
       let w = img.width, h = img.height;
-      if (w > maxWidth) { h = (maxWidth / w) * h; w = maxWidth; }
+      if (w > maxWidth) { h = Math.round((maxWidth / w) * h); w = maxWidth; }
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d")!;
       ctx.drawImage(img, 0, 0, w, h);
-      canvas.toBlob((blob) => resolve(blob!), file.type === "image/png" ? "image/png" : "image/webp", quality);
+      // Always convert to WebP for best compression (30-50% smaller than JPEG/PNG)
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Compression failed")), "image/webp", quality);
     };
     img.src = URL.createObjectURL(file);
   });
@@ -68,16 +74,23 @@ export function ChatArea() {
       setUploading(true);
       try {
         for (const file of pendingFiles) {
+          if (file.size > MAX_FILE_SIZE) {
+            console.warn(`File "${file.name}" exceeds 10MB limit, skipping.`);
+            continue;
+          }
           let uploadBlob: Blob = file;
+          let uploadName = file.name;
           if (file.type.startsWith("image/") && file.type !== "image/gif") {
             uploadBlob = await compressImage(file);
+            // Always .webp extension after compression
+            uploadName = file.name.replace(/\.(jpe?g|png|bmp|tiff?)$/i, ".webp") || file.name + ".webp";
           }
           const formData = new FormData();
-          formData.append("file", uploadBlob, file.name);
+          formData.append("file", uploadBlob, uploadName);
           const res = await fetch(API_URL + "/api/upload", { method: "POST", body: formData });
           if (res.ok) {
             const data = await res.json();
-            attachments.push({ url: data.url, type: file.type, name: file.name });
+            attachments.push({ url: data.url, type: "image/webp", name: uploadName });
           }
         }
       } catch (err) {
