@@ -11,7 +11,7 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   
-  const participants = useRealtimeKitSelector(m => m.participants) as RTKParticipantMap | undefined;
+  const participantsObj = useRealtimeKitSelector(m => m.participants);
   
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +63,7 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
   // Auto-join once meeting is initialized
   useEffect(() => {
     if (meeting) {
-      meeting.join().catch(e => {
+      meeting.join().catch((e: Error) => {
         console.error("Failed to join meeting:", e);
         setError("Failed to connect to the meeting.");
       });
@@ -99,18 +99,18 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
     );
   }
 
-  const participantsList = participants ? Array.from(participants.values()) : [];
+  const participantsList = participantsObj ? Array.from(participantsObj.joined.values()) : [];
 
   return (
     <div className="flex-1 flex flex-col bg-background h-full">
       {/* Audio tags for remote streams */}
       {participantsList.map(p => {
-        if (p.isSelf || isDeafened) return null;
+        if (p.id === meeting?.self?.id || isDeafened) return null;
         // Assume SDK auto-manages audio elements OR exposes tracks
         // If the SDK requires manual binding, we do it here. 
         // @cloudflare/realtimekit typically handles audio mixing automatically
         // or provides a `<ParticipantAudio />` component. We'll use a manual bind just in case:
-        const track = p.media?.audioTrack;
+        const track = p.audioTrack;
         if (!track) return null;
         
         return (
@@ -160,8 +160,8 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
             </div>
 
             {/* Other participants */}
-            {participantsList.filter(p => !p.isSelf).map((p) => {
-              const isSpeaking = p.media?.audioEnabled && !p.media?.audioMuted; // Simplification
+            {participantsList.filter(p => p.id !== meeting?.self?.id).map((p) => {
+              const isSpeaking = p.audioEnabled; // Simplification
               return (
                 <div key={p.id} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${isSpeaking ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>
                   <div className="w-16 h-16 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-2xl mb-2">
@@ -170,7 +170,7 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
                   <span className="font-medium text-sm text-foreground">{p.name || "Guest"}</span>
                   
                   {/* Remote Mute Indicator */}
-                  {!p.media?.audioEnabled && (
+                  {!p.audioEnabled && (
                      <div className="absolute bottom-3 right-3 p-1.5 rounded-full bg-muted text-muted-foreground">
                        <MicOff className="w-3 h-3" />
                      </div>
