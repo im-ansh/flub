@@ -4,61 +4,14 @@ import { VoiceRoom as VoiceRoomType, useAppStore } from "@/store/app-store";
 import { ArrowLeft, Mic, MicOff, Headphones, LogOut } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRealtimeKitClient, useRealtimeKitSelector, RealtimeKitProvider } from "@cloudflare/realtimekit-react";
-import { RTKParticipantMap } from "@cloudflare/realtimekit";
 
-function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRoomType; onLeave: () => void, meeting: any, initMeeting: any }) {
+function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLeave: () => void, meeting: any }) {
   const { currentUser } = useAppStore();
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   
   const participantsObj = useRealtimeKitSelector(m => m.participants);
-  
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function connectToRealtimeKit() {
-      try {
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
-        
-        // Fetch Auth Token
-        const tokenRes = await fetch(`${API_URL}/api/voice-rooms/${room.id}/join`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userName: currentUser.name })
-        });
-        
-        const data = await tokenRes.json();
-        
-        if (!tokenRes.ok || !data.token) {
-          throw new Error(data.error || "Failed to fetch Realtime Kit Auth Token");
-        }
-
-        if (!mounted) return;
-
-        // Initialize Realtime Kit
-        await initMeeting({
-          authToken: data.token,
-          defaults: {
-            audio: !isMuted,
-            video: false
-          }
-        });
-
-      } catch (err: any) {
-        console.error("Voice Room Error:", err);
-        if (mounted) setError(err.message);
-      }
-    }
-
-    connectToRealtimeKit();
-
-    return () => {
-      mounted = false;
-      // RealtimeKit cleanup is handled by the hook/context on unmount
-    };
-  }, [room.id]); // eslint-disable-line
 
   // Auto-join once meeting is initialized
   useEffect(() => {
@@ -106,10 +59,7 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
       {/* Audio tags for remote streams */}
       {participantsList.map(p => {
         if (p.id === meeting?.self?.id || isDeafened) return null;
-        // Assume SDK auto-manages audio elements OR exposes tracks
-        // If the SDK requires manual binding, we do it here. 
-        // @cloudflare/realtimekit typically handles audio mixing automatically
-        // or provides a `<ParticipantAudio />` component. We'll use a manual bind just in case:
+        
         const track = p.audioTrack;
         if (!track) return null;
         
@@ -149,9 +99,9 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
             {/* Current user */}
             <div className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative transition-colors ${!isMuted && !isDeafened ? "border-emerald-500 bg-emerald-500/10" : "border-border bg-card"}`}>
               <div className="w-16 h-16 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-2xl mb-2">
-                {currentUser.name.charAt(0).toUpperCase()}
+                {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : "?"}
               </div>
-              <span className="font-medium text-sm text-foreground">{currentUser.name} (You)</span>
+              <span className="font-medium text-sm text-foreground">{currentUser.name || "User"} (You)</span>
               
               <div className="absolute bottom-3 right-3 flex gap-1">
                 {isMuted && <div className="p-1.5 rounded-full bg-destructive text-destructive-foreground"><MicOff className="w-3 h-3" /></div>}
@@ -161,7 +111,7 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
 
             {/* Other participants */}
             {participantsList.filter(p => p.id !== meeting?.self?.id).map((p) => {
-              const isSpeaking = p.audioEnabled; // Simplification
+              const isSpeaking = p.audioEnabled; 
               return (
                 <div key={p.id} className={`aspect-square rounded-xl border-2 flex flex-col items-center justify-center relative ${isSpeaking ? "border-emerald-500/50 bg-emerald-500/5" : "border-border bg-card"}`}>
                   <div className="w-16 h-16 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-2xl mb-2">
@@ -204,13 +154,79 @@ function VoiceRoomInner({ room, onLeave, meeting, initMeeting }: { room: VoiceRo
   );
 }
 
-
 export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () => void }) {
+  const { currentUser } = useAppStore();
   const [meeting, initMeeting] = useRealtimeKitClient();
-  
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function connectToRealtimeKit() {
+      try {
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        
+        // Fetch Auth Token
+        const tokenRes = await fetch(`${API_URL}/api/voice-rooms/${room.id}/join`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userName: currentUser.name })
+        });
+        
+        const data = await tokenRes.json();
+        
+        if (!tokenRes.ok || !data.token) {
+          throw new Error(data.error || "Failed to fetch Realtime Kit Auth Token");
+        }
+
+        if (!mounted) return;
+
+        // Initialize Realtime Kit
+        await initMeeting({
+          authToken: data.token,
+          defaults: {
+            audio: true, // Join unmuted by default
+            video: false
+          }
+        });
+
+      } catch (err: any) {
+        console.error("Voice Room Error:", err);
+        if (mounted) setError(err.message);
+      }
+    }
+
+    connectToRealtimeKit();
+
+    return () => {
+      mounted = false;
+    };
+  }, [room.id]); // eslint-disable-line
+
+  if (error) {
+    return (
+      <div className="flex-1 flex flex-col bg-background h-full items-center justify-center">
+        <div className="p-6 max-w-md w-full bg-destructive/10 text-destructive border border-destructive/20 rounded-xl">
+          <h3 className="font-semibold text-lg mb-2">Connection Error</h3>
+          <p className="text-sm opacity-90">{error}</p>
+          <button onClick={onLeave} className="mt-4 px-4 py-2 bg-destructive text-destructive-foreground rounded-md text-sm font-medium hover:opacity-90">
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <RealtimeKitProvider value={meeting}>
-      <VoiceRoomInner room={room} onLeave={onLeave} meeting={meeting} initMeeting={initMeeting} />
+    <RealtimeKitProvider value={meeting} fallback={
+      <div className="flex-1 flex flex-col bg-background h-full items-center justify-center">
+        <div className="animate-pulse flex flex-col items-center">
+           <div className="w-12 h-12 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-4" />
+           <p className="text-sm text-muted-foreground">Connecting to Voice Room...</p>
+        </div>
+      </div>
+    }>
+      <VoiceRoomInner room={room} onLeave={onLeave} meeting={meeting} />
     </RealtimeKitProvider>
   );
 }
