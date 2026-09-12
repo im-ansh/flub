@@ -515,6 +515,13 @@ app.post("/api/users/:userId/dms", async (c) => {
 // Users API
 // --------------------------------------------------------
 
+app.get("/api/users/:userId", async (c) => {
+  const userId = c.req.param("userId");
+  const user = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  if (!user) return c.json({ error: "User not found" }, 404);
+  return c.json(user);
+});
+
 app.patch("/api/users/:userId", async (c) => {
   const userId = c.req.param("userId");
   const body = await c.req.json();

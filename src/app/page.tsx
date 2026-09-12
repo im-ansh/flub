@@ -152,10 +152,25 @@ export default function Home() {
           router.push("/onboarding");
           return;
         }
-        useAppStore.getState().setCurrentUser({
-          id: session.user.id,
-          name: meta?.displayName || session.user.email?.split("@")[0] || "User",
-        });
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        fetch(`${API_URL}/api/users/${session.user.id}`)
+          .then(res => res.json())
+          .then(userData => {
+            useAppStore.getState().setCurrentUser({
+              id: session.user.id,
+              name: userData.name || meta?.displayName || session.user.email?.split("@")[0] || "User",
+              avatar: userData.avatar,
+              bio: userData.bio,
+              status: userData.status || "offline",
+            });
+          })
+          .catch(() => {
+            // Fallback
+            useAppStore.getState().setCurrentUser({
+              id: session.user.id,
+              name: meta?.displayName || session.user.email?.split("@")[0] || "User",
+            });
+          });
         useAppStore.getState().fetchServers().then(() => {
           const state = useAppStore.getState();
           if (!state.activeServerId && state.servers.length > 0) {
