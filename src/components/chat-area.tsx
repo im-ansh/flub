@@ -192,8 +192,8 @@ export function ChatArea() {
                   }`}
                 >
                   {!isConsecutive ? (
-                    <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity">
-                      {msg.userName.charAt(0).toUpperCase()}
+                    <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden">
+                      {msg.userAvatar ? <img src={msg.userAvatar} alt="Avatar" className="w-full h-full object-cover" /> : msg.userName.charAt(0).toUpperCase()}
                     </div>
                   ) : (
                     <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100">

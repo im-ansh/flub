@@ -125,8 +125,8 @@ export default function OnboardingPage() {
             <div className="space-y-6 animate-fade-slide-up">
               {/* Avatar preview */}
               <div className="flex justify-center">
-                <div className={`w-24 h-24 rounded-full bg-gradient-to-br ${color.from} ${color.to} flex items-center justify-center text-white font-black text-4xl shadow-2xl transition-all duration-300 animate-glow-pulse`}>
-                  {letter}
+                <div className={`w-24 h-24 rounded-full bg-gradient-to-br ${color.from} ${color.to} flex items-center justify-center text-white font-black text-4xl shadow-2xl transition-all duration-300 animate-glow-pulse overflow-hidden`}>
+                  {user?.user_metadata?.avatar ? <img src={user.user_metadata.avatar} alt="Avatar" className="w-full h-full object-cover" /> : letter}
                 </div>
               </div>
 

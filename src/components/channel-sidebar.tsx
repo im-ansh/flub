@@ -42,8 +42,8 @@ export function ChannelSidebar() {
       {/* Flub Header */}
       <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-md bg-foreground text-background flex items-center justify-center font-bold text-[10px] shrink-0">
-            {activeServer.name.charAt(0).toUpperCase()}
+          <div className="w-6 h-6 rounded-md bg-foreground text-background flex items-center justify-center font-bold text-[10px] shrink-0 overflow-hidden">
+            {activeServer.icon ? <img src={activeServer.icon} alt="Icon" className="w-full h-full object-cover" /> : activeServer.name.charAt(0).toUpperCase()}
           </div>
           <h2 className="font-semibold text-sm text-foreground truncate">
             {activeServer.name}

@@ -184,7 +184,7 @@ export function ServerSettingsModal() {
                         <tr key={member.id} className="border-b border-border/50 last:border-0 hover:bg-muted/20">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-xs">{member.name.charAt(0)}</div>
+                              <div className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-xs overflow-hidden">{member.avatar ? <img src={member.avatar} alt="Avatar" className="w-full h-full object-cover" /> : member.name.charAt(0)}</div>
                               <span className="text-sm font-medium text-foreground">{member.name}</span>
                             </div>
                           </td>
