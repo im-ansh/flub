@@ -501,6 +501,9 @@ app.post("/api/users/:userId/dms", async (c) => {
   // Create new DM
   const id = crypto.randomUUID();
   await c.env.DB.prepare(`
+    INSERT INTO channels (id, server_id, name, type) VALUES (?, NULL, 'dm', 'dm')
+  `).bind(id).run();
+  await c.env.DB.prepare(`
     INSERT INTO dm_channels (id, user1_id, user2_id) VALUES (?, ?, ?)
   `).bind(id, userId, targetUserId).run();
 
