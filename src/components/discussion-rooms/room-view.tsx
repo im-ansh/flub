@@ -4,6 +4,8 @@ import { useAppStore } from "@/store/app-store";
 import { ArrowLeft, Send, Users } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+
 export function RoomView({ onBack }: { onBack: () => void }) {
   const { activeRoomId, discussionRooms, roomMessages, sendRoomMessage, connectRoomWebSocket, currentUser } = useAppStore();
   const room = discussionRooms.find((r) => r.id === activeRoomId);
@@ -11,7 +13,31 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (activeRoomId) connectRoomWebSocket(activeRoomId);
+    if (activeRoomId) {
+      connectRoomWebSocket(activeRoomId);
+      // Load history
+      fetch(`${API_URL}/api/rooms/${activeRoomId}/messages`)
+        .then(r => r.json())
+        .then(msgs => {
+          if (msgs && Array.isArray(msgs)) {
+             useAppStore.setState(s => ({
+               roomMessages: {
+                 ...s.roomMessages,
+                 [activeRoomId]: msgs.map(m => ({
+                   id: m.id,
+                   userId: m.user_id,
+                   userName: m.user_name,
+                   userAvatar: m.user_avatar,
+                   content: m.content,
+                   timestamp: new Date(m.timestamp),
+                   channelId: activeRoomId
+                 }))
+               }
+             }));
+          }
+        })
+        .catch(console.error);
+    }
   }, [activeRoomId, connectRoomWebSocket]);
 
   useEffect(() => {
@@ -21,11 +47,38 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   if (!room) return null;
   const messages = roomMessages[room.id] || [];
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (message.trim()) {
-      sendRoomMessage(room.id, message.trim());
+      const content = message.trim();
       setMessage("");
+      // Optimistic update
+      const tempId = `temp-${Date.now()}`;
+      useAppStore.setState(s => ({
+        roomMessages: {
+          ...s.roomMessages,
+          [room.id]: [...(s.roomMessages[room.id] || []), {
+            id: tempId,
+            userId: currentUser.id,
+            userName: currentUser.name,
+            userAvatar: currentUser.avatar,
+            content,
+            timestamp: new Date(),
+            channelId: room.id
+          }]
+        }
+      }));
+      
+      // Also send to DO
+      sendRoomMessage(room.id, content);
+
+      try {
+        await fetch(`${API_URL}/api/rooms/${room.id}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: currentUser.id, userName: currentUser.name, content })
+        });
+      } catch (err) {}
     }
   };
 
@@ -43,7 +96,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
             <p className="text-[10px] text-muted-foreground truncate">{room.topic}</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50/50 px-2.5 py-1 rounded-full border border-emerald-100">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50/50 px-2.5 py-1 rounded-full border border-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/20">
           <Users className="w-3.5 h-3.5" />
           {room.currentCount}/{room.maxCapacity}
         </div>
@@ -58,8 +111,8 @@ export function RoomView({ onBack }: { onBack: () => void }) {
             return (
               <div key={msg.id} className={`flex group px-2 py-1 rounded-md hover:bg-muted/50 transition-colors ${isConsecutive ? "mt-0" : "mt-3"}`}>
                 {!isConsecutive ? (
-                  <div className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5">
-                    {msg.userName.charAt(0).toUpperCase()}
+                  <div className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5">
+                    {msg.userName?.charAt(0).toUpperCase()}
                   </div>
                 ) : (
                   <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100">
@@ -83,11 +136,21 @@ export function RoomView({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <div className="p-4 border-t border-border bg-background">
-        <form onSubmit={handleSend} className="flex items-center gap-2 bg-muted/50 border border-border rounded-lg px-3 py-1.5 focus-within:border-foreground/30 focus-within:ring-1 focus-within:ring-ring/20 transition-all">
-          <input type="text" value={message} onChange={(e) => setMessage(e.target.value)} placeholder={`Message room ${room.name}...`} className="flex-1 bg-transparent text-sm px-1 py-1 focus:outline-none placeholder:text-muted-foreground" autoFocus />
-          <button type="submit" disabled={!message.trim()} className="p-1.5 rounded-md bg-foreground text-background disabled:opacity-30 transition-opacity">
-            <Send className="w-3.5 h-3.5" />
+      <div className="p-4 shrink-0 bg-background border-t border-border">
+        <form onSubmit={handleSend} className="flex gap-2 max-w-3xl">
+          <input
+            type="text"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder={`Message ${room.name}...`}
+            className="flex-1 bg-muted/50 border border-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-foreground/30 focus:ring-1 focus:ring-ring/20 transition-all"
+          />
+          <button
+            type="submit"
+            disabled={!message.trim()}
+            className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity shrink-0 shadow-md"
+          >
+            <Send className="w-4 h-4" />
           </button>
         </form>
       </div>

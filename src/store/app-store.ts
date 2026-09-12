@@ -41,6 +41,8 @@ export interface Member {
   avatar: string;
   status: "online" | "idle" | "dnd" | "offline";
   role?: string;
+  roleId?: string;
+  roleColor?: string;
 }
 
 export interface Server {
@@ -50,6 +52,8 @@ export interface Server {
   categories: Category[];
   channels: Channel[];
   members: Member[];
+  roles?: Role[];
+  memberCount?: number;
 }
 
 export interface Friend {
@@ -58,6 +62,26 @@ export interface Friend {
   avatar: string;
   status: "online" | "idle" | "dnd" | "offline";
   mutualServers: number;
+}
+
+export interface FriendRequest {
+  id: string;
+  from_user_id: string;
+  to_user_id: string;
+  status: string;
+  from_name: string;
+  from_avatar: string;
+  to_name: string;
+  to_avatar: string;
+}
+
+export interface Role {
+  id: string;
+  serverId: string;
+  name: string;
+  color: string;
+  position: number;
+  permissions: Record<string, boolean>;
 }
 
 export interface Course {
@@ -129,6 +153,7 @@ interface AppState {
   typingUsers: string[];
   currentUser: Member;
   friends: Friend[];
+  friendRequests: FriendRequest[];
   ws: WebSocket | null;
 
   // Courses
@@ -148,6 +173,8 @@ interface AppState {
 
   // Actions
   fetchServers: () => Promise<void>;
+  fetchMembers: (serverId: string) => Promise<void>;
+  fetchRoles: (serverId: string) => Promise<void>;
   fetchChannels: (serverId: string) => Promise<void>;
   fetchMessages: (channelId: string) => Promise<void>;
   connectWebSocket: (channelId: string) => void;
@@ -176,6 +203,16 @@ interface AppState {
   setServerSettingsOpen: (open: boolean) => void;
   updateServerName: (serverId: string, name: string) => void;
   deleteServer: (serverId: string) => void;
+
+  createRole: (serverId: string, name: string, color: string, permissions: any) => Promise<void>;
+  updateRole: (serverId: string, roleId: string, updates: any) => Promise<void>;
+  deleteRole: (serverId: string, roleId: string) => Promise<void>;
+  assignRole: (serverId: string, userId: string, roleId: string) => Promise<void>;
+
+  fetchFriends: (userId: string) => Promise<void>;
+  sendFriendRequest: (fromUserId: string, toEmailOrUsername: string) => Promise<void>;
+  acceptFriendRequest: (requestId: string) => Promise<void>;
+  rejectFriendRequest: (requestId: string) => Promise<void>;
 
   // Courses actions
   fetchCourses: (serverId: string) => Promise<void>;
@@ -225,6 +262,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     role: "Member",
   },
   friends: [],
+  friendRequests: [],
   ws: null,
 
   courses: [],
@@ -256,6 +294,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
             channels: [],
             members: [],
+            memberCount: s.member_count || 0,
+            roles: [],
           };
         });
         set({ servers: mapped });
@@ -263,6 +303,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       console.warn("fetchServers error:", err);
     }
+  },
+
+  fetchMembers: async (serverId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/members`);
+      if (res.ok) {
+        const members = await res.json();
+        set((state) => ({
+          servers: state.servers.map((s) => s.id === serverId ? { ...s, members: members.map((m: any) => ({
+            id: m.id, name: m.name, avatar: m.avatar, status: m.status, role: m.role_name || m.role, roleId: m.role_id, roleColor: m.role_color
+          })) } : s)
+        }));
+      }
+    } catch (err) {}
+  },
+
+  fetchRoles: async (serverId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/roles`);
+      if (res.ok) {
+        const roles = await res.json();
+        set((state) => ({
+          servers: state.servers.map((s) => s.id === serverId ? { ...s, roles: roles.map((r: any) => ({
+            ...r, permissions: typeof r.permissions === "string" ? JSON.parse(r.permissions) : r.permissions
+          })) } : s)
+        }));
+      }
+    } catch (err) {}
   },
 
   fetchChannels: async (serverId) => {
@@ -358,6 +426,8 @@ export const useAppStore = create<AppState>((set, get) => ({
           set({ activeChannelId: null });
         }
       }
+      get().fetchMembers(id);
+      get().fetchRoles(id);
       get().fetchCourses(id);
       get().fetchDiscussionRooms(id);
       get().fetchVoiceRooms(id);
@@ -547,6 +617,92 @@ export const useAppStore = create<AppState>((set, get) => ({
         isServerSettingsOpen: false,
       };
     });
+  },
+
+  createRole: async (serverId, name, color, permissions) => {
+    try {
+      await fetch(`${API_URL}/api/servers/${serverId}/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, color, permissions })
+      });
+      get().fetchRoles(serverId);
+    } catch (err) {}
+  },
+  updateRole: async (serverId, roleId, updates) => {
+    try {
+      await fetch(`${API_URL}/api/servers/${serverId}/roles/${roleId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+      get().fetchRoles(serverId);
+    } catch (err) {}
+  },
+  deleteRole: async (serverId, roleId) => {
+    try {
+      await fetch(`${API_URL}/api/servers/${serverId}/roles/${roleId}`, { method: "DELETE" });
+      get().fetchRoles(serverId);
+    } catch (err) {}
+  },
+  assignRole: async (serverId, userId, roleId) => {
+    try {
+      await fetch(`${API_URL}/api/servers/${serverId}/members/${userId}/role`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roleId })
+      });
+      get().fetchMembers(serverId);
+    } catch (err) {}
+  },
+
+  fetchFriends: async (userId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/friends`);
+      if (res.ok) {
+        const data = await res.json();
+        const pending = data.filter((r: any) => r.status === "pending");
+        const accepted = data.filter((r: any) => r.status === "accepted");
+        
+        const mappedFriends = accepted.map((r: any) => {
+          const isFrom = r.from_user_id === userId;
+          return {
+            id: isFrom ? r.to_user_id : r.from_user_id,
+            name: isFrom ? r.to_name : r.from_name,
+            avatar: isFrom ? r.to_avatar : r.from_avatar,
+            status: "online",
+            mutualServers: 0,
+            requestId: r.id
+          };
+        });
+
+        set({ friendRequests: pending, friends: mappedFriends });
+      }
+    } catch (err) {}
+  },
+  sendFriendRequest: async (fromUserId, toEmailOrUsername) => {
+    try {
+      await fetch(`${API_URL}/api/friends/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fromUserId, toEmailOrUsername })
+      });
+      get().fetchFriends(fromUserId);
+    } catch (err) {}
+  },
+  acceptFriendRequest: async (requestId) => {
+    try {
+      await fetch(`${API_URL}/api/friends/${requestId}/accept`, { method: "PATCH" });
+      const user = get().currentUser;
+      if (user.id !== "pending") get().fetchFriends(user.id);
+    } catch (err) {}
+  },
+  rejectFriendRequest: async (requestId) => {
+    try {
+      await fetch(`${API_URL}/api/friends/${requestId}`, { method: "DELETE" });
+      const user = get().currentUser;
+      if (user.id !== "pending") get().fetchFriends(user.id);
+    } catch (err) {}
   },
 
   // Courses

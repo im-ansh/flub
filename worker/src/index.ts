@@ -50,7 +50,13 @@ app.get("/api/turn", async (c) => {
 // --------------------------------------------------------
 
 app.get("/api/servers", async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT * FROM servers ORDER BY created_at DESC").all();
+  const { results } = await c.env.DB.prepare(`
+    SELECT s.*, COUNT(sm.user_id) as member_count 
+    FROM servers s 
+    LEFT JOIN server_members sm ON s.id = sm.server_id 
+    GROUP BY s.id 
+    ORDER BY s.created_at DESC
+  `).all();
   return c.json(results);
 });
 
@@ -84,6 +90,70 @@ app.post("/api/servers/:serverId/channels", async (c) => {
   await c.env.DB.prepare("INSERT INTO channels (id, server_id, name, type, category_id) VALUES (?, ?, ?, ?, ?)").bind(id, serverId, body.name, body.type || "text", body.categoryId || null).run();
   return c.json({ id, serverId, ...body }, 201);
 });
+
+// --------------------------------------------------------
+// Server Members & Roles
+// --------------------------------------------------------
+app.get("/api/servers/:serverId/members", async (c) => {
+  const serverId = c.req.param("serverId");
+  const { results } = await c.env.DB.prepare(`
+    SELECT u.id, u.name, u.avatar, u.status, sm.role, sm.role_id, sm.joined_at, r.name as role_name, r.color as role_color 
+    FROM server_members sm 
+    JOIN users u ON sm.user_id = u.id 
+    LEFT JOIN server_roles r ON sm.role_id = r.id
+    WHERE sm.server_id = ? 
+    ORDER BY sm.joined_at ASC
+  `).bind(serverId).all();
+  return c.json(results);
+});
+
+app.get("/api/servers/:serverId/roles", async (c) => {
+  const serverId = c.req.param("serverId");
+  const { results } = await c.env.DB.prepare("SELECT * FROM server_roles WHERE server_id = ? ORDER BY position ASC").bind(serverId).all();
+  return c.json(results);
+});
+
+app.post("/api/servers/:serverId/roles", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(
+    "INSERT INTO server_roles (id, server_id, name, color, position, permissions) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(id, serverId, body.name, body.color || "#99aab5", body.position || 0, JSON.stringify(body.permissions || {})).run();
+  return c.json({ id, ...body }, 201);
+});
+
+app.patch("/api/servers/:serverId/roles/:roleId", async (c) => {
+  const { serverId, roleId } = c.req.param();
+  const body = await c.req.json();
+  
+  const updates = [];
+  const values = [];
+  if (body.name !== undefined) { updates.push("name = ?"); values.push(body.name); }
+  if (body.color !== undefined) { updates.push("color = ?"); values.push(body.color); }
+  if (body.permissions !== undefined) { updates.push("permissions = ?"); values.push(JSON.stringify(body.permissions)); }
+  if (body.position !== undefined) { updates.push("position = ?"); values.push(body.position); }
+  
+  if (updates.length > 0) {
+    values.push(roleId, serverId);
+    await c.env.DB.prepare(`UPDATE server_roles SET ${updates.join(", ")} WHERE id = ? AND server_id = ?`).bind(...values).run();
+  }
+  return c.json({ success: true });
+});
+
+app.delete("/api/servers/:serverId/roles/:roleId", async (c) => {
+  const { serverId, roleId } = c.req.param();
+  await c.env.DB.prepare("DELETE FROM server_roles WHERE id = ? AND server_id = ?").bind(roleId, serverId).run();
+  return c.json({ success: true });
+});
+
+app.patch("/api/servers/:serverId/members/:userId/role", async (c) => {
+  const { serverId, userId } = c.req.param();
+  const body = await c.req.json();
+  await c.env.DB.prepare("UPDATE server_members SET role_id = ? WHERE server_id = ? AND user_id = ?").bind(body.roleId, serverId, userId).run();
+  return c.json({ success: true });
+});
+
 
 // --------------------------------------------------------
 // Messages & WebSockets
@@ -226,6 +296,32 @@ app.post("/api/servers/:serverId/rooms", async (c) => {
   return c.json({ id, ...body }, 201);
 });
 
+app.get("/api/rooms/:roomId/messages", async (c) => {
+  const roomId = c.req.param("roomId");
+  // we'll reuse the messages table but channel_id = roomId
+  const { results } = await c.env.DB.prepare(
+    "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.channel_id = ? ORDER BY m.timestamp ASC LIMIT 100"
+  ).bind(roomId).all();
+  return c.json(results);
+});
+
+app.post("/api/rooms/:roomId/messages", async (c) => {
+  const roomId = c.req.param("roomId");
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  const userId = body.userId || "guest";
+  const userName = body.userName || "User";
+
+  try {
+    await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(userId, userName).run();
+    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content) VALUES (?, ?, ?, ?)").bind(id, roomId, userId, body.content).run();
+    return c.json({ id, channelId: roomId, userId, userName, content: body.content, timestamp: new Date() }, 201);
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+
 // --------------------------------------------------------
 // Voice Rooms & Cloudflare Realtime Kit API
 // --------------------------------------------------------
@@ -307,4 +403,53 @@ app.post("/api/voice-rooms/:roomId/join", async (c) => {
   }
 });
 
+
+
+// --------------------------------------------------------
+// Friends API
+// --------------------------------------------------------
+
+app.get("/api/users/:userId/friends", async (c) => {
+  const userId = c.req.param("userId");
+  const { results: requests } = await c.env.DB.prepare(`
+    SELECT fr.*, u_from.name as from_name, u_from.avatar as from_avatar, u_to.name as to_name, u_to.avatar as to_avatar
+    FROM friend_requests fr
+    JOIN users u_from ON fr.from_user_id = u_from.id
+    JOIN users u_to ON fr.to_user_id = u_to.id
+    WHERE fr.from_user_id = ? OR fr.to_user_id = ?
+  `).bind(userId, userId).all();
+  return c.json(requests);
+});
+
+app.post("/api/friends/request", async (c) => {
+  const body = await c.req.json();
+  const { fromUserId, toEmailOrUsername } = body;
+  
+  // Find target user (could be exact match on name/email)
+  const targetUser = await c.env.DB.prepare("SELECT * FROM users WHERE name = ? LIMIT 1").bind(toEmailOrUsername).first();
+  if (!targetUser) return c.json({ error: "User not found" }, 404);
+  
+  if (targetUser.id === fromUserId) return c.json({ error: "Cannot add yourself" }, 400);
+
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(
+    "INSERT INTO friend_requests (id, from_user_id, to_user_id, status) VALUES (?, ?, ?, 'pending')"
+  ).bind(id, fromUserId, targetUser.id).run();
+  
+  return c.json({ success: true, request_id: id });
+});
+
+app.patch("/api/friends/:id/accept", async (c) => {
+  const id = c.req.param("id");
+  await c.env.DB.prepare("UPDATE friend_requests SET status = 'accepted' WHERE id = ?").bind(id).run();
+  return c.json({ success: true });
+});
+
+app.delete("/api/friends/:id", async (c) => {
+  const id = c.req.param("id");
+  await c.env.DB.prepare("DELETE FROM friend_requests WHERE id = ?").bind(id).run();
+  return c.json({ success: true });
+});
+
 export default app;
+

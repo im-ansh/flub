@@ -15,35 +15,54 @@ export function MembersSidebar() {
     offline: "bg-zinc-300",
   };
 
+  // Group members by role
+  const membersByRole: Record<string, any[]> = {};
+  
+  if (activeServer.members && activeServer.members.length > 0) {
+    activeServer.members.forEach(member => {
+      const roleName = member.role || "Member";
+      if (!membersByRole[roleName]) membersByRole[roleName] = [];
+      membersByRole[roleName].push(member);
+    });
+  }
+
   return (
-    <div className="w-56 bg-card flex flex-col shrink-0 hidden xl:flex border-l border-border select-none">
-      <div className="flex-1 overflow-y-auto py-4 px-3 space-y-4 scrollbar-thin">
-        <div>
-          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2 mb-2">
-            Members — {activeServer.members.length}
-          </h3>
-          <div className="space-y-px">
-            {activeServer.members.map((member) => (
-              <div
-                key={member.id}
-                className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent cursor-pointer transition-colors"
-              >
-                <div className="relative shrink-0">
-                  <div className="w-7 h-7 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-[10px]">
-                    {member.name.charAt(0).toUpperCase()}
+    <div className="w-60 bg-card flex flex-col shrink-0 hidden xl:flex border-l border-border select-none">
+      <div className="flex-1 overflow-y-auto py-4 px-3 space-y-6 scrollbar-thin">
+        {Object.entries(membersByRole).map(([role, members]) => (
+          <div key={role}>
+            <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-2 mb-2 flex items-center justify-between">
+              {role} — {members.length}
+            </h3>
+            <div className="space-y-px">
+              {members.map((member) => {
+                const color = (member as any).roleColor || "#ffffff";
+                return (
+                <div
+                  key={member.id}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent cursor-pointer transition-colors group"
+                >
+                  <div className="relative shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-xs shadow-sm">
+                      {member.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 border-2 border-card rounded-full ${
+                      statusColors[member.status] || statusColors.offline
+                    }`} />
                   </div>
-                  <div className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 border-2 border-card rounded-full ${
-                    statusColors[member.status] || statusColors.offline
-                  }`} />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-sm truncate transition-colors" style={{ color: role !== "Member" ? color : "inherit" }}>
+                      {member.name}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground truncate group-hover:text-foreground/70 transition-colors">
+                      {member.status === "offline" ? "Offline" : "Playing a game"}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-xs text-foreground truncate">{member.name}</div>
-                  <div className="text-[10px] text-muted-foreground">{member.role || "Member"}</div>
-                </div>
-              </div>
-            ))}
+              )})}
+            </div>
           </div>
-        </div>
+        ))}
       </div>
     </div>
   );
