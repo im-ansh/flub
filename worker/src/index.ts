@@ -425,8 +425,8 @@ app.post("/api/friends/request", async (c) => {
   const body = await c.req.json();
   const { fromUserId, toEmailOrUsername } = body;
   
-  // Find target user (could be exact match on name/email)
-  const targetUser = await c.env.DB.prepare("SELECT * FROM users WHERE name = ? LIMIT 1").bind(toEmailOrUsername).first();
+  // Find target user (case insensitive)
+  const targetUser = await c.env.DB.prepare("SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 1").bind(toEmailOrUsername).first();
   if (!targetUser) return c.json({ error: "User not found" }, 404);
   
   if (targetUser.id === fromUserId) return c.json({ error: "Cannot add yourself" }, 400);

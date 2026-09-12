@@ -31,13 +31,20 @@ export function FriendsView() {
     return false;
   });
 
+  const [error, setError] = useState<string | null>(null);
+
   const handleAddFriend = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     if (addFriendInput.trim()) {
-      await sendFriendRequest(currentUser.id, addFriendInput.trim());
-      setSent(true);
-      setAddFriendInput("");
-      setTimeout(() => setSent(false), 2500);
+      try {
+        await sendFriendRequest(currentUser.id, addFriendInput.trim());
+        setSent(true);
+        setAddFriendInput("");
+        setTimeout(() => setSent(false), 2500);
+      } catch (err: any) {
+        setError(err.message || "Failed to send request");
+      }
     }
   };
 
@@ -93,6 +100,7 @@ export function FriendsView() {
               </button>
             </form>
             {sent && <p className="text-xs text-emerald-500 mt-2 font-medium">Friend request sent!</p>}
+            {error && <p className="text-xs text-red-500 mt-2 font-medium">{error}</p>}
           </div>
         ) : activeTab === "pending" ? (
           <div className="max-w-2xl space-y-4">

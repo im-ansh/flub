@@ -681,14 +681,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {}
   },
   sendFriendRequest: async (fromUserId, toEmailOrUsername) => {
-    try {
-      await fetch(`${API_URL}/api/friends/request`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fromUserId, toEmailOrUsername })
-      });
-      get().fetchFriends(fromUserId);
-    } catch (err) {}
+    const res = await fetch(`${API_URL}/api/friends/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fromUserId, toEmailOrUsername })
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Failed to send request");
+    }
+    get().fetchFriends(fromUserId);
   },
   acceptFriendRequest: async (requestId) => {
     try {
