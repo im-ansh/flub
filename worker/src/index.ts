@@ -255,7 +255,10 @@ app.post("/api/servers/:serverId/voice-rooms", async (c) => {
       });
       if (res.ok) {
         const data: any = await res.json();
-        meetingId = data.result?.meeting_id;
+        meetingId = data.data?.id;
+      } else {
+        const err = await res.text();
+        console.error("Failed to create meeting:", err);
       }
     } catch (e) {
       console.error("Realtime Kit error:", e);
@@ -289,7 +292,7 @@ app.post("/api/voice-rooms/:roomId/join", async (c) => {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + c.env.CLOUDFLARE_API_TOKEN
       },
-      body: JSON.stringify({ name: userName, preset_name: "group_call_guest" })
+      body: JSON.stringify({ name: userName, preset_name: "group_call_guest", custom_participant_id: crypto.randomUUID() })
     });
     
     if (!res.ok) {
@@ -297,8 +300,8 @@ app.post("/api/voice-rooms/:roomId/join", async (c) => {
        throw new Error("Failed to generate RTK token: " + err);
     }
     
-    const data = await res.json();
-    return c.json({ token: data.result?.token || data.result });
+    const data: any = await res.json();
+    return c.json({ token: data.data?.token });
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
