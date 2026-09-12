@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type ViewTab = "chat" | "courses" | "rooms" | "voice";
+export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "dm";
 
 export interface Attachment {
   url: string;
@@ -62,6 +62,19 @@ export interface Friend {
   avatar: string;
   status: "online" | "idle" | "dnd" | "offline";
   mutualServers: number;
+}
+
+export interface DMChannel {
+  id: string;
+  user1_id: string;
+  user2_id: string;
+  user1_name: string;
+  user1_avatar: string | null;
+  user1_status: string;
+  user2_name: string;
+  user2_avatar: string | null;
+  user2_status: string;
+  created_at: string;
 }
 
 export interface FriendRequest {
@@ -153,6 +166,8 @@ interface AppState {
   typingUsers: string[];
   currentUser: Member;
   friends: Friend[];
+  dms: DMChannel[];
+  activeDmId: string | null;
   friendRequests: FriendRequest[];
   ws: WebSocket | null;
 
@@ -213,6 +228,10 @@ interface AppState {
   sendFriendRequest: (fromUserId: string, toEmailOrUsername: string) => Promise<void>;
   acceptFriendRequest: (requestId: string) => Promise<void>;
   rejectFriendRequest: (requestId: string) => Promise<void>;
+  fetchDMs: (userId: string) => Promise<void>;
+  openDM: (friendId: string) => Promise<void>;
+
+
 
   // Courses actions
   fetchCourses: (serverId: string) => Promise<void>;
@@ -262,6 +281,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     role: "Member",
   },
   friends: [],
+  dms: [],
+  activeDmId: null,
   friendRequests: [],
   ws: null,
 
@@ -706,6 +727,37 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (user.id !== "pending") get().fetchFriends(user.id);
     } catch (err) {}
   },
+  // DMs
+  fetchDMs: async (userId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/dms`);
+      if (res.ok) {
+        const dms = await res.json();
+        set({ dms });
+      }
+    } catch (err) {}
+  },
+  openDM: async (friendId) => {
+    const userId = get().currentUser.id;
+    if (userId === "pending") return;
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/dms`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetUserId: friendId })
+      });
+      if (res.ok) {
+        const { id } = await res.json();
+        get().fetchDMs(userId);
+        set({ activeDmId: id, activeView: "dm", activeChannelId: id });
+        get().fetchMessages(id);
+      }
+    } catch (err) {}
+  },
+
+
+
+  
 
   // Courses
   fetchCourses: async (serverId) => {

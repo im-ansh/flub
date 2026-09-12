@@ -10,6 +10,7 @@ import { ServersSidebar } from "@/components/servers-sidebar";
 import { ChatArea } from "@/components/chat-area";
 import { MembersSidebar } from "@/components/members-sidebar";
 import { FriendsView } from "@/components/friends-view";
+import { DMView } from "@/components/dm-view";
 import { CoursesTab } from "@/components/courses/courses-tab";
 import { RoomsList } from "@/components/discussion-rooms/rooms-list";
 import { VoiceRoomsList } from "@/components/voice/voice-rooms-list";
@@ -112,7 +113,7 @@ function AppShell() {
           <TopNav />
           <div className="flex flex-1 overflow-hidden">
             {!activeServerId ? (
-              <FriendsView />
+              activeView === "dm" ? <DMView /> : <FriendsView />
             ) : (
               <>
                 <ChannelSidebar />

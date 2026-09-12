@@ -451,5 +451,54 @@ app.delete("/api/friends/:id", async (c) => {
   return c.json({ success: true });
 });
 
+
+// --------------------------------------------------------
+// Direct Messages API
+// --------------------------------------------------------
+
+app.get("/api/users/:userId/dms", async (c) => {
+  const userId = c.req.param("userId");
+  const { results: dms } = await c.env.DB.prepare(`
+    SELECT dm.*, 
+           u1.name as user1_name, u1.avatar as user1_avatar, u1.status as user1_status,
+           u2.name as user2_name, u2.avatar as user2_avatar, u2.status as user2_status
+    FROM dm_channels dm
+    JOIN users u1 ON dm.user1_id = u1.id
+    JOIN users u2 ON dm.user2_id = u2.id
+    WHERE dm.user1_id = ? OR dm.user2_id = ?
+    ORDER BY dm.created_at DESC
+  `).bind(userId, userId).all();
+  return c.json(dms);
+});
+
+app.post("/api/users/:userId/dms", async (c) => {
+  const userId = c.req.param("userId");
+  const { targetUserId } = await c.req.json();
+  
+  if (!targetUserId || targetUserId === userId) {
+    return c.json({ error: "Invalid target user" }, 400);
+  }
+
+  // Check if DM already exists
+  const existingDm = await c.env.DB.prepare(`
+    SELECT * FROM dm_channels 
+    WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)
+    LIMIT 1
+  `).bind(userId, targetUserId, targetUserId, userId).first();
+
+  if (existingDm) {
+    return c.json({ id: existingDm.id, isNew: false });
+  }
+
+  // Create new DM
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(`
+    INSERT INTO dm_channels (id, user1_id, user2_id) VALUES (?, ?, ?)
+  `).bind(id, userId, targetUserId).run();
+
+  return c.json({ id, isNew: true }, 201);
+});
+
 export default app;
+
 
