@@ -965,8 +965,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   fetchDiscoverUsers: async (query = "") => {
     try {
       const url = query ? `${API_URL}/api/users?q=${encodeURIComponent(query)}` : `${API_URL}/api/users`;
-      const res = await fetch(url);
-      if (res.ok) set({ discoverUsers: await res.json() });
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        set({ discoverUsers: data });
+      }
     } catch (e) {}
   },
   followUser: async (userId, targetId) => {
