@@ -1,0 +1,13 @@
+- [x] 1. Discover View Improvements
+  - [x] Remove 500ms debounce
+  - [x] Implement local filtering logic for immediate feedback
+- [x] 2. Followed Sidebar Component
+  - [x] Create `followed-sidebar.tsx`
+  - [x] Build search UI for filtering followed users
+  - [x] Build list items with Message button linked to `openDM`
+- [x] 3. App Shell Layout Integration
+  - [x] Update `page.tsx` to include `FollowedSidebar` in the home screen
+- [/] 4. Verification & Testing
+  - [x] Test instantaneous typing (TypeScript compiling)
+  - [ ] Test sidebar renders properly
+  - [ ] Update walkthrough

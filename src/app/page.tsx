@@ -18,6 +18,7 @@ import { CreateServerModal } from "@/components/modals/create-server-modal";
 import { CreateChannelModal } from "@/components/modals/create-channel-modal";
 import { UserSettingsModal } from "@/components/modals/user-settings-modal";
 import { UserProfilePanel } from "@/components/user-profile-panel";
+import { FollowedSidebar } from "@/components/followed-sidebar";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
 import { useAppStore } from "@/store/app-store";
 import { ArrowRight, MessageSquare, Mic, BookOpen, Users, Zap, Shield, Globe, Star, CheckCircle } from "lucide-react";
@@ -116,6 +117,7 @@ function AppShell() {
             {!activeServerId ? (
               <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
                 {activeView === "dm" ? <DMView /> : <DiscoverView />}
+                <FollowedSidebar />
                 <UserProfilePanel />
               </main>
             ) : (

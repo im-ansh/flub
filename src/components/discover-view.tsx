@@ -22,18 +22,18 @@ export function DiscoverView() {
 
   useEffect(() => {
     if (currentUser.id && currentUser.id !== "pending") {
-      fetchDiscoverUsers();
+      fetchDiscoverUsers(); // Fetch all initially
       fetchFollowers(currentUser.id);
       fetchFollowing(currentUser.id);
     }
-  }, [currentUser.id]);
-
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      fetchDiscoverUsers(searchQuery);
-    }, 500);
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchQuery]);
+  }, [currentUser.id, fetchDiscoverUsers, fetchFollowers, fetchFollowing]);
+  
+  // Local filtering for instant results
+  const filteredUsers = discoverUsers.filter(u => 
+    u.id !== currentUser.id && 
+    (u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+     (u.institution && u.institution.toLowerCase().includes(searchQuery.toLowerCase())))
+  );
 
   const isFollowing = (targetId: string) => {
     return following.some(f => f.id === targetId);
@@ -79,7 +79,7 @@ export function DiscoverView() {
 
           {/* Users Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {discoverUsers.filter(u => u.id !== currentUser.id).map(user => {
+            {filteredUsers.map(user => {
               const followingUser = isFollowing(user.id);
 
               return (
@@ -117,7 +117,7 @@ export function DiscoverView() {
             })}
           </div>
 
-          {discoverUsers.length === 0 && (
+          {filteredUsers.length === 0 && (
             <div className="text-center py-20">
               <Compass className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-foreground">No users found</h3>
