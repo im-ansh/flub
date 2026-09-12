@@ -213,7 +213,17 @@ export default function Home() {
         }).catch(() => {});
       }
     });
-    return () => subscription.unsubscribe();
+    const dmInterval = setInterval(() => {
+      const u = useAppStore.getState().currentUser;
+      if (u.id && u.id !== "pending") {
+        useAppStore.getState().fetchDMs(u.id);
+      }
+    }, 4000);
+
+    return () => {
+      subscription.unsubscribe();
+      clearInterval(dmInterval);
+    };
   }, [router]);
 
   if (authState === "loading") {

@@ -9,6 +9,16 @@ export class ChatRoom extends DurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (request.url.includes("/broadcast")) {
+      try {
+        const body = await request.text();
+        this.broadcast(body);
+        return new Response("OK");
+      } catch (e: any) {
+        return new Response(e.message, { status: 500 });
+      }
+    }
+
     const upgradeHeader = request.headers.get('Upgrade');
     if (!upgradeHeader || upgradeHeader !== 'websocket') {
       return new Response('Expected Upgrade: websocket', { status: 426 });

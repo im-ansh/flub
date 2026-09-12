@@ -177,6 +177,26 @@ app.post("/api/channels/:channelId/messages", async (c) => {
   try {
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(userId, userName, body.userAvatar || null).run();
     await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments) VALUES (?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null).run();
+    
+    // Broadcast message via Durable Object WebSocket
+    try {
+      const doId = c.env.CHAT_ROOM.idFromName(channelId);
+      const stub = c.env.CHAT_ROOM.get(doId);
+      stub.fetch(new Request("http://internal/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          id,
+          channelId,
+          userId,
+          userName,
+          userAvatar: body.userAvatar || null,
+          content: body.content,
+          attachments: body.attachments ? JSON.parse(body.attachments) : null,
+          timestamp: new Date().toISOString()
+        })
+      })).catch(() => {});
+    } catch (e) {}
+
     return c.json({ id, channelId, userId, userName, content: body.content, attachments: body.attachments ? JSON.parse(body.attachments) : null, timestamp: new Date() }, 201);
   } catch (err: any) {
     return c.json({ error: err.message }, 500);

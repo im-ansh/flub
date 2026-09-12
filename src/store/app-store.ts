@@ -436,8 +436,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   fetchMessages: async (channelId) => {
+    if (!channelId) return;
     try {
-      const res = await fetch(`${API_URL}/api/channels/${channelId}/messages`);
+      const res = await fetch(`${API_URL}/api/channels/${channelId}/messages`, { cache: 'no-store' });
       if (res.ok) {
         const msgs = await res.json();
         const formatted: Message[] = (msgs || []).map((m: any) => ({
@@ -448,11 +449,28 @@ export const useAppStore = create<AppState>((set, get) => ({
           content: m.content,
           timestamp: new Date(m.timestamp || Date.now()),
           channelId,
-          attachments: m.attachments ? JSON.parse(m.attachments) : undefined,
+          attachments: m.attachments ? (typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments) : undefined,
         }));
-        set((state) => ({
-          messages: { ...state.messages, [channelId]: formatted },
-        }));
+
+        const currentMsgs = get().messages[channelId] || [];
+        // Preserve optimistic messages sent within the last 5 seconds that haven't appeared in DB yet
+        const pendingOptimistic = currentMsgs.filter(m => 
+          typeof m.id === 'string' && m.id.startsWith("msg-") && 
+          (Date.now() - new Date(m.timestamp).getTime() < 5000) &&
+          !formatted.some(f => f.content === m.content && f.userId === m.userId)
+        );
+
+        const merged = [...formatted, ...pendingOptimistic];
+
+        // Only update state if message count or last message changed to avoid unnecessary re-renders
+        const hasChanged = currentMsgs.length !== merged.length ||
+          (merged.length > 0 && currentMsgs[currentMsgs.length - 1]?.id !== merged[merged.length - 1]?.id);
+
+        if (hasChanged || currentMsgs.length === 0) {
+          set((state) => ({
+            messages: { ...state.messages, [channelId]: merged },
+          }));
+        }
       }
     } catch (err) {}
   },

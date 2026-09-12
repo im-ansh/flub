@@ -15,28 +15,39 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (activeRoomId) {
       connectRoomWebSocket(activeRoomId);
-      // Load history
-      fetch(`${API_URL}/api/rooms/${activeRoomId}/messages`)
-        .then(r => r.json())
-        .then(msgs => {
-          if (msgs && Array.isArray(msgs)) {
-             useAppStore.setState(s => ({
-               roomMessages: {
-                 ...s.roomMessages,
-                 [activeRoomId]: msgs.map(m => ({
-                   id: m.id,
-                   userId: m.user_id,
-                   userName: m.user_name,
-                   userAvatar: m.user_avatar,
-                   content: m.content,
-                   timestamp: new Date(m.timestamp),
-                   channelId: activeRoomId
-                 }))
-               }
-             }));
-          }
-        })
-        .catch(console.error);
+      
+      const loadHistory = () => {
+        fetch(`${API_URL}/api/rooms/${activeRoomId}/messages`, { cache: 'no-store' })
+          .then(r => r.json())
+          .then(msgs => {
+            if (msgs && Array.isArray(msgs)) {
+               useAppStore.setState(s => ({
+                 roomMessages: {
+                   ...s.roomMessages,
+                   [activeRoomId]: msgs.map(m => ({
+                     id: m.id,
+                     userId: m.user_id,
+                     userName: m.user_name,
+                     userAvatar: m.user_avatar,
+                     content: m.content,
+                     timestamp: new Date(m.timestamp),
+                     channelId: activeRoomId
+                   }))
+                 }
+               }));
+            }
+          })
+          .catch(console.error);
+      };
+
+      loadHistory();
+      const interval = setInterval(loadHistory, 1500);
+      window.addEventListener("focus", loadHistory);
+
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener("focus", loadHistory);
+      };
     }
   }, [activeRoomId, connectRoomWebSocket]);
 

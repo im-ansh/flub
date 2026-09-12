@@ -34,7 +34,7 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function DMView() {
-  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId } = useAppStore();
+  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -49,6 +49,27 @@ export function DMView() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [channelMessages.length]);
+
+  // Realtime background polling for DM messages
+  useEffect(() => {
+    if (!activeDmId) return;
+
+    fetchMessages(activeDmId);
+
+    const interval = setInterval(() => {
+      fetchMessages(activeDmId);
+    }, 1500);
+
+    const handleFocus = () => {
+      fetchMessages(activeDmId);
+    };
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [activeDmId, fetchMessages]);
 
   if (!activeDm) {
     return (

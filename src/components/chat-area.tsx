@@ -36,7 +36,7 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function ChatArea() {
-  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId } = useAppStore();
+  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [copied, setCopied] = useState(false);
@@ -53,6 +53,27 @@ export function ChatArea() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [channelMessages.length]);
+
+  // Realtime background polling for channel messages
+  useEffect(() => {
+    if (!activeChannelId) return;
+
+    fetchMessages(activeChannelId);
+
+    const interval = setInterval(() => {
+      fetchMessages(activeChannelId);
+    }, 1500);
+
+    const handleFocus = () => {
+      fetchMessages(activeChannelId);
+    };
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [activeChannelId, fetchMessages]);
 
   if (!activeChannel) {
     return (
