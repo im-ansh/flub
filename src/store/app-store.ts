@@ -199,7 +199,7 @@ interface AppState {
   fetchMessages: (channelId: string) => Promise<void>;
   connectWebSocket: (channelId: string) => void;
   setCurrentUser: (user: Partial<Member>) => void;
-  updateProfile: (updates: { avatar?: string; bio?: string; status?: string }) => Promise<void>;
+  updateProfile: (updates: { avatar?: string; bio?: string; status?: "online" | "idle" | "dnd" | "offline" }) => Promise<void>;
 
   setActiveServer: (id: string | null) => void;
   setActiveServerId: (id: string | null) => void;
@@ -223,6 +223,7 @@ interface AppState {
   setCreateServerModalOpen: (open: boolean) => void;
   setCreateChannelModalOpen: (open: boolean, categoryId?: string) => void;
   setUserSettingsOpen: (open: boolean) => void;
+  setProfilePanelUserId: (id: string | null) => void;
   setServerSettingsOpen: (open: boolean) => void;
   updateServerName: (serverId: string, name: string) => void;
   deleteServer: (serverId: string) => void;
@@ -294,6 +295,35 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeDmId: null,
   friendRequests: [],
   ws: null,
+
+  updateProfile: async (updates) => {
+    const user = get().currentUser;
+    if (user.id === "pending") return;
+    try {
+      await fetch(`${API_URL}/api/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+      set({ currentUser: { ...user, ...updates } });
+    } catch (e) {}
+  },
+  togglePin: async (messageId, isPinned) => {
+    try {
+      await fetch(`${API_URL}/api/messages/${messageId}/pin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPinned })
+      });
+    } catch (e) {}
+  },
+  toggleBookmark: async (messageId) => {
+    try {
+      await fetch(`${API_URL}/api/messages/${messageId}/bookmark`, { method: "POST" });
+    } catch (e) {}
+  },
+  setProfilePanelUserId: (id) => set({ profilePanelUserId: id }),
+
 
   courses: [],
   activeCourseId: null,
