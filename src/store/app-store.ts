@@ -18,6 +18,8 @@ export interface Message {
   channelId: string;
   edited?: boolean;
   attachments?: Attachment[];
+  reply_to_id?: string;
+  is_pinned?: boolean;
 }
 
 export interface Channel {
@@ -43,6 +45,8 @@ export interface Member {
   role?: string;
   roleId?: string;
   roleColor?: string;
+  bio?: string;
+  social_links?: any;
 }
 
 export interface Server {
@@ -161,6 +165,7 @@ interface AppState {
   isCreateServerModalOpen: boolean;
   isCreateChannelModalOpen: boolean;
   isUserSettingsOpen: boolean;
+  profilePanelUserId: string | null;
   isServerSettingsOpen: boolean;
   createChannelCategoryId: string | null;
   typingUsers: string[];
@@ -194,6 +199,7 @@ interface AppState {
   fetchMessages: (channelId: string) => Promise<void>;
   connectWebSocket: (channelId: string) => void;
   setCurrentUser: (user: Partial<Member>) => void;
+  updateProfile: (updates: { avatar?: string; bio?: string; status?: string }) => Promise<void>;
 
   setActiveServer: (id: string | null) => void;
   setActiveServerId: (id: string | null) => void;
@@ -201,7 +207,9 @@ interface AppState {
   setActiveChannelId: (id: string | null) => void;
   setActiveView: (view: ViewTab) => void;
 
-  sendMessage: (channelId: string, content: string, attachments?: Attachment[]) => void;
+  sendMessage: (channelId: string, content: string, attachments?: Attachment[], replyToId?: string) => void;
+  togglePin: (messageId: string, isPinned: boolean) => Promise<void>;
+  toggleBookmark: (messageId: string) => Promise<void>;
   addMessage: (channelId: string, content: string) => void;
   editMessage: (channelId: string, messageId: string, content: string) => void;
   deleteMessage: (channelId: string, messageId: string) => void;
@@ -270,6 +278,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   isCreateServerModalOpen: false,
   isCreateChannelModalOpen: false,
   isUserSettingsOpen: false,
+  profilePanelUserId: null,
   isServerSettingsOpen: false,
   createChannelCategoryId: null,
   typingUsers: [],

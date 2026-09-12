@@ -13,6 +13,15 @@ export function FriendsView() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
+    const interval = setInterval(() => {
+      if (currentUser.id !== "pending") {
+        fetchFriends(currentUser.id);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [currentUser.id, fetchFriends]);
+
+  useEffect(() => {
     if (currentUser.id && currentUser.id !== "pending") {
       fetchFriends(currentUser.id);
     }
@@ -176,7 +185,10 @@ export function FriendsView() {
                       </div>
                     </div>
                     <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button className="w-9 h-9 rounded-full bg-background flex items-center justify-center hover:text-foreground text-muted-foreground shadow-sm">
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); useAppStore.getState().openDM(f.id); }}
+                        className="w-9 h-9 rounded-full bg-background flex items-center justify-center hover:text-foreground text-emerald-500 hover:bg-emerald-50 transition-colors shadow-sm"
+                      >
                         <MessageSquare className="w-4 h-4" />
                       </button>
                     </div>

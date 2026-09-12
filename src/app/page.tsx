@@ -17,6 +17,7 @@ import { VoiceRoomsList } from "@/components/voice/voice-rooms-list";
 import { CreateServerModal } from "@/components/modals/create-server-modal";
 import { CreateChannelModal } from "@/components/modals/create-channel-modal";
 import { UserSettingsModal } from "@/components/modals/user-settings-modal";
+import { UserProfilePanel } from "@/components/user-profile-panel";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
 import { useAppStore } from "@/store/app-store";
 import { ArrowRight, MessageSquare, Mic, BookOpen, Users, Zap, Shield, Globe, Star, CheckCircle } from "lucide-react";
@@ -113,13 +114,17 @@ function AppShell() {
           <TopNav />
           <div className="flex flex-1 overflow-hidden">
             {!activeServerId ? (
-              activeView === "dm" ? <DMView /> : <FriendsView />
+              <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
+                {activeView === "dm" ? <DMView /> : <FriendsView />}
+                <UserProfilePanel />
+              </main>
             ) : (
               <>
                 <ChannelSidebar />
                 <main className="flex-1 flex min-w-0 bg-background relative">
                   {renderActiveView()}
                   {activeView === "chat" && <MembersSidebar />}
+                  <UserProfilePanel />
                 </main>
               </>
             )}

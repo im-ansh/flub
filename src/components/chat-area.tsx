@@ -1,11 +1,12 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Pin, Bookmark } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState, useRef, useEffect } from "react";
+import { RichText } from "@/components/rich-text";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -35,8 +36,9 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function ChatArea() {
-  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser } = useAppStore();
+  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId } = useAppStore();
   const [message, setMessage] = useState("");
+  const [replyingTo, setReplyingTo] = useState<any>(null);
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -100,7 +102,8 @@ export function ChatArea() {
       setPendingFiles([]);
     }
 
-    sendMessage(activeChannel.id, message.trim(), attachments.length > 0 ? attachments : undefined);
+    sendMessage(activeChannel.id, message.trim(), attachments.length > 0 ? attachments : undefined, replyingTo?.id);
+    setReplyingTo(null);
     setMessage("");
   };
 
@@ -189,7 +192,7 @@ export function ChatArea() {
                   }`}
                 >
                   {!isConsecutive ? (
-                    <div className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5">
+                    <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity">
                       {msg.userName.charAt(0).toUpperCase()}
                     </div>
                   ) : (
@@ -200,10 +203,27 @@ export function ChatArea() {
                     </div>
                   )}
 
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 relative">
+                    {/* Hover Actions */}
+                    <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
+                      <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
+                      <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Pin"><Pin className="w-3 h-3"/></button>
+                      <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Bookmark"><Bookmark className="w-3 h-3"/></button>
+                    </div>
+
+                    {msg.reply_to_id && (
+                      <div className="flex items-center gap-2 mb-1 text-[11px] text-muted-foreground">
+                        <Reply className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          Replying to <span className="font-semibold">{channelMessages.find(m => m.id === msg.reply_to_id)?.userName || "someone"}</span>:{" "}
+                          {channelMessages.find(m => m.id === msg.reply_to_id)?.content}
+                        </span>
+                      </div>
+                    )}
+
                     {!isConsecutive && (
                       <div className="flex items-baseline gap-2 mb-0.5">
-                        <span className="font-medium text-xs text-foreground">{msg.userName}</span>
+                        <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-xs text-foreground cursor-pointer hover:underline">{msg.userName}</span>
                         {isMe && (
                           <span className="text-[9px] font-medium px-1 py-px rounded bg-muted text-muted-foreground">you</span>
                         )}
@@ -212,9 +232,7 @@ export function ChatArea() {
                         </span>
                       </div>
                     )}
-                    <p className="text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap break-words">
-                      {msg.content}
-                    </p>
+                    <RichText content={msg.content} />
                     {/* Render attachments */}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-2 mt-1.5">
@@ -254,10 +272,19 @@ export function ChatArea() {
 
       {/* Input */}
       {!isVoice && (
-        <div className="p-4 px-5 shrink-0 border-t border-border">
+        <div className="p-4 px-5 shrink-0 border-t border-border relative">
+          {replyingTo && (
+            <div className="absolute -top-10 left-5 right-5 h-10 bg-muted/50 border border-border border-b-0 rounded-t-lg flex items-center justify-between px-3">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
+                <Reply className="w-3.5 h-3.5" />
+                <span className="truncate">Replying to <span className="font-semibold text-foreground">{replyingTo.userName}</span></span>
+              </div>
+              <button onClick={() => setReplyingTo(null)} className="p-1 text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5" /></button>
+            </div>
+          )}
           <form
             onSubmit={handleSend}
-            className="flex items-center gap-2 bg-muted/50 border border-border rounded-lg px-3 py-1.5 focus-within:border-foreground/30 focus-within:ring-1 focus-within:ring-ring/20 transition-all"
+            className={`flex items-center gap-2 bg-muted/50 border border-border px-3 py-1.5 focus-within:border-foreground/30 focus-within:ring-1 focus-within:ring-ring/20 transition-all ${replyingTo ? 'rounded-b-lg rounded-t-none' : 'rounded-lg'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
             <button type="button" onClick={() => fileInputRef.current?.click()} className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors">

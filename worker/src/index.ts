@@ -431,6 +431,14 @@ app.post("/api/friends/request", async (c) => {
   
   if (targetUser.id === fromUserId) return c.json({ error: "Cannot add yourself" }, 400);
 
+  const existingRequest = await c.env.DB.prepare(
+    "SELECT * FROM friend_requests WHERE (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?) LIMIT 1"
+  ).bind(fromUserId, targetUser.id, targetUser.id, fromUserId).first();
+
+  if (existingRequest) {
+    return c.json({ error: "Friend request already exists or user is already your friend" }, 400);
+  }
+
   const id = crypto.randomUUID();
   await c.env.DB.prepare(
     "INSERT INTO friend_requests (id, from_user_id, to_user_id, status) VALUES (?, ?, ?, 'pending')"
@@ -497,6 +505,39 @@ app.post("/api/users/:userId/dms", async (c) => {
   `).bind(id, userId, targetUserId).run();
 
   return c.json({ id, isNew: true }, 201);
+});
+
+
+// --------------------------------------------------------
+// Users API
+// --------------------------------------------------------
+
+app.patch("/api/users/:userId", async (c) => {
+  const userId = c.req.param("userId");
+  const body = await c.req.json();
+  
+  const updates = [];
+  const params = [];
+  
+  if (body.avatar !== undefined) {
+    updates.push("avatar = ?");
+    params.push(body.avatar);
+  }
+  if (body.bio !== undefined) {
+    updates.push("bio = ?");
+    params.push(body.bio);
+  }
+  if (body.status !== undefined) {
+    updates.push("status = ?");
+    params.push(body.status);
+  }
+  
+  if (updates.length === 0) return c.json({ success: true });
+  
+  params.push(userId);
+  await c.env.DB.prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  
+  return c.json({ success: true });
 });
 
 export default app;

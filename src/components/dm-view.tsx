@@ -1,11 +1,12 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Send, Image as ImageIcon, Smile, X, User } from "lucide-react";
+import { Send, Image as ImageIcon, Smile, X, User, Reply, Pin, Bookmark } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState, useRef, useEffect } from "react";
+import { RichText } from "@/components/rich-text";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -33,8 +34,9 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function DMView() {
-  const { activeDmId, dms, messages, sendMessage, currentUser } = useAppStore();
+  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId } = useAppStore();
   const [message, setMessage] = useState("");
+  const [replyingTo, setReplyingTo] = useState<any>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -156,14 +158,31 @@ export function DMView() {
                   </div>
                 )}
                 
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 relative">
+                  {/* Hover Actions */}
+                  <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
+                    <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
+                    <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Pin"><Pin className="w-3 h-3"/></button>
+                    <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Bookmark"><Bookmark className="w-3 h-3"/></button>
+                  </div>
+
+                  {msg.reply_to_id && (
+                    <div className="flex items-center gap-2 mb-1 text-[11px] text-muted-foreground">
+                      <Reply className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        Replying to <span className="font-semibold">{channelMessages.find(m => m.id === msg.reply_to_id)?.userName || "someone"}</span>:{" "}
+                        {channelMessages.find(m => m.id === msg.reply_to_id)?.content}
+                      </span>
+                    </div>
+                  )}
+
                   {!isConsecutive && (
                     <div className="flex items-baseline gap-2 mb-1">
-                      <span className="font-medium text-[15px]">{msg.userName}</span>
+                      <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-[15px] cursor-pointer hover:underline">{msg.userName}</span>
                       <span className="text-xs text-muted-foreground">{formatDate(msg.timestamp)}</span>
                     </div>
                   )}
-                  {msg.content && <p className="text-[15px] leading-relaxed text-foreground/90 whitespace-pre-wrap">{msg.content}</p>}
+                  {msg.content && <RichText content={msg.content} />}
                   
                   {/* Attachments */}
                   {msg.attachments && msg.attachments.length > 0 && (
