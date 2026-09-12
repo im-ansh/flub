@@ -26,7 +26,16 @@ export function DiscoverView() {
       fetchFollowers(currentUser.id);
       fetchFollowing(currentUser.id);
     }
-  }, [currentUser.id, fetchDiscoverUsers, fetchFollowers, fetchFollowing]);
+  }, [currentUser.id, fetchFollowers, fetchFollowing]);
+
+  useEffect(() => {
+    if (currentUser.id && currentUser.id !== "pending") {
+      const delayDebounceFn = setTimeout(() => {
+        fetchDiscoverUsers(searchQuery);
+      }, 300);
+      return () => clearTimeout(delayDebounceFn);
+    }
+  }, [searchQuery, currentUser.id, fetchDiscoverUsers]);
   
   // Local filtering for instant results
   const filteredUsers = discoverUsers.filter(u => 
