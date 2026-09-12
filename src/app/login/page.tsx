@@ -31,8 +31,21 @@ export default function LoginPage() {
         : await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       if (data.session) {
+        const u = data.session.user;
+        const meta = u.user_metadata;
+        const name = meta?.displayName || u.email?.split("@")[0] || "User";
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        fetch(`${API_URL}/api/users/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: u.id,
+            name: name,
+            avatar: meta?.avatar_url || null,
+          }),
+        }).catch(() => {});
+
         // Check if onboarding needed
-        const meta = data.session.user.user_metadata;
         if (mode === "signup" || !meta?.onboardingComplete) {
           router.push("/onboarding");
         } else {

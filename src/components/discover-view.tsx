@@ -29,9 +29,24 @@ export function DiscoverView() {
       fetchFollowers(currentUser.id);
       fetchFollowing(currentUser.id);
     }
-    // Load initial users so page is never empty
-    fetchDiscoverUsers();
-  }, [currentUser.id, fetchFollowers, fetchFollowing, fetchDiscoverUsers]);
+    // Load users live
+    fetchDiscoverUsers(searchQuery.trim());
+
+    // Live realtime sync: poll every 4 seconds so newly registered Supabase users appear automatically
+    const interval = setInterval(() => {
+      fetchDiscoverUsers(searchQuery.trim());
+    }, 4000);
+
+    const handleFocus = () => {
+      fetchDiscoverUsers(searchQuery.trim());
+    };
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [currentUser.id, searchQuery, fetchFollowers, fetchFollowing, fetchDiscoverUsers]);
 
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();

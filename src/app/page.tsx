@@ -196,7 +196,22 @@ export default function Home() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) setAuthState("guest");
+      if (!session) {
+        setAuthState("guest");
+      } else {
+        const meta = session.user.user_metadata;
+        const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        fetch(`${API_URL}/api/users/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: session.user.id,
+            name: displayName,
+            avatar: meta?.avatar_url || null,
+          }),
+        }).catch(() => {});
+      }
     });
     return () => subscription.unsubscribe();
   }, [router]);

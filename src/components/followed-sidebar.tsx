@@ -2,13 +2,30 @@
 
 import { useAppStore } from "@/store/app-store";
 import { Search, MessageSquare, Users } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function FollowedSidebar() {
   const { following, currentUser, openDM, setProfilePanelUserId } = useAppStore();
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Live polling for followed users
+  useEffect(() => {
+    if (currentUser.id && currentUser.id !== "pending") {
+      const interval = setInterval(() => {
+        useAppStore.getState().fetchFollowing(currentUser.id);
+      }, 5000);
+      const handleFocus = () => {
+        useAppStore.getState().fetchFollowing(currentUser.id);
+      };
+      window.addEventListener("focus", handleFocus);
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener("focus", handleFocus);
+      };
+    }
+  }, [currentUser.id]);
 
   const filteredFollowing = following.filter(user => 
     (user.name || "").toLowerCase().includes((searchQuery || "").toLowerCase())

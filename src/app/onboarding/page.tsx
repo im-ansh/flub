@@ -62,6 +62,17 @@ export default function OnboardingPage() {
             }),
           });
         }
+        // Realtime sync to D1 database
+        await fetch(`${API_URL}/api/users/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: user.id,
+            name: displayName.trim(),
+            avatar: null,
+          }),
+        }).catch(() => {});
+
         await supabase.auth.updateUser({
           data: { displayName, avatarColor, onboardingComplete: true },
         });
