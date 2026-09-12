@@ -1,14 +1,19 @@
 "use client";
 
 import { VoiceRoom as VoiceRoomType, useAppStore } from "@/store/app-store";
-import { ArrowLeft, Mic, MicOff, Headphones, LogOut, Volume2, VolumeX, Radio, Users, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, Mic, MicOff, Headphones, LogOut, Volume2, VolumeX, Radio, Users, WifiOff } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { useRealtimeKitClient, useRealtimeKitSelector, RealtimeKitProvider } from "@cloudflare/realtimekit-react";
+import {
+  useRealtimeKitClient,
+  useRealtimeKitSelector,
+  useRealtimeKitMeeting,
+  RealtimeKitProvider,
+} from "@cloudflare/realtimekit-react";
 
-/* ────────────────── Animated Avatar ────────────────── */
-function Avatar({ name, isSpeaking, isMuted, size = "lg" }: { name: string; isSpeaking?: boolean; isMuted?: boolean; size?: "sm" | "lg" }) {
+/* ────────────────── Avatar ────────────────── */
+function Avatar({ name, isSpeaking, isMuted }: { name: string; isSpeaking?: boolean; isMuted?: boolean }) {
   const letter = name ? name.charAt(0).toUpperCase() : "?";
-  const colors = [
+  const COLORS = [
     "from-violet-500 to-purple-600",
     "from-blue-500 to-cyan-600",
     "from-emerald-500 to-teal-600",
@@ -16,24 +21,22 @@ function Avatar({ name, isSpeaking, isMuted, size = "lg" }: { name: string; isSp
     "from-pink-500 to-rose-600",
     "from-indigo-500 to-blue-600",
   ];
-  const color = colors[(name.charCodeAt(0) || 0) % colors.length];
-  const sz = size === "lg" ? "w-20 h-20 text-3xl" : "w-10 h-10 text-lg";
+  const color = COLORS[(name.charCodeAt(0) || 0) % COLORS.length];
 
   return (
     <div className="relative">
-      {/* Speaking ring animation */}
       {isSpeaking && !isMuted && (
         <>
-          <div className="absolute inset-0 rounded-full bg-emerald-500/30 animate-ping" style={{ animationDuration: "1.5s" }} />
-          <div className="absolute -inset-1.5 rounded-full border-2 border-emerald-400/60 animate-pulse" />
+          <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" style={{ animationDuration: "1.5s" }} />
+          <div className="absolute -inset-2 rounded-full border-2 border-emerald-400/50 animate-pulse" />
         </>
       )}
-      <div className={`${sz} rounded-full bg-gradient-to-br ${color} flex items-center justify-center font-bold text-white shadow-lg relative z-10`}>
+      <div className={`w-20 h-20 rounded-full bg-gradient-to-br ${color} flex items-center justify-center font-bold text-white text-3xl shadow-lg relative z-10`}>
         {letter}
       </div>
       {isMuted && (
-        <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center z-20 border-2 border-background">
-          <MicOff className="w-2.5 h-2.5 text-white" />
+        <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center z-20 border-2 border-background">
+          <MicOff className="w-3 h-3 text-white" />
         </div>
       )}
     </div>
@@ -51,16 +54,14 @@ function ParticipantCard({ name, isSpeaking, isMuted, isYou }: { name: string; i
         : "bg-white/5 border-white/10"
       }
     `}>
-      {/* Glow when speaking */}
       {isSpeaking && !isMuted && (
         <div className="absolute inset-0 rounded-2xl bg-emerald-500/5 animate-pulse pointer-events-none" />
       )}
-
       <Avatar name={name} isSpeaking={isSpeaking} isMuted={isMuted} />
-
       <div className="text-center z-10">
-        <p className="font-semibold text-sm text-foreground truncate max-w-[120px]">
-          {name}{isYou ? <span className="ml-1 text-xs text-muted-foreground font-normal">(You)</span> : ""}
+        <p className="font-semibold text-sm text-foreground">
+          {name}
+          {isYou && <span className="ml-1 text-xs text-muted-foreground font-normal">(You)</span>}
         </p>
         <p className="text-xs mt-0.5">
           {isMuted
@@ -85,9 +86,7 @@ function ControlBtn({ onClick, active, danger, icon, label }: { onClick: () => v
           hover:scale-105 active:scale-95 shadow-lg
           ${danger && active
             ? "bg-red-500 text-white shadow-red-500/30"
-            : active
-              ? "bg-zinc-700 text-white"
-              : "bg-white/10 backdrop-blur-sm text-foreground border border-white/10 hover:bg-white/15"
+            : "bg-white/10 backdrop-blur-sm text-foreground border border-white/10 hover:bg-white/15"
           }
         `}
       >
@@ -98,29 +97,37 @@ function ControlBtn({ onClick, active, danger, icon, label }: { onClick: () => v
   );
 }
 
-/* ────────────────── Inner Room Component ────────────────── */
-function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLeave: () => void; meeting: any }) {
+/* ────────────────── Inner Room (has access to provider) ────────────────── */
+function VoiceRoomInner({ room, onLeave }: { room: VoiceRoomType; onLeave: () => void }) {
   const { currentUser } = useAppStore();
+  const { meeting } = useRealtimeKitMeeting();
+
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   const [hasJoined, setHasJoined] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [connectionState, setConnectionState] = useState<"connecting" | "connected" | "disconnected">("connecting");
+  const [connectionState, setConnectionState] = useState<"connecting" | "connected">("connecting");
+  const joinedRef = useRef(false);
 
-  const participantsObj = useRealtimeKitSelector(m => m.participants);
+  // KEY FIX: select an ARRAY snapshot so `shouldUpdate` detects changes
+  // (selecting the Map directly returns the same reference → no re-render)
+  const participantsList = useRealtimeKitSelector(m =>
+    Array.from(m.participants.joined.values())
+  );
 
-  // Join the meeting
+  // Join meeting exactly once
   useEffect(() => {
-    if (!meeting) return;
+    if (!meeting || joinedRef.current) return;
+    joinedRef.current = true;
+
     meeting.join()
       .then(() => {
         setHasJoined(true);
         setConnectionState("connected");
       })
       .catch((e: Error) => {
-        console.error("Failed to join meeting:", e);
-        setError("Failed to connect: " + e.message);
-        setConnectionState("disconnected");
+        console.error("join() failed:", e);
+        setError("Failed to join: " + e.message);
       });
 
     return () => {
@@ -128,29 +135,20 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
     };
   }, [meeting]);
 
-  // Toggle mute — only after joined; Self extends SelfMedia directly
   const handleMuteToggle = () => {
-    if (!meeting?.self || !hasJoined) return;
+    if (!hasJoined) return;
     const next = !isMuted;
     setIsMuted(next);
     try {
-      if (next) {
-        meeting.self.disableAudio();
-      } else {
-        meeting.self.enableAudio();
-      }
-    } catch (e) {
-      console.warn("Audio toggle error:", e);
-    }
+      if (next) meeting.self.disableAudio();
+      else meeting.self.enableAudio();
+    } catch (e) { console.warn("audio toggle:", e); }
   };
 
-  // Toggle deafen (no audio from others)
-  const handleDeafenToggle = () => {
-    setIsDeafened(d => !d);
-  };
+  const handleDeafenToggle = () => setIsDeafened(d => !d);
 
-  const participantsList = participantsObj ? Array.from(participantsObj.joined.values()) : [];
-  const others = participantsList.filter(p => p.id !== meeting?.self?.id);
+  const myId = meeting?.self?.id;
+  const others = participantsList.filter(p => p.id !== myId);
 
   if (error) {
     return (
@@ -171,13 +169,13 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
 
   return (
     <div className="flex-1 flex flex-col bg-background h-full relative overflow-hidden">
-      {/* Background gradient blobs */}
+      {/* Background blobs */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-500/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Hidden audio elements for remote streams */}
+      {/* Remote audio elements */}
       {!isDeafened && others.map(p => {
-        const track = (p as any).audioTrack;
+        const track = p.audioTrack;
         if (!track) return null;
         return (
           <audio key={p.id} autoPlay ref={el => {
@@ -212,7 +210,8 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/50 text-xs text-muted-foreground font-medium">
             <Users className="w-3 h-3" />
-            {participantsList.length + 1}
+            {/* +1 for self */}
+            {others.length + 1}
           </div>
           <button
             onClick={onLeave}
@@ -223,7 +222,7 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
         </div>
       </div>
 
-      {/* Participants grid */}
+      {/* Participant grid */}
       <div className="flex-1 p-8 overflow-y-auto z-10">
         {!hasJoined ? (
           <div className="h-full flex flex-col items-center justify-center gap-4">
@@ -233,26 +232,25 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
                 <div className="w-8 h-8 border-4 border-violet-500/20 border-t-violet-500 rounded-full animate-spin" style={{ animationDirection: "reverse", animationDuration: "0.7s" }} />
               </div>
             </div>
-            <div className="text-center">
-              <p className="font-semibold text-foreground">Joining Voice Room...</p>
-              <p className="text-sm text-muted-foreground mt-1">Connecting to Cloudflare Realtime Kit</p>
-            </div>
+            <p className="font-semibold text-foreground">Joining Voice Room...</p>
           </div>
         ) : (
           <div className="max-w-3xl mx-auto">
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {/* Self card */}
               <ParticipantCard
                 name={currentUser.name || "You"}
                 isSpeaking={!isMuted}
                 isMuted={isMuted || isDeafened}
                 isYou
               />
+              {/* Remote participants */}
               {others.map(p => (
                 <ParticipantCard
                   key={p.id}
-                  name={(p as any).name || "Guest"}
-                  isSpeaking={(p as any).audioEnabled || false}
-                  isMuted={!(p as any).audioEnabled}
+                  name={p.name || "Guest"}
+                  isSpeaking={p.audioEnabled}
+                  isMuted={!p.audioEnabled}
                 />
               ))}
             </div>
@@ -260,17 +258,17 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
             {others.length === 0 && (
               <div className="mt-12 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-accent/50 flex items-center justify-center mx-auto mb-4">
-                  <Users className="w-8 h-8 text-muted-foreground/50" />
+                  <Users className="w-8 h-8 text-muted-foreground/40" />
                 </div>
                 <p className="text-sm text-muted-foreground">Waiting for others to join...</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">Share the server invite to bring people in</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Share the server invite link</p>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Controls bar */}
+      {/* Controls */}
       <div className="shrink-0 border-t border-border/50 backdrop-blur-sm bg-background/80 z-10">
         <div className="h-24 flex items-center justify-center gap-6 px-8">
           <ControlBtn
@@ -300,7 +298,7 @@ function VoiceRoomInner({ room, onLeave, meeting }: { room: VoiceRoomType; onLea
   );
 }
 
-/* ────────────────── Exported VoiceRoom ────────────────── */
+/* ────────────────── Exported VoiceRoom (fetches token & wraps provider) ────────────────── */
 export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () => void }) {
   const { currentUser } = useAppStore();
   const [meeting, initMeeting] = useRealtimeKitClient();
@@ -315,24 +313,17 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
     async function connect() {
       try {
         const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
-        const tokenRes = await fetch(`${API_URL}/api/voice-rooms/${room.id}/join`, {
+        const res = await fetch(`${API_URL}/api/voice-rooms/${room.id}/join`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ userName: currentUser.name || "User" }),
         });
-
-        const data = await tokenRes.json();
-        if (!tokenRes.ok || !data.token) {
-          throw new Error(data.error || "Failed to get auth token");
-        }
+        const data = await res.json();
+        if (!res.ok || !data.token) throw new Error(data.error || "No auth token returned");
         if (!mounted) return;
-
-        await initMeeting({
-          authToken: data.token,
-          defaults: { audio: true, video: false },
-        });
+        await initMeeting({ authToken: data.token, defaults: { audio: true, video: false } });
       } catch (err: any) {
-        console.error("VoiceRoom init error:", err);
+        console.error("VoiceRoom init:", err);
         if (mounted) setError(err.message);
       }
     }
@@ -348,7 +339,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
           <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mx-auto mb-4">
             <WifiOff className="w-8 h-8 text-red-400" />
           </div>
-          <h3 className="font-bold text-lg text-foreground mb-2">Connection Error</h3>
+          <h3 className="font-bold text-lg mb-2">Connection Error</h3>
           <p className="text-sm text-muted-foreground mb-6">{error}</p>
           <button onClick={onLeave} className="w-full py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-sm font-semibold transition-colors">
             Go Back
@@ -376,7 +367,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
         </div>
       }
     >
-      <VoiceRoomInner room={room} onLeave={onLeave} meeting={meeting} />
+      <VoiceRoomInner room={room} onLeave={onLeave} />
     </RealtimeKitProvider>
   );
 }
