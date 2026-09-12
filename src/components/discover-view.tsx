@@ -20,29 +20,22 @@ export function DiscoverView() {
   
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [hasSearched, setHasSearched] = useState(false);
+
   useEffect(() => {
     if (currentUser.id && currentUser.id !== "pending") {
-      fetchDiscoverUsers(); // Fetch all initially
       fetchFollowers(currentUser.id);
       fetchFollowing(currentUser.id);
     }
   }, [currentUser.id, fetchFollowers, fetchFollowing]);
 
-  useEffect(() => {
-    if (currentUser.id && currentUser.id !== "pending") {
-      const delayDebounceFn = setTimeout(() => {
-        fetchDiscoverUsers(searchQuery);
-      }, 300);
-      return () => clearTimeout(delayDebounceFn);
-    }
-  }, [searchQuery, currentUser.id, fetchDiscoverUsers]);
+  const handleSearch = () => {
+    if (!searchQuery.trim()) return;
+    setHasSearched(true);
+    fetchDiscoverUsers(searchQuery);
+  };
   
-  // Local filtering for instant results
-  const filteredUsers = discoverUsers.filter(u => 
-    u.id !== currentUser.id && 
-    (u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-     (u.institution && u.institution.toLowerCase().includes(searchQuery.toLowerCase())))
-  );
+  const filteredUsers = discoverUsers.filter(u => u.id !== currentUser.id);
 
   const isFollowing = (targetId: string) => {
     return following.some(f => f.id === targetId);
@@ -75,15 +68,24 @@ export function DiscoverView() {
           </div>
 
           {/* Search Bar */}
-          <div className="relative mb-8 group">
-            <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground transition-colors" />
-            <input 
-              type="text" 
-              placeholder="Search by name..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-card border-2 border-border focus:border-foreground/20 rounded-2xl py-4 pl-12 pr-4 text-sm font-medium transition-colors outline-none"
-            />
+          <div className="flex gap-2 mb-8">
+            <div className="relative group flex-1">
+              <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground transition-colors" />
+              <input 
+                type="text" 
+                placeholder="Search by name..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                className="w-full bg-card border-2 border-border focus:border-foreground/20 rounded-2xl py-4 pl-12 pr-4 text-sm font-medium transition-colors outline-none"
+              />
+            </div>
+            <button 
+              onClick={handleSearch}
+              className="px-6 py-4 bg-foreground text-background font-bold rounded-2xl hover:bg-foreground/90 transition-colors"
+            >
+              Search
+            </button>
           </div>
 
           {/* Users Grid */}
@@ -126,11 +128,18 @@ export function DiscoverView() {
             })}
           </div>
 
-          {filteredUsers.length === 0 && (
+          {filteredUsers.length === 0 && hasSearched && (
             <div className="text-center py-20">
               <Compass className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-foreground">No users found</h3>
               <p className="text-muted-foreground text-sm mt-2">Try searching for something else.</p>
+            </div>
+          )}
+          {filteredUsers.length === 0 && !hasSearched && (
+            <div className="text-center py-20">
+              <Search className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-foreground">Search for users</h3>
+              <p className="text-muted-foreground text-sm mt-2">Enter a name above to find and connect with people.</p>
             </div>
           )}
 
