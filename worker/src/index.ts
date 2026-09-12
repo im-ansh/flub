@@ -456,8 +456,8 @@ app.get("/api/users", async (c) => {
   const query = c.req.query("q");
   if (query) {
     const { results } = await c.env.DB.prepare(`
-      SELECT * FROM users WHERE name LIKE ? LIMIT 50
-    `).bind(`%${query}%`).all();
+      SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 50
+    `).bind(query).all();
     return c.json(results);
   } else {
     const { results } = await c.env.DB.prepare(`
