@@ -155,6 +155,16 @@ export default function Home() {
           return;
         }
         const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
+        fetch(`${API_URL}/api/users/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: session.user.id,
+            name: displayName,
+            avatar: meta?.avatar_url || null,
+          })
+        }).catch(() => {});
         fetch(`${API_URL}/api/users/${session.user.id}`)
           .then(res => res.json())
           .then(userData => {

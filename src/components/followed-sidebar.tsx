@@ -7,11 +7,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function FollowedSidebar() {
-  const { following, currentUser, openDM } = useAppStore();
+  const { following, currentUser, openDM, setProfilePanelUserId } = useAppStore();
   const [searchQuery, setSearchQuery] = useState("");
 
   const filteredFollowing = following.filter(user => 
-    user.name.toLowerCase().includes(searchQuery.toLowerCase())
+    (user.name || "").toLowerCase().includes((searchQuery || "").toLowerCase())
   );
 
   const handleMessage = async (targetId: string) => {
@@ -63,7 +63,14 @@ export function FollowedSidebar() {
                 onClick={() => handleMessage(user.id)}
               >
                 {/* Avatar */}
-                <div className="relative">
+                <div 
+                  className="relative hover:opacity-80 transition-opacity" 
+                  title="View Profile"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setProfilePanelUserId(user.id);
+                  }}
+                >
                   <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center font-bold text-foreground text-xs overflow-hidden shrink-0 border border-border">
                     {user.avatar ? <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" /> : user.name.charAt(0).toUpperCase()}
                   </div>

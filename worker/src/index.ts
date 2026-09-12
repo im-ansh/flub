@@ -454,16 +454,44 @@ app.delete("/api/users/:userId/follow/:targetId", async (c) => {
 
 app.get("/api/users", async (c) => {
   const query = c.req.query("q");
-  if (query) {
+  if (query && query.trim()) {
+    const clean = query.trim().replace(/^@/, "");
     const { results } = await c.env.DB.prepare(`
-      SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 50
-    `).bind(query).all();
+      SELECT * FROM users 
+      WHERE LOWER(name) = LOWER(?) 
+         OR LOWER(name) LIKE '%' || LOWER(?) || '%'
+      ORDER BY 
+        CASE 
+          WHEN LOWER(name) = LOWER(?) THEN 0
+          WHEN LOWER(name) LIKE LOWER(?) || '%' THEN 1
+          ELSE 2 
+        END,
+        name ASC
+      LIMIT 50
+    `).bind(clean, clean, clean, clean).all();
     return c.json(results);
   } else {
     const { results } = await c.env.DB.prepare(`
-      SELECT * FROM users ORDER BY RANDOM() LIMIT 50
+      SELECT * FROM users ORDER BY name ASC LIMIT 50
     `).all();
     return c.json(results);
+  }
+});
+
+app.post("/api/users/sync", async (c) => {
+  try {
+    const body = await c.req.json();
+    const { id, name, avatar } = body;
+    if (!id || !name) return c.json({ error: "Missing id or name" }, 400);
+    await c.env.DB.prepare(`
+      INSERT INTO users (id, name, avatar) VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET 
+        name = excluded.name,
+        avatar = coalesce(excluded.avatar, users.avatar)
+    `).bind(id, name, avatar || null).run();
+    return c.json({ success: true });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
   }
 });
 
