@@ -409,54 +409,64 @@ app.post("/api/voice-rooms/:roomId/join", async (c) => {
 // Friends API
 // --------------------------------------------------------
 
-app.get("/api/users/:userId/friends", async (c) => {
+app.get("/api/users/:userId/followers", async (c) => {
   const userId = c.req.param("userId");
-  const { results: requests } = await c.env.DB.prepare(`
-    SELECT fr.*, u_from.name as from_name, u_from.avatar as from_avatar, u_to.name as to_name, u_to.avatar as to_avatar
-    FROM friend_requests fr
-    JOIN users u_from ON fr.from_user_id = u_from.id
-    JOIN users u_to ON fr.to_user_id = u_to.id
-    WHERE fr.from_user_id = ? OR fr.to_user_id = ?
-  `).bind(userId, userId).all();
-  return c.json(requests);
+  const { results } = await c.env.DB.prepare(`
+    SELECT u.* FROM followers f
+    JOIN users u ON f.follower_id = u.id
+    WHERE f.following_id = ?
+    ORDER BY f.created_at DESC
+  `).bind(userId).all();
+  return c.json(results);
 });
 
-app.post("/api/friends/request", async (c) => {
+app.get("/api/users/:userId/following", async (c) => {
+  const userId = c.req.param("userId");
+  const { results } = await c.env.DB.prepare(`
+    SELECT u.* FROM followers f
+    JOIN users u ON f.following_id = u.id
+    WHERE f.follower_id = ?
+    ORDER BY f.created_at DESC
+  `).bind(userId).all();
+  return c.json(results);
+});
+
+app.post("/api/users/:userId/follow", async (c) => {
+  const userId = c.req.param("userId");
   const body = await c.req.json();
-  const { fromUserId, toEmailOrUsername } = body;
+  const targetId = body.targetId;
   
-  // Find target user (case insensitive)
-  const targetUser = await c.env.DB.prepare("SELECT * FROM users WHERE LOWER(name) = LOWER(?) LIMIT 1").bind(toEmailOrUsername).first();
-  if (!targetUser) return c.json({ error: "User not found" }, 404);
-  
-  if (targetUser.id === fromUserId) return c.json({ error: "Cannot add yourself" }, 400);
+  if (userId === targetId) return c.json({ error: "Cannot follow yourself" }, 400);
 
-  const existingRequest = await c.env.DB.prepare(
-    "SELECT * FROM friend_requests WHERE (from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?) LIMIT 1"
-  ).bind(fromUserId, targetUser.id, targetUser.id, fromUserId).first();
-
-  if (existingRequest) {
-    return c.json({ error: "Friend request already exists or user is already your friend" }, 400);
+  try {
+    await c.env.DB.prepare("INSERT INTO followers (follower_id, following_id) VALUES (?, ?)").bind(userId, targetId).run();
+    return c.json({ success: true });
+  } catch (e) {
+    return c.json({ error: "Already following" }, 400);
   }
-
-  const id = crypto.randomUUID();
-  await c.env.DB.prepare(
-    "INSERT INTO friend_requests (id, from_user_id, to_user_id, status) VALUES (?, ?, ?, 'pending')"
-  ).bind(id, fromUserId, targetUser.id).run();
-  
-  return c.json({ success: true, request_id: id });
 });
 
-app.patch("/api/friends/:id/accept", async (c) => {
-  const id = c.req.param("id");
-  await c.env.DB.prepare("UPDATE friend_requests SET status = 'accepted' WHERE id = ?").bind(id).run();
+app.delete("/api/users/:userId/follow/:targetId", async (c) => {
+  const { userId, targetId } = c.req.param();
+  await c.env.DB.prepare("DELETE FROM followers WHERE follower_id = ? AND following_id = ?").bind(userId, targetId).run();
   return c.json({ success: true });
 });
 
-app.delete("/api/friends/:id", async (c) => {
-  const id = c.req.param("id");
-  await c.env.DB.prepare("DELETE FROM friend_requests WHERE id = ?").bind(id).run();
-  return c.json({ success: true });
+app.get("/api/users", async (c) => {
+  const query = c.req.query("q");
+  if (query) {
+    const { results } = await c.env.DB.prepare(`
+      SELECT * FROM users WHERE name LIKE ? LIMIT 50
+    `).bind(`%${query}%`).all();
+    return c.json(results);
+  } else {
+    const { results } = await c.env.DB.prepare(`
+      SELECT * FROM users ORDER BY RANDOM() LIMIT 50
+    `).all();
+    return c.json(results);
+  }
+});
+
 });
 
 
@@ -519,7 +529,23 @@ app.get("/api/users/:userId", async (c) => {
   const userId = c.req.param("userId");
   const user = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
   if (!user) return c.json({ error: "User not found" }, 404);
-  return c.json(user);
+  
+  const followers = await c.env.DB.prepare("SELECT COUNT(*) as count FROM followers WHERE following_id = ?").bind(userId).first();
+  const following = await c.env.DB.prepare("SELECT COUNT(*) as count FROM followers WHERE follower_id = ?").bind(userId).first();
+  
+  // Get joined servers
+  const { results: servers } = await c.env.DB.prepare(`
+    SELECT s.id, s.name, s.icon FROM servers s
+    JOIN server_members sm ON s.id = sm.server_id
+    WHERE sm.user_id = ?
+  `).bind(userId).all();
+  
+  return c.json({
+    ...user,
+    followers_count: followers?.count || 0,
+    following_count: following?.count || 0,
+    joined_servers: servers
+  });
 });
 
 app.patch("/api/users/:userId", async (c) => {
@@ -540,6 +566,22 @@ app.patch("/api/users/:userId", async (c) => {
   if (body.status !== undefined) {
     updates.push("status = ?");
     params.push(body.status);
+  }
+  if (body.institution !== undefined) {
+    updates.push("institution = ?");
+    params.push(body.institution);
+  }
+  if (body.website !== undefined) {
+    updates.push("website = ?");
+    params.push(body.website);
+  }
+  if (body.public_profile !== undefined) {
+    updates.push("public_profile = ?");
+    params.push(body.public_profile ? 1 : 0);
+  }
+  if (body.social_links !== undefined) {
+    updates.push("social_links = ?");
+    params.push(body.social_links ? JSON.stringify(body.social_links) : null);
   }
   
   if (updates.length === 0) return c.json({ success: true });

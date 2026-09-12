@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, User, MapPin, Link2, Calendar } from "lucide-react";
+import { X, User, MapPin, Link2, Calendar, Building, Users, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -23,34 +23,18 @@ export function UserProfilePanel() {
     // Actually, I can fetch from GET /api/users/:userId/profile (wait, I only created PATCH /api/users/:userId)
     // I should create GET /api/users/:userId
     // For now, I'll use the current user if it matches, or fake it / use basic info.
-    if (profilePanelUserId === currentUser.id) {
-      setUserProfile(currentUser);
-    } else {
-      // Find in messages or members
-      const { messages, servers, activeServerId } = useAppStore.getState();
-      let foundUser: any = null;
-      for (const channelId in messages) {
-        const msgs = messages[channelId];
-        const msg = msgs.find(m => m.userId === profilePanelUserId);
-        if (msg) {
-          foundUser = {
-            id: msg.userId,
-            name: msg.userName,
-            avatar: msg.userAvatar,
-            status: "online",
-            bio: "I am a mystery user."
-          };
-          break;
+    setLoading(true);
+    fetch(`${API_URL}/api/users/${profilePanelUserId}`)
+      .then(r => r.json())
+      .then(data => {
+        if (!data.error) {
+           setUserProfile(data);
+        } else {
+           setUserProfile(null);
         }
-      }
-      setUserProfile(foundUser || {
-        id: profilePanelUserId,
-        name: "Unknown User",
-        avatar: null,
-        status: "offline",
-        bio: "No info available"
-      });
-    }
+      })
+      .catch(() => setUserProfile(null))
+      .finally(() => setLoading(false));
   }, [profilePanelUserId, currentUser]);
 
   if (!profilePanelUserId) return null;

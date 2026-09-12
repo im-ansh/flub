@@ -30,6 +30,10 @@ async function compressImage(file: File, maxWidth = 512): Promise<Blob> {
 export function UserSettingsModal() {
   const { isUserSettingsOpen, setUserSettingsOpen, currentUser, updateProfile } = useAppStore();
   const [bio, setBio] = useState("");
+  const [institution, setInstitution] = useState("");
+  const [website, setWebsite] = useState("");
+  const [publicProfile, setPublicProfile] = useState(true);
+  const [socialLinks, setSocialLinks] = useState<any>({});
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +41,10 @@ export function UserSettingsModal() {
   useEffect(() => {
     if (isUserSettingsOpen) {
       setBio(currentUser.bio || "");
+      setInstitution(currentUser.institution || "");
+      setWebsite(currentUser.website || "");
+      setPublicProfile(currentUser.public_profile ?? true);
+      setSocialLinks(currentUser.social_links || {});
       setAvatarPreview(currentUser.avatar || null);
     }
   }, [isUserSettingsOpen, currentUser]);
@@ -45,7 +53,7 @@ export function UserSettingsModal() {
 
   const handleSave = async () => {
     if (uploading) return;
-    await updateProfile({ bio: bio.trim() });
+    await updateProfile({ bio: bio.trim(), institution: institution.trim(), website: website.trim(), public_profile: publicProfile, social_links: socialLinks });
     setUserSettingsOpen(false);
   };
 
@@ -79,7 +87,7 @@ export function UserSettingsModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setUserSettingsOpen(false)}>
-      <div className="w-full max-w-sm bg-card border border-border rounded-lg p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md bg-card border border-border rounded-lg p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-sm font-semibold text-foreground">Profile Settings</h2>
           <button onClick={() => setUserSettingsOpen(false)} className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
@@ -121,6 +129,34 @@ export function UserSettingsModal() {
                 placeholder="Tell everyone a little bit about yourself..."
                 className="w-full bg-muted border border-border px-3 py-2 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:ring-1 focus:ring-ring/20 transition-all resize-none h-20 placeholder:text-muted-foreground/50" 
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-1.5">Institution / Company</label>
+                <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Where do you work/study?" className="w-full bg-muted border border-border px-3 py-2 rounded-md text-sm focus:outline-none focus:border-foreground/30 transition-all placeholder:text-muted-foreground/50" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-1.5">Personal Website</label>
+                <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://..." className="w-full bg-muted border border-border px-3 py-2 rounded-md text-sm focus:outline-none focus:border-foreground/30 transition-all placeholder:text-muted-foreground/50" />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-border">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">Public Profile (Allow Anyone to DM)</span>
+                <input type="checkbox" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} className="rounded text-foreground focus:ring-foreground accent-foreground" />
+              </label>
+            </div>
+
+            <div className="pt-2 border-t border-border">
+              <label className="block text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-1.5">Social Links (Optional)</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="text" placeholder="X (Twitter) handle" value={socialLinks.x || ""} onChange={(e) => setSocialLinks({...socialLinks, x: e.target.value})} className="w-full bg-muted border border-border px-3 py-2 rounded-md text-xs placeholder:text-muted-foreground/50" />
+                <input type="text" placeholder="LinkedIn URL" value={socialLinks.linkedin || ""} onChange={(e) => setSocialLinks({...socialLinks, linkedin: e.target.value})} className="w-full bg-muted border border-border px-3 py-2 rounded-md text-xs placeholder:text-muted-foreground/50" />
+                <input type="text" placeholder="GitHub username" value={socialLinks.github || ""} onChange={(e) => setSocialLinks({...socialLinks, github: e.target.value})} className="w-full bg-muted border border-border px-3 py-2 rounded-md text-xs placeholder:text-muted-foreground/50" />
+                <input type="text" placeholder="Instagram handle" value={socialLinks.instagram || ""} onChange={(e) => setSocialLinks({...socialLinks, instagram: e.target.value})} className="w-full bg-muted border border-border px-3 py-2 rounded-md text-xs placeholder:text-muted-foreground/50" />
+              </div>
             </div>
           </div>
 

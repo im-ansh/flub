@@ -9,7 +9,7 @@ import { ChannelSidebar } from "@/components/channel-sidebar";
 import { ServersSidebar } from "@/components/servers-sidebar";
 import { ChatArea } from "@/components/chat-area";
 import { MembersSidebar } from "@/components/members-sidebar";
-import { FriendsView } from "@/components/friends-view";
+import { DiscoverView } from "@/components/discover-view";
 import { DMView } from "@/components/dm-view";
 import { CoursesTab } from "@/components/courses/courses-tab";
 import { RoomsList } from "@/components/discussion-rooms/rooms-list";
@@ -115,7 +115,7 @@ function AppShell() {
           <div className="flex flex-1 overflow-hidden">
             {!activeServerId ? (
               <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
-                {activeView === "dm" ? <DMView /> : <FriendsView />}
+                {activeView === "dm" ? <DMView /> : <DiscoverView />}
                 <UserProfilePanel />
               </main>
             ) : (

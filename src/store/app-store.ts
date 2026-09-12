@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "dm";
+export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "discover" | "dm";
 
 export interface Attachment {
   url: string;
@@ -20,6 +20,11 @@ export interface Message {
   attachments?: Attachment[];
   reply_to_id?: string;
   is_pinned?: boolean;
+}
+
+export interface UserProfile extends Member {
+  followers_count?: number;
+  following_count?: number;
 }
 
 export interface Channel {
@@ -46,6 +51,9 @@ export interface Member {
   roleId?: string;
   roleColor?: string;
   bio?: string;
+  institution?: string;
+  website?: string;
+  public_profile?: boolean;
   social_links?: any;
 }
 
@@ -60,12 +68,13 @@ export interface Server {
   memberCount?: number;
 }
 
-export interface Friend {
+export interface Follower {
   id: string;
   name: string;
   avatar: string;
   status: "online" | "idle" | "dnd" | "offline";
-  mutualServers: number;
+  bio?: string;
+  institution?: string;
 }
 
 export interface DMChannel {
@@ -81,7 +90,7 @@ export interface DMChannel {
   created_at: string;
 }
 
-export interface FriendRequest {
+export interface FollowerRequest {
   id: string;
   from_user_id: string;
   to_user_id: string;
@@ -170,10 +179,12 @@ interface AppState {
   createChannelCategoryId: string | null;
   typingUsers: string[];
   currentUser: Member;
-  friends: Friend[];
+  followers: Follower[];
+  following: Follower[];
+  discoverUsers: Follower[];
   dms: DMChannel[];
   activeDmId: string | null;
-  friendRequests: FriendRequest[];
+  
   ws: WebSocket | null;
 
   // Courses
@@ -196,10 +207,15 @@ interface AppState {
   fetchMembers: (serverId: string) => Promise<void>;
   fetchRoles: (serverId: string) => Promise<void>;
   fetchChannels: (serverId: string) => Promise<void>;
+  fetchFollowers: (userId: string) => Promise<void>;
+  fetchFollowing: (userId: string) => Promise<void>;
+  fetchDiscoverUsers: (query?: string) => Promise<void>;
+  followUser: (userId: string, targetId: string) => Promise<void>;
+  unfollowUser: (userId: string, targetId: string) => Promise<void>;
   fetchMessages: (channelId: string) => Promise<void>;
   connectWebSocket: (channelId: string) => void;
   setCurrentUser: (user: Partial<Member>) => void;
-  updateProfile: (updates: { avatar?: string; bio?: string; status?: "online" | "idle" | "dnd" | "offline" }) => Promise<void>;
+  updateProfile: (updates: Partial<Member>) => Promise<void>;
 
   setActiveServer: (id: string | null) => void;
   setActiveServerId: (id: string | null) => void;
@@ -233,10 +249,9 @@ interface AppState {
   deleteRole: (serverId: string, roleId: string) => Promise<void>;
   assignRole: (serverId: string, userId: string, roleId: string) => Promise<void>;
 
-  fetchFriends: (userId: string) => Promise<void>;
-  sendFriendRequest: (fromUserId: string, toEmailOrUsername: string) => Promise<void>;
-  acceptFriendRequest: (requestId: string) => Promise<void>;
-  rejectFriendRequest: (requestId: string) => Promise<void>;
+  sendFollowerRequest: (fromUserId: string, toEmailOrUsername: string) => Promise<void>;
+  acceptFollowerRequest: (requestId: string) => Promise<void>;
+  rejectFollowerRequest: (requestId: string) => Promise<void>;
   fetchDMs: (userId: string) => Promise<void>;
   openDM: (friendId: string) => Promise<void>;
 
@@ -293,7 +308,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   friends: [],
   dms: [],
   activeDmId: null,
-  friendRequests: [],
+  followers: [],
+  following: [],
+  discoverUsers: [],
   ws: null,
 
   updateProfile: async (updates) => {
@@ -469,7 +486,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveServer: (id) => {
     if (id === null) {
-      set({ activeServerId: null, activeChannelId: null, activeView: "chat" });
+      set({ activeServerId: null, activeChannelId: null, activeView: "discover" });
       return;
     }
     set({ activeServerId: id, activeView: "chat" });
@@ -716,7 +733,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {}
   },
 
-  fetchFriends: async (userId) => {
+  fetchFollowers: async (userId) => {
     try {
       const res = await fetch(`${API_URL}/api/users/${userId}/friends`);
       if (res.ok) {
@@ -724,7 +741,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         const pending = data.filter((r: any) => r.status === "pending");
         const accepted = data.filter((r: any) => r.status === "accepted");
         
-        const mappedFriends = accepted.map((r: any) => {
+        const mappedFollowers = accepted.map((r: any) => {
           const isFrom = r.from_user_id === userId;
           return {
             id: isFrom ? r.to_user_id : r.from_user_id,
@@ -736,11 +753,11 @@ export const useAppStore = create<AppState>((set, get) => ({
           };
         });
 
-        set({ friendRequests: pending, friends: mappedFriends });
+      // Removed legacy friends set
       }
     } catch (err) {}
   },
-  sendFriendRequest: async (fromUserId, toEmailOrUsername) => {
+  sendFollowerRequest: async (fromUserId, toEmailOrUsername) => {
     const res = await fetch(`${API_URL}/api/friends/request`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -750,20 +767,20 @@ export const useAppStore = create<AppState>((set, get) => ({
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || "Failed to send request");
     }
-    get().fetchFriends(fromUserId);
+    get().fetchFollowers(fromUserId);
   },
-  acceptFriendRequest: async (requestId) => {
+  acceptFollowerRequest: async (requestId) => {
     try {
       await fetch(`${API_URL}/api/friends/${requestId}/accept`, { method: "PATCH" });
       const user = get().currentUser;
-      if (user.id !== "pending") get().fetchFriends(user.id);
+      if (user.id !== "pending") get().fetchFollowers(user.id);
     } catch (err) {}
   },
-  rejectFriendRequest: async (requestId) => {
+  rejectFollowerRequest: async (requestId) => {
     try {
       await fetch(`${API_URL}/api/friends/${requestId}`, { method: "DELETE" });
       const user = get().currentUser;
-      if (user.id !== "pending") get().fetchFriends(user.id);
+      if (user.id !== "pending") get().fetchFollowers(user.id);
     } catch (err) {}
   },
   // DMs
@@ -939,4 +956,38 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     } catch (err) { set({ voiceRooms: [] }); }
   },
+  fetchFollowing: async (userId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/following`);
+      if (res.ok) set({ following: await res.json() });
+    } catch (e) {}
+  },
+  fetchDiscoverUsers: async (query = "") => {
+    try {
+      const url = query ? `${API_URL}/api/users?q=${encodeURIComponent(query)}` : `${API_URL}/api/users`;
+      const res = await fetch(url);
+      if (res.ok) set({ discoverUsers: await res.json() });
+    } catch (e) {}
+  },
+  followUser: async (userId, targetId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/follow`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetId }),
+      });
+      if (res.ok) {
+        get().fetchFollowing(userId);
+      }
+    } catch (e) {}
+  },
+  unfollowUser: async (userId, targetId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/follow/${targetId}`, { method: "DELETE" });
+      if (res.ok) {
+        get().fetchFollowing(userId);
+      }
+    } catch (e) {}
+  },
 }));
+
