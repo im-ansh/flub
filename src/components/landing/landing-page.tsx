@@ -28,7 +28,7 @@ export function LandingPage() {
           
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-400">
             <a href="#studio" className="hover:text-white transition-colors">Curriculum Studio</a>
-            <a href="#voice" className="hover:text-white transition-colors">Spatial Voice</a>
+            <a href="#voice" className="hover:text-white transition-colors flex items-center gap-1">Spatial Voice <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold">BETA</span></a>
             <a href="#architecture" className="hover:text-white transition-colors">Architecture</a>
             <a href="#specs" className="hover:text-white transition-colors">Specifications</a>
           </nav>
@@ -219,7 +219,7 @@ export function LandingPage() {
             </div>
             <div className="space-y-6 order-1 md:order-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-white/5 text-xs font-mono text-zinc-400">PILLAR 02</div>
-              <h2 className="text-4xl font-bold tracking-tight">Spatial Voice Stages</h2>
+              <h2 className="text-4xl font-bold tracking-tight flex items-center gap-3">Spatial Voice Stages <span className="px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-sm font-bold border border-emerald-500/20">BETA</span></h2>
               <p className="text-lg text-zinc-400 leading-relaxed">
                 Engineered for clarity and density. Join ephemeral voice channels that establish peer-to-peer WebRTC connections instantly, bypassing central server bottlenecks.
               </p>

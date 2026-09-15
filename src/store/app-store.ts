@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
 export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "discover" | "dm";
 
@@ -293,7 +294,9 @@ const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
   : "http://localhost:8788";
 
-export const useAppStore = create<AppState>((set, get) => ({
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => ({
   // No placeholder data — everything from API
   servers: [],
   activeServerId: null,
@@ -1049,5 +1052,18 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     } catch (e) {}
   },
-}));
-
+    }),
+    {
+      name: 'flub-app-storage',
+      partialize: (state) => ({ 
+        messages: state.messages, 
+        currentUser: state.currentUser,
+        dms: state.dms,
+        servers: state.servers,
+        activeServerId: state.activeServerId,
+        activeChannelId: state.activeChannelId,
+        activeView: state.activeView
+      }),
+    }
+  )
+);
