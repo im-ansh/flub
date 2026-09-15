@@ -1,196 +1,191 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Zap, MessageSquare, Mic, BookOpen, Users } from "lucide-react";
+import { Hexagon, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import posthog from 'posthog-js';
 
-const FEATURES = [
-  { icon: MessageSquare, label: "Real-time Chat" },
-  { icon: Mic, label: "Voice Rooms" },
-  { icon: BookOpen, label: "Courses" },
-  { icon: Users, label: "Communities" },
-];
-
-export default function LoginPage() {
+export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [mode, setMode] = useState<"login" | "signup">("login");
   const router = useRouter();
 
-  const handleAuth = async () => {
-    if (!email || !password) { setError("Please enter both email and password."); return; }
-    setLoading(true); setError(null); setSuccess(null);
-    try {
-      const { data, error } = mode === "signup"
-        ? await supabase.auth.signUp({ email, password })
-        : await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      if (data.session) {
-        const u = data.session.user;
-        const meta = u.user_metadata;
-        const name = meta?.displayName || u.email?.split("@")[0] || "User";
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
-        fetch(`${API_URL}/api/users/sync`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: u.id,
-            name: name,
-            avatar: meta?.avatar_url || null,
-          }),
-        }).catch(() => {});
-
-        // Check if onboarding needed
-        if (mode === "signup" || !meta?.onboardingComplete) {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        if (!session.user.user_metadata?.onboardingComplete) {
           router.push("/onboarding");
         } else {
           router.push("/");
         }
-      } else if (mode === "signup") {
-        setSuccess("Account created! Check your email to verify, then sign in.");
+      }
+    });
+  }, [router]);
+
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      if (isSignUp) {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+        });
+        if (error) throw error;
+        posthog.capture('user_signed_up');
+        router.push("/onboarding");
+      } else {
+        const { error, data } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        posthog.identify(data.session.user.id, { email });
+        posthog.capture('user_logged_in');
+        
+        if (!data.session.user.user_metadata?.onboardingComplete) {
+          router.push("/onboarding");
+        } else {
+          router.push("/");
+        }
       }
     } catch (err: any) {
-      setError(err.message || "Authentication failed.");
-    } finally { setLoading(false); }
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google" });
+    if (error) {
+      setError(error.message);
+    }
   };
 
   return (
-    <div className="min-h-screen flex bg-background overflow-hidden relative select-none">
-      {/* Ambient glow orbs */}
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-violet-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-blue-600/10 rounded-full blur-[100px] pointer-events-none" />
-
-      {/* Left panel — branding */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col items-center justify-center p-16 relative">
-        <div className="max-w-md w-full animate-fade-slide-right">
-          <Link href="/" className="flex items-center gap-3 mb-12 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center font-black text-white text-xl shadow-lg group-hover:shadow-violet-500/40 transition-shadow duration-300">
-              F
-            </div>
-            <span className="text-xl font-bold text-foreground">Flub</span>
+    <div className="min-h-screen bg-background flex font-sans selection:bg-foreground selection:text-background">
+      {/* Left Branding Panel */}
+      <div className="hidden lg:flex flex-1 relative flex-col justify-between p-12 bg-black border-r border-border overflow-hidden">
+        {/* Subtle grid pattern */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
+        
+        <div className="relative z-10">
+          <Link href="/" className="font-bold text-2xl tracking-tighter flex items-center gap-2 text-white">
+            <Hexagon className="w-8 h-8 fill-white text-white" />
+            FLUB
           </Link>
+        </div>
 
-          <h1 className="text-4xl font-black text-foreground leading-tight mb-4">
-            Your community,<br />
-            <span className="gradient-text">supercharged.</span>
+        <div className="relative z-10 max-w-lg">
+          <h1 className="text-4xl font-bold tracking-tight text-white mb-6 leading-tight">
+            The workspace for <br/>
+            high-velocity teams.
           </h1>
-          <p className="text-muted-foreground text-lg mb-10 leading-relaxed">
-            Chat, voice, courses, and discussion rooms — all in one beautifully crafted platform.
+          <p className="text-zinc-400 text-lg leading-relaxed mb-8">
+            Stop switching between chat apps, whiteboards, and project trackers. Flub brings everything into one unified, edge-optimized environment.
           </p>
-
-          <div className="grid grid-cols-2 gap-3">
-            {FEATURES.map(({ icon: Icon, label }, i) => (
-              <div
-                key={label}
-                className="glass-light rounded-xl px-4 py-3 flex items-center gap-2.5 animate-fade-slide-up"
-                style={{ animationDelay: `${i * 100}ms` }}
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500/20 to-blue-500/20 flex items-center justify-center">
-                  <Icon className="w-4 h-4 text-violet-400" />
-                </div>
-                <span className="text-sm font-medium text-foreground/80">{label}</span>
-              </div>
-            ))}
+          <div className="flex items-center gap-3 text-sm font-mono text-zinc-500">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Operational Edge Network
           </div>
         </div>
       </div>
 
-      {/* Right panel — auth form */}
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md animate-scale-in">
-          {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-2 justify-center mb-8">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center font-black text-white text-xl">F</div>
-            <span className="text-xl font-bold">Flub</span>
+      {/* Right Login Panel */}
+      <div className="flex-1 flex flex-col items-center justify-center p-8 lg:p-12 relative bg-background">
+        <div className="w-full max-w-md animate-in fade-in slide-in-from-bottom-4 duration-500">
+          
+          <div className="lg:hidden flex justify-center mb-12">
+             <Link href="/" className="font-bold text-2xl tracking-tighter flex items-center gap-2">
+                <Hexagon className="w-8 h-8 fill-foreground text-background" />
+                FLUB
+             </Link>
           </div>
 
-          <div className="glass rounded-2xl p-8 shadow-2xl">
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-foreground mb-1">
-                {mode === "login" ? "Welcome back" : "Create account"}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {mode === "login" ? "Sign in to continue to Flub." : "Join thousands of communities on Flub."}
-              </p>
+          <div className="mb-10 text-center lg:text-left">
+            <h2 className="text-3xl font-bold tracking-tight mb-2">
+              {isSignUp ? "Create your account" : "Welcome back"}
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              {isSignUp ? "Enter your details to deploy your workspace." : "Enter your credentials to access your workspace."}
+            </p>
+          </div>
+
+          <form onSubmit={handleAuth} className="space-y-4">
+            {error && (
+              <div className="p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-500 text-sm font-medium">
+                {error}
+              </div>
+            )}
+            
+            <div className="space-y-1">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Work Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 bg-muted/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-foreground transition-all"
+                placeholder="name@company.com"
+                required
+              />
+            </div>
+            
+            <div className="space-y-1">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-4 py-3 bg-muted/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-foreground transition-all"
+                placeholder="••••••••"
+                required
+              />
             </div>
 
-            {/* Tab toggle */}
-            <div className="flex bg-muted/50 rounded-xl p-1 mb-6">
-              {(["login", "signup"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => { setMode(m); setError(null); setSuccess(null); }}
-                  className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                    mode === m
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {m === "login" ? "Sign In" : "Sign Up"}
-                </button>
-              ))}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 px-4 mt-2 bg-foreground text-background text-sm font-bold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2 shadow-lg"
+            >
+              {loading ? "Authenticating..." : isSignUp ? "Create Account" : "Sign In"} 
+              {!loading && <ArrowRight className="w-4 h-4" />}
+            </button>
+          </form>
+
+          <div className="mt-8 relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border" />
             </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Email</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && handleAuth()}
-                  placeholder="you@example.com"
-                  className="w-full bg-muted/50 border border-border px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-muted-foreground/50"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Password</label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && handleAuth()}
-                  placeholder="••••••••"
-                  className="w-full bg-muted/50 border border-border px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-muted-foreground/50"
-                />
-              </div>
-
-              {error && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400 animate-fade-slide-up">
-                  {error}
-                </div>
-              )}
-              {success && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 animate-fade-slide-up">
-                  {success}
-                </div>
-              )}
-
-              <button
-                onClick={handleAuth}
-                disabled={loading}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold bg-gradient-to-r from-violet-600 to-blue-600 text-white hover:from-violet-500 hover:to-blue-500 disabled:opacity-50 transition-all duration-200 shadow-lg hover:shadow-violet-500/25 active:scale-[0.98] mt-2"
-              >
-                {loading ? (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <>
-                    {mode === "login" ? "Sign In" : "Create Account"}
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-4 text-muted-foreground font-semibold">Or continue with</span>
             </div>
           </div>
 
-          <p className="text-center text-xs text-muted-foreground mt-4">
-            By continuing, you agree to our{" "}
-            <span className="text-primary hover:underline cursor-pointer">Terms of Service</span>
+          <div className="mt-8">
+            <button
+              onClick={handleGoogleAuth}
+              className="w-full py-3 px-4 bg-muted/50 hover:bg-muted border border-border text-foreground text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-3"
+            >
+              <svg viewBox="0 0 24 24" className="w-5 h-5"><path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
+              Google
+            </button>
+          </div>
+
+          <p className="mt-8 text-center text-sm text-muted-foreground">
+            {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
+            <button
+              onClick={() => setIsSignUp(!isSignUp)}
+              className="font-bold text-foreground hover:underline transition-all"
+            >
+              {isSignUp ? "Sign In" : "Create one"}
+            </button>
           </p>
         </div>
       </div>

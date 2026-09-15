@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Pin, Bookmark } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Pin, Bookmark, MessageSquare } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -36,7 +36,7 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function ChatArea() {
-  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages } = useAppStore();
+  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, setActiveThreadId } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [copied, setCopied] = useState(false);
@@ -227,7 +227,8 @@ export function ChatArea() {
                   <div className="flex-1 min-w-0 relative">
                     {/* Hover Actions */}
                     <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
-                      <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
+                      <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
+                      <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button>
                       <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Pin"><Pin className="w-3 h-3"/></button>
                       <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Bookmark"><Bookmark className="w-3 h-3"/></button>
                     </div>

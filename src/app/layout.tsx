@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { PostHogProvider } from "@/providers/posthog-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 const geistSans = Geist({
@@ -26,9 +27,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       suppressHydrationWarning
     >
       <body className="bg-background text-foreground font-sans min-h-screen">
-        <TooltipProvider delay={200}>
-          {children}
-        </TooltipProvider>
+        <PostHogProvider>
+          <TooltipProvider delay={200}>
+            {children}
+          </TooltipProvider>
+        </PostHogProvider>
       </body>
     </html>
   );

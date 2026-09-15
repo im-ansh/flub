@@ -9,6 +9,8 @@ import { ChannelSidebar } from "@/components/channel-sidebar";
 import { ServersSidebar } from "@/components/servers-sidebar";
 import { ChatArea } from "@/components/chat-area";
 import { MembersSidebar } from "@/components/members-sidebar";
+import { ThreadSidebar } from "@/components/thread-sidebar";
+import { KanbanBoard } from "@/components/projects/kanban-board";
 import { DiscoverView } from "@/components/discover-view";
 import { DMView } from "@/components/dm-view";
 import { CoursesTab } from "@/components/courses/courses-tab";
@@ -25,7 +27,7 @@ import { LandingPage } from "@/components/landing/landing-page";
 
 /* ─────────────────────────────── App Shell ─────────────────────────────── */
 function AppShell() {
-  const { activeServerId, activeView } = useAppStore();
+  const { activeServerId, activeView, activeThreadId } = useAppStore();
 
   const renderActiveView = () => {
     switch (activeView) {
@@ -33,6 +35,7 @@ function AppShell() {
       case "courses": return <CoursesTab />;
       case "rooms": return <RoomsList />;
       case "voice": return <VoiceRoomsList />;
+      case "projects": return <KanbanBoard />;
       default: return <ChatArea />;
     }
   };
@@ -55,7 +58,7 @@ function AppShell() {
                 <ChannelSidebar />
                 <main className="flex-1 flex min-w-0 bg-background relative">
                   {renderActiveView()}
-                  {activeView === "chat" && <MembersSidebar />}
+                  {activeView === "chat" && (activeThreadId ? <ThreadSidebar /> : <MembersSidebar />)}
                   <UserProfilePanel />
                 </main>
               </>

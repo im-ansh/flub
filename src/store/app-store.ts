@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "discover" | "dm";
+export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "discover" | "dm" | "projects";
 
 export interface Attachment {
   url: string;
@@ -171,11 +171,22 @@ export interface VoiceRoom {
   meetingId?: string;
 }
 
+export interface KanbanTask {
+  id: string;
+  server_id: string;
+  title: string;
+  description: string;
+  status: 'todo' | 'in_progress' | 'review' | 'done';
+  created_at: string;
+}
+
 interface AppState {
   servers: Server[];
   activeServerId: string | null;
   activeChannelId: string | null;
   activeView: ViewTab;
+  activeThreadId: string | null;
+  kanbanTasks: KanbanTask[];
   messages: Record<string, Message[]>;
   isMembersSidebarOpen: boolean;
   isCreateServerModalOpen: boolean;
@@ -233,6 +244,11 @@ interface AppState {
   setActiveChannel: (id: string | null) => void;
   setActiveChannelId: (id: string | null) => void;
   setActiveView: (view: ViewTab) => void;
+  setActiveThreadId: (id: string | null) => void;
+  fetchKanbanTasks: (serverId: string) => Promise<void>;
+  createKanbanTask: (serverId: string, title: string, description: string) => Promise<void>;
+  updateKanbanTaskStatus: (taskId: string, status: KanbanTask["status"]) => Promise<void>;
+  deleteKanbanTask: (taskId: string) => Promise<void>;
 
   sendMessage: (channelId: string, content: string, attachments?: Attachment[], replyToId?: string) => void;
   togglePin: (messageId: string, isPinned: boolean) => Promise<void>;
@@ -302,6 +318,8 @@ export const useAppStore = create<AppState>()(
   activeServerId: null,
   activeChannelId: null,
   activeView: "chat",
+  activeThreadId: null,
+  kanbanTasks: [],
   messages: {},
   isMembersSidebarOpen: true,
   isCreateServerModalOpen: false,
@@ -551,6 +569,8 @@ export const useAppStore = create<AppState>()(
     set((state) => ({
       activeChannelId: id,
       activeView: "chat",
+  activeThreadId: null,
+  kanbanTasks: [],
       servers: state.servers.map((s) =>
         s.id === state.activeServerId
           ? { ...s, channels: s.channels.map((ch) => ch.id === id ? { ...ch, unread: false } : ch) }
@@ -563,8 +583,54 @@ export const useAppStore = create<AppState>()(
 
   setActiveChannelId: (id) => { get().setActiveChannel(id); },
   setActiveView: (view) => set({ activeView: view }),
+  setActiveThreadId: (id) => set({ activeThreadId: id }),
 
-  sendMessage: (channelId, content, attachments) => {
+
+  fetchKanbanTasks: async (serverId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/tasks`);
+      if (res.ok) {
+        const tasks = await res.json();
+        set({ kanbanTasks: tasks });
+      }
+    } catch (e) {}
+  },
+  createKanbanTask: async (serverId, title, description) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/tasks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, status: "todo" })
+      });
+      if (res.ok) {
+        get().fetchKanbanTasks(serverId);
+      }
+    } catch (e) {}
+  },
+  updateKanbanTaskStatus: async (taskId, status) => {
+    const prev = get().kanbanTasks;
+    set({ kanbanTasks: prev.map(t => t.id === taskId ? { ...t, status } : t) });
+    try {
+      await fetch(`${API_URL}/api/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status })
+      });
+    } catch (e) {
+      set({ kanbanTasks: prev });
+    }
+  },
+  deleteKanbanTask: async (taskId) => {
+    const prev = get().kanbanTasks;
+    set({ kanbanTasks: prev.filter(t => t.id !== taskId) });
+    try {
+      await fetch(`${API_URL}/api/tasks/${taskId}`, { method: "DELETE" });
+    } catch (e) {
+      set({ kanbanTasks: prev });
+    }
+  },
+
+  sendMessage: (channelId, content, attachments, replyToId) => {
     if (!content.trim() && (!attachments || attachments.length === 0)) return;
     const user = get().currentUser;
     const newMsg: Message = {
@@ -576,6 +642,7 @@ export const useAppStore = create<AppState>()(
       timestamp: new Date(),
       channelId,
       attachments,
+      reply_to_id: replyToId,
     };
 
     set((state) => ({
@@ -596,6 +663,7 @@ export const useAppStore = create<AppState>()(
           userName: user.name,
           content: content.trim(),
           attachments: attachments ? JSON.stringify(attachments) : null,
+          replyToId,
         }),
       }).catch(() => {});
     } catch (e) {}
