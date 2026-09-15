@@ -432,9 +432,9 @@ app.post("/api/voice-rooms/:roomId/join", async (c) => {
 app.get("/api/users/:userId/followers", async (c) => {
   const userId = c.req.param("userId");
   const { results } = await c.env.DB.prepare(`
-    SELECT u.* FROM followers f
+    SELECT u.*, f.status as follow_status FROM followers f
     JOIN users u ON f.follower_id = u.id
-    WHERE f.following_id = ?
+    WHERE f.following_id = ? AND (f.status = 'accepted' OR f.status IS NULL)
     ORDER BY f.created_at DESC
   `).bind(userId).all();
   return c.json(results);
@@ -443,7 +443,7 @@ app.get("/api/users/:userId/followers", async (c) => {
 app.get("/api/users/:userId/following", async (c) => {
   const userId = c.req.param("userId");
   const { results } = await c.env.DB.prepare(`
-    SELECT u.* FROM followers f
+    SELECT u.*, f.status as follow_status FROM followers f
     JOIN users u ON f.following_id = u.id
     WHERE f.follower_id = ?
     ORDER BY f.created_at DESC
@@ -458,11 +458,21 @@ app.post("/api/users/:userId/follow", async (c) => {
   
   if (userId === targetId) return c.json({ error: "Cannot follow yourself" }, 400);
 
+  // Check target user's public_profile
+  const target: any = await c.env.DB.prepare("SELECT id, public_profile FROM users WHERE id = ?").bind(targetId).first();
+  if (!target) return c.json({ error: "User not found" }, 404);
+
+  const isPrivate = target.public_profile === 0 || target.public_profile === false;
+  const status = isPrivate ? "pending" : "accepted";
+
   try {
-    await c.env.DB.prepare("INSERT INTO followers (follower_id, following_id) VALUES (?, ?)").bind(userId, targetId).run();
-    return c.json({ success: true });
-  } catch (e) {
-    return c.json({ error: "Already following" }, 400);
+    await c.env.DB.prepare(`
+      INSERT INTO followers (follower_id, following_id, status) VALUES (?, ?, ?)
+      ON CONFLICT(follower_id, following_id) DO UPDATE SET status = excluded.status
+    `).bind(userId, targetId, status).run();
+    return c.json({ success: true, status });
+  } catch (e: any) {
+    return c.json({ error: e.message || "Failed to follow" }, 400);
   }
 });
 
@@ -472,27 +482,65 @@ app.delete("/api/users/:userId/follow/:targetId", async (c) => {
   return c.json({ success: true });
 });
 
+// Follow requests API for private accounts
+app.get("/api/users/:userId/follow-requests", async (c) => {
+  const userId = c.req.param("userId");
+  const { results } = await c.env.DB.prepare(`
+    SELECT f.follower_id, f.created_at, u.name, u.avatar, u.bio, u.institution
+    FROM followers f
+    JOIN users u ON f.follower_id = u.id
+    WHERE f.following_id = ? AND f.status = 'pending'
+    ORDER BY f.created_at DESC
+  `).bind(userId).all();
+  return c.json(results);
+});
+
+app.post("/api/users/:userId/follow-requests/:requesterId/accept", async (c) => {
+  const { userId, requesterId } = c.req.param();
+  await c.env.DB.prepare(`
+    UPDATE followers SET status = 'accepted'
+    WHERE following_id = ? AND follower_id = ?
+  `).bind(userId, requesterId).run();
+  return c.json({ success: true });
+});
+
+app.post("/api/users/:userId/follow-requests/:requesterId/reject", async (c) => {
+  const { userId, requesterId } = c.req.param();
+  await c.env.DB.prepare(`
+    DELETE FROM followers
+    WHERE following_id = ? AND follower_id = ? AND status = 'pending'
+  `).bind(userId, requesterId).run();
+  return c.json({ success: true });
+});
+
 app.get("/api/users", async (c) => {
   const query = c.req.query("q");
   if (query && query.trim()) {
     const clean = query.trim().replace(/^@/, "");
     const { results } = await c.env.DB.prepare(`
-      SELECT * FROM users 
-      WHERE LOWER(name) = LOWER(?) 
-         OR LOWER(name) LIKE '%' || LOWER(?) || '%'
+      SELECT u.*,
+        (SELECT COUNT(*) FROM followers f WHERE f.following_id = u.id AND (f.status = 'accepted' OR f.status IS NULL)) as followers_count,
+        (SELECT COUNT(*) FROM followers f WHERE f.follower_id = u.id AND (f.status = 'accepted' OR f.status IS NULL)) as following_count
+      FROM users u 
+      WHERE LOWER(u.name) = LOWER(?) 
+         OR LOWER(u.name) LIKE '%' || LOWER(?) || '%'
       ORDER BY 
         CASE 
-          WHEN LOWER(name) = LOWER(?) THEN 0
-          WHEN LOWER(name) LIKE LOWER(?) || '%' THEN 1
+          WHEN LOWER(u.name) = LOWER(?) THEN 0
+          WHEN LOWER(u.name) LIKE LOWER(?) || '%' THEN 1
           ELSE 2 
         END,
-        name ASC
+        u.name ASC
       LIMIT 50
     `).bind(clean, clean, clean, clean).all();
     return c.json(results);
   } else {
     const { results } = await c.env.DB.prepare(`
-      SELECT * FROM users ORDER BY name ASC LIMIT 50
+      SELECT u.*,
+        (SELECT COUNT(*) FROM followers f WHERE f.following_id = u.id AND (f.status = 'accepted' OR f.status IS NULL)) as followers_count,
+        (SELECT COUNT(*) FROM followers f WHERE f.follower_id = u.id AND (f.status = 'accepted' OR f.status IS NULL)) as following_count
+      FROM users u
+      ORDER BY u.name ASC LIMIT 50
     `).all();
     return c.json(results);
   }
@@ -574,12 +622,22 @@ app.post("/api/users/:userId/dms", async (c) => {
 
 app.get("/api/users/:userId", async (c) => {
   const userId = c.req.param("userId");
-  const user = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  const user: any = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
   if (!user) return c.json({ error: "User not found" }, 404);
   
-  const followers = await c.env.DB.prepare("SELECT COUNT(*) as count FROM followers WHERE following_id = ?").bind(userId).first();
-  const following = await c.env.DB.prepare("SELECT COUNT(*) as count FROM followers WHERE follower_id = ?").bind(userId).first();
+  const followers: any = await c.env.DB.prepare("SELECT COUNT(*) as count FROM followers WHERE following_id = ? AND (status = 'accepted' OR status IS NULL)").bind(userId).first();
+  const following: any = await c.env.DB.prepare("SELECT COUNT(*) as count FROM followers WHERE follower_id = ? AND (status = 'accepted' OR status IS NULL)").bind(userId).first();
   
+  // Parse social_links if stored as string
+  let socialLinks = {};
+  try {
+    if (user.social_links) {
+      socialLinks = typeof user.social_links === "string" ? JSON.parse(user.social_links) : user.social_links;
+    }
+  } catch (e) {
+    socialLinks = {};
+  }
+
   // Get joined servers
   const { results: servers } = await c.env.DB.prepare(`
     SELECT s.id, s.name, s.icon FROM servers s
@@ -589,6 +647,7 @@ app.get("/api/users/:userId", async (c) => {
   
   return c.json({
     ...user,
+    social_links: socialLinks,
     followers_count: followers?.count || 0,
     following_count: following?.count || 0,
     joined_servers: servers

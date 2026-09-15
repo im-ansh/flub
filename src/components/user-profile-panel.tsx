@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, User, MapPin, Link2, Calendar, Building, Users, Server } from "lucide-react";
+import { X, User, MapPin, Link2, Calendar, Building, Users, UserPlus, UserMinus, MessageSquare, Clock, UserCheck, Code, MessageCircle, Briefcase, Camera } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -9,7 +9,16 @@ const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   : "http://localhost:8788";
 
 export function UserProfilePanel() {
-  const { profilePanelUserId, setProfilePanelUserId, currentUser } = useAppStore();
+  const { 
+    profilePanelUserId, 
+    setProfilePanelUserId, 
+    currentUser, 
+    following, 
+    followUser, 
+    unfollowUser, 
+    openDM 
+  } = useAppStore();
+  
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
@@ -19,15 +28,18 @@ export function UserProfilePanel() {
       return;
     }
 
-    // Since we don't have a specific GET user endpoint, we can just fetch from an existing member list
-    // Actually, I can fetch from GET /api/users/:userId/profile (wait, I only created PATCH /api/users/:userId)
-    // I should create GET /api/users/:userId
-    // For now, I'll use the current user if it matches, or fake it / use basic info.
     setLoading(true);
     fetch(`${API_URL}/api/users/${profilePanelUserId}`)
       .then(r => r.json())
       .then(data => {
         if (!data.error) {
+           if (typeof data.social_links === 'string') {
+             try {
+               data.social_links = JSON.parse(data.social_links);
+             } catch (e) {
+               data.social_links = {};
+             }
+           }
            setUserProfile(data);
         } else {
            setUserProfile(null);
@@ -35,56 +47,168 @@ export function UserProfilePanel() {
       })
       .catch(() => setUserProfile(null))
       .finally(() => setLoading(false));
-  }, [profilePanelUserId, currentUser]);
+  }, [profilePanelUserId, currentUser, following]);
 
   if (!profilePanelUserId) return null;
 
+  const isMe = currentUser.id === profilePanelUserId;
+  const followingRecord = following.find(f => f.id === profilePanelUserId);
+  const isFollowing = !!followingRecord && followingRecord.follow_status === 'accepted';
+  const isRequested = !!followingRecord && followingRecord.follow_status === 'pending';
+
+  const handleMessage = async () => {
+    try {
+      await openDM(profilePanelUserId);
+    } catch (err: any) {
+      alert(err.message || "Cannot message this user due to privacy settings.");
+    }
+  };
+
   return (
-    <div className="w-80 bg-background border-l border-border flex flex-col h-full animate-fade-slide-right shrink-0">
-      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0">
+    <div className="w-80 bg-background border-l border-border flex flex-col h-full animate-fade-slide-right shrink-0 shadow-xl">
+      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 bg-background/50 backdrop-blur-sm">
         <h2 className="font-semibold text-sm text-foreground">Profile</h2>
         <button onClick={() => setProfilePanelUserId(null)} className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5">
-        <div className="flex flex-col items-center">
-          <div className="relative">
-            {userProfile?.avatar ? (
-              <img src={userProfile.avatar} alt="Avatar" className="w-24 h-24 rounded-full object-cover border-2 border-border shadow-sm" />
-            ) : (
-              <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border-2 border-border shadow-sm">
-                <span className="text-2xl font-semibold text-foreground/80">{userProfile?.name?.charAt(0)?.toUpperCase()}</span>
+      <div className="flex-1 overflow-y-auto p-6 scrollbar-hide">
+        {loading ? (
+          <div className="flex justify-center items-center h-40">
+            <div className="w-6 h-6 border-2 border-muted-foreground border-t-foreground rounded-full animate-spin" />
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col items-center text-center">
+              <div className="relative mb-4">
+                {userProfile?.avatar ? (
+                  <img src={userProfile.avatar} alt="Avatar" className="w-24 h-24 rounded-full object-cover border border-border shadow-sm" />
+                ) : (
+                  <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border border-border shadow-sm">
+                    <span className="text-3xl font-bold text-foreground/80">{userProfile?.name?.charAt(0)?.toUpperCase()}</span>
+                  </div>
+                )}
+                <div className={`absolute bottom-0 right-1 w-5 h-5 rounded-full border-2 border-background shadow-sm ${
+                  userProfile?.status === "online" ? "bg-emerald-500" :
+                  userProfile?.status === "idle" ? "bg-amber-500" :
+                  userProfile?.status === "dnd" ? "bg-rose-500" : "bg-neutral-500"
+                }`} />
               </div>
-            )}
-            <div className={`absolute bottom-0 right-1 w-5 h-5 rounded-full border-2 border-background ${
-              userProfile?.status === "online" ? "bg-green-500" :
-              userProfile?.status === "idle" ? "bg-yellow-500" :
-              userProfile?.status === "dnd" ? "bg-red-500" : "bg-gray-500"
-            }`} />
-          </div>
-          
-          <h1 className="mt-4 font-semibold text-lg text-foreground">{userProfile?.name}</h1>
-          <p className="text-[11px] text-muted-foreground mt-0.5">{userProfile?.id}</p>
-        </div>
-
-        <div className="mt-8 space-y-5">
-          <div className="bg-muted/30 border border-border rounded-lg p-4">
-            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">About Me</h3>
-            <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-              {userProfile?.bio || "This user hasn't added a bio yet."}
-            </p>
-          </div>
-
-          <div className="bg-muted/30 border border-border rounded-lg p-4 space-y-3">
-            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Info</h3>
-            <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <Calendar className="w-4 h-4" />
-              <span>Joined recently</span>
+              
+              <h1 className="font-bold text-xl text-foreground flex items-center justify-center gap-2">
+                {userProfile?.name}
+              </h1>
+              <p className="text-xs text-muted-foreground mt-1 font-medium">@{userProfile?.name?.toLowerCase().replace(/\s+/g, '')}</p>
+              
+              {!isMe && (
+                <div className="flex gap-2 w-full mt-6">
+                  {isFollowing ? (
+                    <button 
+                      onClick={() => unfollowUser(currentUser.id, profilePanelUserId)}
+                      className="flex-1 py-2 rounded-md text-xs font-semibold border border-border hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 text-foreground transition-all flex items-center justify-center gap-2"
+                    >
+                      <UserCheck className="w-4 h-4" /> Following
+                    </button>
+                  ) : isRequested ? (
+                    <button 
+                      onClick={() => unfollowUser(currentUser.id, profilePanelUserId)}
+                      className="flex-1 py-2 rounded-md text-xs font-semibold border border-border bg-muted/50 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 text-muted-foreground transition-all flex items-center justify-center gap-2"
+                    >
+                      <Clock className="w-4 h-4" /> Requested
+                    </button>
+                  ) : (
+                    <button 
+                      onClick={() => followUser(currentUser.id, profilePanelUserId)}
+                      className="flex-1 py-2 rounded-md text-xs font-semibold bg-foreground text-background hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-sm"
+                    >
+                      <UserPlus className="w-4 h-4" /> Follow
+                    </button>
+                  )}
+                  <button 
+                    onClick={handleMessage}
+                    className="w-10 h-10 rounded-md border border-border flex items-center justify-center hover:bg-muted text-foreground transition-all shrink-0"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
+
+            <div className="flex justify-center gap-6 mt-6 py-4 border-y border-border/50">
+              <div className="text-center">
+                <span className="block font-bold text-lg text-foreground">{userProfile?.followers_count || 0}</span>
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground">Followers</span>
+              </div>
+              <div className="w-px bg-border/50" />
+              <div className="text-center">
+                <span className="block font-bold text-lg text-foreground">{userProfile?.following_count || 0}</span>
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground">Following</span>
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-6">
+              {userProfile?.bio && (
+                <div>
+                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">About</h3>
+                  <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
+                    {userProfile.bio}
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Details</h3>
+                {userProfile?.institution && (
+                  <div className="flex items-center gap-3 text-sm text-foreground/80">
+                    <Building className="w-4 h-4 text-muted-foreground shrink-0" />
+                    <span className="truncate">{userProfile.institution}</span>
+                  </div>
+                )}
+                {userProfile?.website && (
+                  <div className="flex items-center gap-3 text-sm text-foreground/80">
+                    <Link2 className="w-4 h-4 text-muted-foreground shrink-0" />
+                    <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline text-blue-500">
+                      {userProfile.website.replace(/^https?:\/\//, '')}
+                    </a>
+                  </div>
+                )}
+                <div className="flex items-center gap-3 text-sm text-foreground/80">
+                  <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span>Joined recently</span>
+                </div>
+              </div>
+
+              {userProfile?.social_links && Object.keys(userProfile.social_links).length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Social</h3>
+                  <div className="flex gap-3">
+                    {userProfile.social_links.twitter && (
+                      <a href={userProfile.social_links.twitter} target="_blank" rel="noopener noreferrer" className="p-2 rounded-md bg-muted/50 border border-border/50 hover:bg-muted text-foreground transition-colors" title="Twitter/X">
+                        <MessageCircle className="w-4 h-4" />
+                      </a>
+                    )}
+                    {userProfile.social_links.github && (
+                      <a href={userProfile.social_links.github} target="_blank" rel="noopener noreferrer" className="p-2 rounded-md bg-muted/50 border border-border/50 hover:bg-muted text-foreground transition-colors" title="GitHub">
+                        <Code className="w-4 h-4" />
+                      </a>
+                    )}
+                    {userProfile.social_links.linkedin && (
+                      <a href={userProfile.social_links.linkedin} target="_blank" rel="noopener noreferrer" className="p-2 rounded-md bg-muted/50 border border-border/50 hover:bg-muted text-foreground transition-colors" title="LinkedIn">
+                        <Briefcase className="w-4 h-4" />
+                      </a>
+                    )}
+                    {userProfile.social_links.instagram && (
+                      <a href={userProfile.social_links.instagram} target="_blank" rel="noopener noreferrer" className="p-2 rounded-md bg-muted/50 border border-border/50 hover:bg-muted text-foreground transition-colors" title="Instagram">
+                        <Camera className="w-4 h-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

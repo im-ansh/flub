@@ -75,6 +75,12 @@ export interface Follower {
   status: "online" | "idle" | "dnd" | "offline";
   bio?: string;
   institution?: string;
+  website?: string;
+  public_profile?: boolean | number;
+  social_links?: any;
+  followers_count?: number;
+  following_count?: number;
+  follow_status?: "pending" | "accepted";
 }
 
 export interface DMChannel {
@@ -212,6 +218,10 @@ interface AppState {
   fetchDiscoverUsers: (query?: string) => Promise<void>;
   followUser: (userId: string, targetId: string) => Promise<void>;
   unfollowUser: (userId: string, targetId: string) => Promise<void>;
+  followRequests: any[];
+  fetchFollowRequests: (userId: string) => Promise<void>;
+  acceptFollowRequest: (userId: string, requesterId: string) => Promise<void>;
+  rejectFollowRequest: (userId: string, requesterId: string) => Promise<void>;
   fetchMessages: (channelId: string) => Promise<void>;
   connectWebSocket: (channelId: string) => void;
   setCurrentUser: (user: Partial<Member>) => void;
@@ -311,6 +321,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   followers: [],
   following: [],
   discoverUsers: [],
+  followRequests: [],
   ws: null,
 
   updateProfile: async (updates) => {
@@ -998,7 +1009,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         body: JSON.stringify({ targetId }),
       });
       if (res.ok) {
-        get().fetchFollowing(userId);
+        await get().fetchFollowing(userId);
+        await get().fetchDiscoverUsers();
       }
     } catch (e) {}
   },
@@ -1006,7 +1018,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const res = await fetch(`${API_URL}/api/users/${userId}/follow/${targetId}`, { method: "DELETE" });
       if (res.ok) {
-        get().fetchFollowing(userId);
+        await get().fetchFollowing(userId);
+        await get().fetchDiscoverUsers();
+      }
+    } catch (e) {}
+  },
+  fetchFollowRequests: async (userId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/follow-requests`);
+      if (res.ok) {
+        set({ followRequests: await res.json() });
+      }
+    } catch (e) {}
+  },
+  acceptFollowRequest: async (userId: string, requesterId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/follow-requests/${requesterId}/accept`, { method: "POST" });
+      if (res.ok) {
+        await get().fetchFollowRequests(userId);
+        await get().fetchFollowers(userId);
+        await get().fetchDiscoverUsers();
+      }
+    } catch (e) {}
+  },
+  rejectFollowRequest: async (userId: string, requesterId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/users/${userId}/follow-requests/${requesterId}/reject`, { method: "POST" });
+      if (res.ok) {
+        await get().fetchFollowRequests(userId);
       }
     } catch (e) {}
   },

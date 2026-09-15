@@ -44,7 +44,11 @@ export function UserSettingsModal() {
       setInstitution(currentUser.institution || "");
       setWebsite(currentUser.website || "");
       setPublicProfile(currentUser.public_profile ?? true);
-      setSocialLinks(currentUser.social_links || {});
+      let links = currentUser.social_links || {};
+      if (typeof links === "string") {
+        try { links = JSON.parse(links); } catch(e) { links = {}; }
+      }
+      setSocialLinks(links);
       setAvatarPreview(currentUser.avatar || null);
     }
   }, [isUserSettingsOpen, currentUser]);
@@ -143,9 +147,14 @@ export function UserSettingsModal() {
             </div>
 
             <div className="pt-2 border-t border-border">
-              <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">Public Profile (Allow Anyone to DM)</span>
-                <input type="checkbox" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} className="rounded text-foreground focus:ring-foreground accent-foreground" />
+              <label className="flex items-start justify-between cursor-pointer">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider block">Public Profile</span>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {publicProfile ? "Anyone can follow your profile directly." : "Private account: Follow requests require your approval."}
+                  </p>
+                </div>
+                <input type="checkbox" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} className="rounded text-foreground focus:ring-foreground accent-foreground mt-1 w-4 h-4 cursor-pointer" />
               </label>
             </div>
 
