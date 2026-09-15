@@ -22,10 +22,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       suppressHydrationWarning
     >
-      <body className="h-full w-full overflow-hidden bg-background text-foreground font-sans">
+      <body className="bg-background text-foreground font-sans min-h-screen">
         <TooltipProvider delay={200}>
           {children}
         </TooltipProvider>
