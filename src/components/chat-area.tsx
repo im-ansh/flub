@@ -208,16 +208,16 @@ export function ChatArea() {
               return (
                 <div
                   key={msg.id}
-                  className={`flex group px-2 py-1 rounded-md transition-colors hover:bg-muted/50 ${
-                    isConsecutive ? "mt-0" : "mt-3"
+                  className={`flex group px-4 py-0.5 transition-colors hover:bg-muted/50 ${
+                    isConsecutive ? "mt-[2px]" : "mt-4"
                   }`}
                 >
                   {!isConsecutive ? (
-                    <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden">
+                    <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden shadow-sm">
                       {msg.userAvatar ? <img src={msg.userAvatar} alt="Avatar" className="w-full h-full object-cover" /> : msg.userName.charAt(0).toUpperCase()}
                     </div>
                   ) : (
-                    <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                    <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100 mt-1">
                       <span className="text-[10px] text-muted-foreground" suppressHydrationWarning>
                         {formatDate(msg.timestamp)}
                       </span>
@@ -294,9 +294,9 @@ export function ChatArea() {
 
       {/* Input */}
       {!isVoice && (
-        <div className="p-4 px-5 shrink-0 border-t border-border relative">
+        <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
           {replyingTo && (
-            <div className="absolute -top-10 left-5 right-5 h-10 bg-muted/50 border border-border border-b-0 rounded-t-lg flex items-center justify-between px-3">
+            <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">
               <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
                 <Reply className="w-3.5 h-3.5" />
                 <span className="truncate">Replying to <span className="font-semibold text-foreground">{replyingTo.userName}</span></span>
@@ -306,10 +306,10 @@ export function ChatArea() {
           )}
           <form
             onSubmit={handleSend}
-            className={`flex items-center gap-2 bg-muted/50 border border-border px-3 py-1.5 focus-within:border-foreground/30 focus-within:ring-1 focus-within:ring-ring/20 transition-all ${replyingTo ? 'rounded-b-lg rounded-t-none' : 'rounded-lg'}`}
+            className={`relative z-10 flex items-end gap-3 bg-card border border-border px-3 py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors">
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5">
               <ImageIcon className="w-4 h-4" />
             </button>
 
@@ -318,7 +318,7 @@ export function ChatArea() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={uploading ? "Uploading..." : `Message #${activeChannel.name}...`}
-              className="flex-1 bg-transparent text-sm px-1 py-1 focus:outline-none placeholder:text-muted-foreground"
+              className="flex-1 bg-transparent text-sm px-2 py-2 focus:outline-none placeholder:text-muted-foreground max-h-32 overflow-y-auto min-h-[40px] resize-none"
               disabled={uploading}
               autoFocus
             />
@@ -326,9 +326,9 @@ export function ChatArea() {
             <button
               type="submit"
               disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
-              className="p-1.5 rounded-md bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
+              className="p-2 rounded-lg bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity mb-0.5"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-4 h-4" />
             </button>
           </form>
         </div>

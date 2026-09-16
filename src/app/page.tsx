@@ -22,6 +22,7 @@ import { UserSettingsModal } from "@/components/modals/user-settings-modal";
 import { UserProfilePanel } from "@/components/user-profile-panel";
 import { FollowedSidebar } from "@/components/followed-sidebar";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
+import { ChannelSettingsModal } from "@/components/modals/channel-settings-modal";
 import { useAppStore } from "@/store/app-store";
 import { LandingPage } from "@/components/landing/landing-page";
 
@@ -70,6 +71,7 @@ function AppShell() {
       <CreateChannelModal />
       <UserSettingsModal />
       <ServerSettingsModal />
+      <ChannelSettingsModal />
     </>
   );
 }

@@ -194,6 +194,7 @@ interface AppState {
   isUserSettingsOpen: boolean;
   profilePanelUserId: string | null;
   isServerSettingsOpen: boolean;
+  channelSettingsOpenId: string | null;
   createChannelCategoryId: string | null;
   typingUsers: string[];
   currentUser: Member;
@@ -260,6 +261,8 @@ interface AppState {
   createServer: (name: string, icon?: string) => Promise<Server>;
   addServer: (serverData: Partial<Server>) => Promise<Server>;
   createChannel: (serverId: string, name: string, type: "text" | "voice", categoryId?: string) => Promise<void>;
+  updateChannel: (channelId: string, updates: Partial<Channel>) => Promise<void>;
+  deleteChannel: (channelId: string) => Promise<void>;
 
   toggleMembersSidebar: () => void;
   toggleCategory: (categoryId: string) => void;
@@ -268,6 +271,7 @@ interface AppState {
   setUserSettingsOpen: (open: boolean) => void;
   setProfilePanelUserId: (id: string | null) => void;
   setServerSettingsOpen: (open: boolean) => void;
+  setChannelSettingsOpen: (id: string | null) => void;
   updateServerName: (serverId: string, name: string) => void;
   deleteServer: (serverId: string) => void;
 
@@ -327,6 +331,7 @@ export const useAppStore = create<AppState>()(
   isUserSettingsOpen: false,
   profilePanelUserId: null,
   isServerSettingsOpen: false,
+  channelSettingsOpenId: null,
   createChannelCategoryId: null,
   typingUsers: [],
   currentUser: {
@@ -739,6 +744,35 @@ export const useAppStore = create<AppState>()(
     return get().createServer(serverData.name || "My Flub", serverData.icon || undefined);
   },
 
+
+  updateChannel: async (channelId, updates) => {
+    set((state) => ({
+      servers: state.servers.map((s) => ({
+        ...s,
+        channels: s.channels.map((ch) => ch.id === channelId ? { ...ch, ...updates } : ch)
+      }))
+    }));
+    try {
+      await fetch(`${API_URL}/api/channels/${channelId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+    } catch (e) {}
+  },
+  deleteChannel: async (channelId) => {
+    set((state) => ({
+      servers: state.servers.map((s) => ({
+        ...s,
+        channels: s.channels.filter((ch) => ch.id !== channelId)
+      })),
+      activeChannelId: state.activeChannelId === channelId ? null : state.activeChannelId
+    }));
+    try {
+      await fetch(`${API_URL}/api/channels/${channelId}`, { method: "DELETE" });
+    } catch (e) {}
+  },
+
   createChannel: async (serverId, name, type, categoryId) => {
     const server = get().servers.find((s) => s.id === serverId);
     if (!server) return;
@@ -779,6 +813,7 @@ export const useAppStore = create<AppState>()(
   setCreateChannelModalOpen: (open, categoryId) => set({ isCreateChannelModalOpen: open, createChannelCategoryId: categoryId || null }),
   setUserSettingsOpen: (open) => set({ isUserSettingsOpen: open }),
   setServerSettingsOpen: (open) => set({ isServerSettingsOpen: open }),
+  setChannelSettingsOpen: (id) => set({ channelSettingsOpenId: id }),
 
   updateServerName: (serverId, name) => {
     set((state) => ({ servers: state.servers.map((s) => s.id === serverId ? { ...s, name } : s) }));
@@ -792,6 +827,7 @@ export const useAppStore = create<AppState>()(
         activeServerId: remaining.length > 0 ? remaining[0].id : null,
         activeChannelId: null,
         isServerSettingsOpen: false,
+  channelSettingsOpenId: null,
       };
     });
   },

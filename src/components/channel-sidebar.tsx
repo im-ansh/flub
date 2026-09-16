@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore, type ViewTab } from "@/store/app-store";
-import { Hash, Plus, Settings, Volume2, BookOpen, MessageCircle, Mic } from "lucide-react";
+import { Hash, Plus, Settings, Volume2, BookOpen, MessageCircle, Mic, ListTodo } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const VIEW_TABS: { id: ViewTab; label: string; icon: React.ElementType }[] = [
@@ -9,6 +9,7 @@ const VIEW_TABS: { id: ViewTab; label: string; icon: React.ElementType }[] = [
   { id: "courses", label: "Courses", icon: BookOpen },
   { id: "rooms", label: "Rooms", icon: MessageCircle },
   { id: "voice", label: "Voice", icon: Mic },
+  { id: "projects", label: "Projects", icon: ListTodo },
 ];
 
 export function ChannelSidebar() {
@@ -21,6 +22,7 @@ export function ChannelSidebar() {
     setActiveView,
     setCreateChannelModalOpen,
     setServerSettingsOpen,
+    setChannelSettingsOpen,
   } = useAppStore();
 
   const activeServer = servers.find((s) => s.id === activeServerId);
@@ -115,7 +117,7 @@ export function ChannelSidebar() {
                       <button
                         key={channel.id}
                         onClick={() => setActiveChannel(channel.id)}
-                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-all ${
+                        className={`group w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-all ${
                           isActive
                             ? "bg-foreground text-background font-medium"
                             : "text-muted-foreground hover:text-foreground hover:bg-accent font-normal"
@@ -127,6 +129,14 @@ export function ChannelSidebar() {
                           <Hash className="w-3.5 h-3.5 shrink-0 opacity-60" />
                         )}
                         <span className="truncate flex-1">{channel.name}</span>
+                        <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); setChannelSettingsOpen(channel.id); }}
+                            className="p-1 text-muted-foreground hover:text-foreground rounded"
+                          >
+                            <Settings className="w-3 h-3" />
+                          </button>
+                        </div>
                         {channel.unread && !isActive && (
                           <span className="w-1.5 h-1.5 rounded-full bg-foreground shrink-0" />
                         )}
