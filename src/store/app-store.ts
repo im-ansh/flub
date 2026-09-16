@@ -676,7 +676,7 @@ export const useAppStore = create<AppState>()(
 
   addMessage: (channelId, content) => { get().sendMessage(channelId, content); },
 
-  editMessage: (channelId, messageId, content) => {
+  editMessage: async (channelId, messageId, content) => {
     set((state) => ({
       messages: {
         ...state.messages,
@@ -685,15 +685,25 @@ export const useAppStore = create<AppState>()(
         ),
       },
     }));
+    try {
+      await fetch(`${API_URL}/api/messages/${messageId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      });
+    } catch (e) {}
   },
 
-  deleteMessage: (channelId, messageId) => {
+  deleteMessage: async (channelId, messageId) => {
     set((state) => ({
       messages: {
         ...state.messages,
         [channelId]: (state.messages[channelId] || []).filter((m) => m.id !== messageId),
       },
     }));
+    try {
+      await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}`, { method: "DELETE" });
+    } catch (e) {}
   },
 
   createServer: async (name, icon) => {
@@ -819,7 +829,7 @@ export const useAppStore = create<AppState>()(
     set((state) => ({ servers: state.servers.map((s) => s.id === serverId ? { ...s, name } : s) }));
   },
 
-  deleteServer: (serverId) => {
+  deleteServer: async (serverId) => {
     set((state) => {
       const remaining = state.servers.filter((s) => s.id !== serverId);
       return {
@@ -830,6 +840,9 @@ export const useAppStore = create<AppState>()(
   channelSettingsOpenId: null,
       };
     });
+    try {
+      await fetch(`${API_URL}/api/servers/${serverId}`, { method: "DELETE" });
+    } catch (e) {}
   },
 
   createRole: async (serverId, name, color, permissions) => {

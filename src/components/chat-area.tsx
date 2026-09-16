@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Pin, Bookmark, MessageSquare } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Pin, Bookmark, MessageSquare, Edit2, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -36,9 +36,11 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function ChatArea() {
-  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, setActiveThreadId } = useAppStore();
+  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, setActiveThreadId, deleteMessage, togglePin, editMessage } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -228,9 +230,14 @@ export function ChatArea() {
                     {/* Hover Actions */}
                     <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
                       <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
-                      <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button>
-                      <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Pin"><Pin className="w-3 h-3"/></button>
-                      <button onClick={() => {}} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Bookmark"><Bookmark className="w-3 h-3"/></button>
+                      {/* <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button> */}
+                      <button onClick={() => togglePin(msg.id, !msg.is_pinned)} className={`p-1 hover:bg-muted rounded ${msg.is_pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`} title={msg.is_pinned ? "Unpin" : "Pin"}><Pin className="w-3 h-3"/></button>
+                      {isMe && (
+                        <>
+                          <button onClick={() => { setEditingMessageId(msg.id); setEditContent(msg.content); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Edit"><Edit2 className="w-3 h-3"/></button>
+                          <button onClick={() => deleteMessage(activeChannel.id, msg.id)} className="p-1 hover:bg-muted text-red-500/70 hover:text-red-500 hover:bg-red-500/10 rounded" title="Delete"><Trash2 className="w-3 h-3"/></button>
+                        </>
+                      )}
                     </div>
 
                     {msg.reply_to_id && (
@@ -254,7 +261,50 @@ export function ChatArea() {
                         </span>
                       </div>
                     )}
-                    <RichText content={msg.content} />
+                    {editingMessageId === msg.id ? (
+                      <div className="mt-1">
+                        <textarea
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          className="w-full bg-muted/50 border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:border-foreground/30 resize-none min-h-[60px]"
+                          autoFocus
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              if (editContent.trim()) {
+                                editMessage(activeChannel.id, msg.id, editContent.trim());
+                                setEditingMessageId(null);
+                              }
+                            }
+                            if (e.key === "Escape") {
+                              setEditingMessageId(null);
+                            }
+                          }}
+                        />
+                        <div className="text-[10px] text-muted-foreground mt-1">
+                          escape to <button onClick={() => setEditingMessageId(null)} className="text-foreground hover:underline">cancel</button> • enter to <button onClick={() => { if (editContent.trim()) { editMessage(activeChannel.id, msg.id, editContent.trim()); setEditingMessageId(null); } }} className="text-foreground hover:underline">save</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <RichText content={msg.content} />
+                        {msg.edited && <span className="text-[10px] text-muted-foreground ml-1">(edited)</span>}
+                      </>
+                    )}
+                                        {(() => {
+                      const replyCount = channelMessages.filter(m => m.reply_to_id === msg.id).length;
+                      if (replyCount > 0) {
+                        return (
+                          <div className="mt-1 flex items-center gap-2">
+                            <button onClick={() => setActiveThreadId(msg.id)} className="text-[11px] font-medium text-blue-500 hover:underline flex items-center gap-1">
+                              {replyCount} {replyCount === 1 ? "reply" : "replies"}
+                            </button>
+                            <span className="text-[10px] text-muted-foreground">Last reply {formatDate(channelMessages.filter(m => m.reply_to_id === msg.id).pop()?.timestamp || Date.now())}</span>
+                          </div>
+                        )
+                      }
+                      return null;
+                    })()}
                     {/* Render attachments */}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-2 mt-1.5">
