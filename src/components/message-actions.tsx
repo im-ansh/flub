@@ -4,6 +4,7 @@ import { useAppStore, type Message } from "@/store/app-store"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { FaceGrin, Edit, TrashBin, Reply } from "flowbite-react-icons/outline"
 import { useState } from "react"
+import { EmojiPicker } from "@/components/emoji-picker"
 
 interface MessageActionsProps {
   message: Message
@@ -14,6 +15,8 @@ export function MessageActions({ message, channelId }: MessageActionsProps) {
   const { editMessage, deleteMessage, currentUser } = useAppStore()
   const [isEditing, setIsEditing] = useState(false)
   const [editValue, setEditValue] = useState(message.content)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+  const { toggleReaction } = useAppStore()
 
   const isOwn = message.userId === currentUser.id
 
@@ -55,10 +58,18 @@ export function MessageActions({ message, channelId }: MessageActionsProps) {
 
   return (
     <div className="absolute -top-3 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+      {showEmojiPicker && (
+        <div className="absolute bottom-full right-0 mb-2 z-50">
+          <EmojiPicker onSelect={(emoji) => {
+            toggleReaction(channelId, message.id, emoji.native);
+            setShowEmojiPicker(false);
+          }} />
+        </div>
+      )}
       <div className="flex items-center bg-zinc-900 border border-zinc-700 rounded-md shadow-lg overflow-hidden">
         <Tooltip>
           <TooltipTrigger>
-              <div role="button" className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
+              <div role="button" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="p-1.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors">
               <FaceGrin className="h-4 w-4" />
             </div>
             </TooltipTrigger>

@@ -100,6 +100,12 @@ export function UserProfilePanel() {
                 {userProfile?.name}
               </h1>
               <p className="text-xs text-muted-foreground mt-1 font-medium">@{userProfile?.name?.toLowerCase().replace(/\s+/g, '')}</p>
+              {(userProfile?.custom_status_text || userProfile?.custom_status_emoji) && (
+                <div className="mt-3 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-muted/50 rounded-full border border-border/50 max-w-full">
+                  {userProfile?.custom_status_emoji && <span className="text-sm shrink-0">{userProfile.custom_status_emoji}</span>}
+                  {userProfile?.custom_status_text && <span className="text-xs font-medium text-foreground truncate">{userProfile.custom_status_text}</span>}
+                </div>
+              )}
               
               {!isMe && (
                 <div className="flex gap-2 w-full mt-6">

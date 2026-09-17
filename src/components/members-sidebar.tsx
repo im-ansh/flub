@@ -54,8 +54,13 @@ export function MembersSidebar() {
                     <div className="font-semibold text-sm truncate transition-colors" style={{ color: role !== "Member" ? color : "inherit" }}>
                       {member.name}
                     </div>
-                    <div className="text-[10px] text-muted-foreground truncate group-hover:text-foreground/70 transition-colors">
-                      {member.status === "offline" ? "Offline" : "Playing a game"}
+                    <div className="text-[10px] text-muted-foreground truncate group-hover:text-foreground/70 transition-colors flex items-center gap-1">
+                      {member.custom_status_emoji && <span>{member.custom_status_emoji}</span>}
+                      {member.custom_status_text ? (
+                        <span>{member.custom_status_text}</span>
+                      ) : (
+                        member.status === "offline" ? "Offline" : ""
+                      )}
                     </div>
                   </div>
                 </div>

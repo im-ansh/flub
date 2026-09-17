@@ -1,4 +1,5 @@
 "use client";
+import { EmojiPicker } from "@/components/emoji-picker";
 
 import { useAppStore } from "@/store/app-store";
 import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Pin, Bookmark, MessageSquare, Edit2, Trash2 } from "lucide-react";
@@ -41,6 +42,8 @@ export function ChatArea() {
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
+  const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
+  const { toggleReaction } = useAppStore();
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -229,6 +232,7 @@ export function ChatArea() {
                   <div className="flex-1 min-w-0 relative">
                     {/* Hover Actions */}
                     <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
+                      <button onClick={() => setReactionMessageId(reactionMessageId === msg.id ? null : msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3 h-3"/></button>
                       <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
                       {/* <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button> */}
                       <button onClick={() => togglePin(msg.id, !msg.is_pinned)} className={`p-1 hover:bg-muted rounded ${msg.is_pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`} title={msg.is_pinned ? "Unpin" : "Pin"}><Pin className="w-3 h-3"/></button>
@@ -305,6 +309,40 @@ export function ChatArea() {
                       }
                       return null;
                     })()}
+                    {/* Render reactions */}
+                    {msg.reactions && msg.reactions.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {(() => {
+                          const grouped: Record<string, string[]> = {};
+                          msg.reactions.forEach(r => {
+                            if (!grouped[r.emoji]) grouped[r.emoji] = [];
+                            grouped[r.emoji].push(r.userId);
+                          });
+                          return Object.entries(grouped).map(([emoji, userIds]) => (
+                            <button
+                              key={emoji}
+                              onClick={() => toggleReaction(activeChannel.id, msg.id, emoji)}
+                              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
+                                userIds.includes(currentUser.id) 
+                                  ? "bg-blue-500/10 border-blue-500/30 text-blue-500" 
+                                  : "bg-muted/50 border-border hover:bg-muted text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <span>{emoji}</span>
+                              <span>{userIds.length}</span>
+                            </button>
+                          ));
+                        })()}
+                      </div>
+                    )}
+                    
+                    {/* Render emoji picker */}
+                    {reactionMessageId === msg.id && (
+                      <div className="absolute right-0 top-6 z-50">
+                        <EmojiPicker onSelect={(emoji: any) => { toggleReaction(activeChannel.id, msg.id, emoji.native); setReactionMessageId(null); }} />
+                      </div>
+                    )}
+
                     {/* Render attachments */}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-2 mt-1.5">

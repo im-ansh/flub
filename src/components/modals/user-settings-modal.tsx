@@ -32,6 +32,8 @@ type TabId = "account" | "profiles" | "privacy" | "connections" | "integrations"
 export function UserSettingsModal() {
   const { isUserSettingsOpen, setUserSettingsOpen, currentUser, updateProfile } = useAppStore();
   const [activeTab, setActiveTab] = useState<TabId>("profiles");
+  const [customStatusText, setCustomStatusText] = useState("");
+  const [customStatusEmoji, setCustomStatusEmoji] = useState("");
   const [bio, setBio] = useState("");
   const [institution, setInstitution] = useState("");
   const [website, setWebsite] = useState("");
@@ -43,6 +45,8 @@ export function UserSettingsModal() {
 
   useEffect(() => {
     if (isUserSettingsOpen) {
+      setCustomStatusText(currentUser.custom_status_text || "");
+      setCustomStatusEmoji(currentUser.custom_status_emoji || "");
       setBio(currentUser.bio || "");
       setInstitution(currentUser.institution || "");
       setWebsite(currentUser.website || "");
@@ -60,7 +64,7 @@ export function UserSettingsModal() {
 
   const handleSave = async () => {
     if (uploading) return;
-    await updateProfile({ bio: bio.trim(), institution: institution.trim(), website: website.trim(), public_profile: publicProfile, social_links: socialLinks });
+    await updateProfile({ custom_status_text: customStatusText, custom_status_emoji: customStatusEmoji, bio: bio.trim(), institution: institution.trim(), website: website.trim(), public_profile: publicProfile, social_links: socialLinks });
     // Keep it open for a "Saved!" state, or just close it.
   };
 
@@ -177,6 +181,17 @@ export function UserSettingsModal() {
                 </div>
 
                 <div className="space-y-4 pt-4 border-t border-border">
+                  <div className="grid grid-cols-4 gap-4">
+                    <div className="col-span-3">
+                      <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Custom Status Text</label>
+                      <input type="text" value={customStatusText} onChange={(e) => setCustomStatusText(e.target.value)} placeholder="What's on your mind?" className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all" />
+                    </div>
+                    <div className="col-span-1">
+                      <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Emoji</label>
+                      <input type="text" value={customStatusEmoji} onChange={(e) => setCustomStatusEmoji(e.target.value)} placeholder="🌴" maxLength={2} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all text-center" />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Display Name</label>
                     <input type="text" value={currentUser.name} disabled className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm opacity-60 cursor-not-allowed" />

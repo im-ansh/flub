@@ -97,7 +97,7 @@ app.post("/api/servers/:serverId/channels", async (c) => {
 app.get("/api/servers/:serverId/members", async (c) => {
   const serverId = c.req.param("serverId");
   const { results } = await c.env.DB.prepare(`
-    SELECT u.id, u.name, u.avatar, u.status, sm.role, sm.role_id, sm.joined_at, r.name as role_name, r.color as role_color 
+    SELECT u.id, u.name, u.avatar, u.status, u.custom_status_text, u.custom_status_emoji, sm.role, sm.role_id, sm.joined_at, r.name as role_name, r.color as role_color 
     FROM server_members sm 
     JOIN users u ON sm.user_id = u.id 
     LEFT JOIN server_roles r ON sm.role_id = r.id
@@ -161,10 +161,63 @@ app.patch("/api/servers/:serverId/members/:userId/role", async (c) => {
 
 app.get("/api/channels/:channelId/messages", async (c) => {
   const channelId = c.req.param("channelId");
-  const { results } = await c.env.DB.prepare(
+  const { results: messages } = await c.env.DB.prepare(
     "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.channel_id = ? ORDER BY m.timestamp ASC"
   ).bind(channelId).all();
-  return c.json(results);
+
+  if (messages.length > 0) {
+    const { results: reactions } = await c.env.DB.prepare(
+      `SELECT r.*, u.name as user_name FROM message_reactions r JOIN messages m ON r.message_id = m.id JOIN users u ON r.user_id = u.id WHERE m.channel_id = ?`
+    ).bind(channelId).all();
+
+    messages.forEach((m: any) => {
+      m.reactions = reactions.filter((r: any) => r.message_id === m.id).map((r: any) => ({ emoji: r.emoji, userId: r.user_id, userName: r.user_name }));
+    });
+  }
+
+  return c.json(messages);
+});
+
+app.post("/api/channels/:channelId/messages/:messageId/reactions", async (c) => {
+  const { channelId, messageId } = c.req.param();
+  const body = await c.req.json();
+  const { userId, userName, emoji } = body;
+  
+  await c.env.DB.prepare(
+    "INSERT OR IGNORE INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?)"
+  ).bind(messageId, userId, emoji).run();
+
+  try {
+    const doId = c.env.CHAT_ROOM.idFromName(channelId);
+    const stub = c.env.CHAT_ROOM.get(doId);
+    stub.fetch(new Request("http://internal/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ type: "REACTION_ADD", channelId, messageId, userId, userName, emoji })
+    })).catch(() => {});
+  } catch (e) {}
+
+  return c.json({ success: true });
+});
+
+app.delete("/api/channels/:channelId/messages/:messageId/reactions", async (c) => {
+  const { channelId, messageId } = c.req.param();
+  const body = await c.req.json();
+  const { userId, emoji } = body;
+  
+  await c.env.DB.prepare(
+    "DELETE FROM message_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?"
+  ).bind(messageId, userId, emoji).run();
+
+  try {
+    const doId = c.env.CHAT_ROOM.idFromName(channelId);
+    const stub = c.env.CHAT_ROOM.get(doId);
+    stub.fetch(new Request("http://internal/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ type: "REACTION_REMOVE", channelId, messageId, userId, emoji })
+    })).catch(() => {});
+  } catch (e) {}
+
+  return c.json({ success: true });
 });
 
 app.post("/api/channels/:channelId/messages", async (c) => {
@@ -688,6 +741,14 @@ app.patch("/api/users/:userId", async (c) => {
   if (body.social_links !== undefined) {
     updates.push("social_links = ?");
     params.push(body.social_links ? JSON.stringify(body.social_links) : null);
+  }
+  if (body.custom_status_text !== undefined) {
+    updates.push("custom_status_text = ?");
+    params.push(body.custom_status_text);
+  }
+  if (body.custom_status_emoji !== undefined) {
+    updates.push("custom_status_emoji = ?");
+    params.push(body.custom_status_emoji);
   }
   
   if (updates.length === 0) return c.json({ success: true });
