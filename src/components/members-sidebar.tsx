@@ -36,7 +36,7 @@ export function MembersSidebar() {
             </h3>
             <div className="space-y-px">
               {members.map((member) => {
-                const color = (member as any).roleColor || "#ffffff";
+                const color = member.roleColor || "var(--foreground)";
                 return (
                 <div
                   key={member.id}
@@ -51,7 +51,7 @@ export function MembersSidebar() {
                     }`} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm truncate transition-colors" style={{ color: role !== "Member" ? color : "inherit" }}>
+                    <div className="font-semibold text-sm truncate transition-colors" style={{ color: color }}>
                       {member.name}
                     </div>
                     <div className="text-[10px] text-muted-foreground truncate group-hover:text-foreground/70 transition-colors flex items-center gap-1">

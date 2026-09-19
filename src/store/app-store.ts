@@ -763,6 +763,7 @@ export const useAppStore = create<AppState>()(
   addMessage: (channelId, content) => { get().sendMessage(channelId, content); },
 
   editMessage: async (channelId, messageId, content) => {
+    const user = get().currentUser;
     set((state) => ({
       messages: {
         ...state.messages,
@@ -772,7 +773,7 @@ export const useAppStore = create<AppState>()(
       },
     }));
     try {
-      await fetch(`${API_URL}/api/messages/${messageId}`, {
+      await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}?userId=${user?.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content })
@@ -781,6 +782,7 @@ export const useAppStore = create<AppState>()(
   },
 
   deleteMessage: async (channelId, messageId) => {
+    const user = get().currentUser;
     set((state) => ({
       messages: {
         ...state.messages,
@@ -788,7 +790,7 @@ export const useAppStore = create<AppState>()(
       },
     }));
     try {
-      await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}`, { method: "DELETE" });
+      await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}?userId=${user?.id}`, { method: "DELETE" });
     } catch (e) {}
   },
 

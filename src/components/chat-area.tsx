@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
+import { LinkPreview } from "@/components/link-preview";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -241,12 +242,22 @@ export function ChatArea() {
                       {/* <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button> */}
                       <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-blue-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
                       <button onClick={() => togglePin(msg.id, !msg.is_pinned)} className={`p-1 hover:bg-muted rounded ${msg.is_pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`} title={msg.is_pinned ? "Unpin" : "Pin"}><Pin className="w-3 h-3"/></button>
-                      {isMe && (
-                        <>
-                          <button onClick={() => { setEditingMessageId(msg.id); setEditContent(msg.content); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Edit"><Edit2 className="w-3 h-3"/></button>
-                          <button onClick={() => deleteMessage(activeChannel.id, msg.id)} className="p-1 hover:bg-muted text-red-500/70 hover:text-red-500 hover:bg-red-500/10 rounded" title="Delete"><Trash2 className="w-3 h-3"/></button>
-                        </>
-                      )}
+                      {(() => {
+                        const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
+                        const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
+                        const canManageMessages = currentRole?.permissions?.MANAGE_MESSAGES === true;
+                        const canDelete = isMe || canManageMessages;
+                        return (
+                          <>
+                            {isMe && (
+                              <button onClick={() => { setEditingMessageId(msg.id); setEditContent(msg.content); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Edit"><Edit2 className="w-3 h-3"/></button>
+                            )}
+                            {canDelete && (
+                              <button onClick={() => deleteMessage(activeChannel.id, msg.id)} className="p-1 hover:bg-muted text-red-500/70 hover:text-red-500 hover:bg-red-500/10 rounded" title="Delete"><Trash2 className="w-3 h-3"/></button>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
 
                     {msg.reply_to_id && (
@@ -261,7 +272,17 @@ export function ChatArea() {
 
                     {!isConsecutive && (
                       <div className="flex items-baseline gap-2 mb-0.5">
-                        <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-xs text-foreground cursor-pointer hover:underline">{msg.userName}</span>
+                        {(() => {
+                          const msgMember = activeServer?.members?.find(m => m.id === msg.userId);
+                          const msgRole = activeServer?.roles?.find(r => r.id === msgMember?.roleId);
+                          const nameColor = msgRole?.color || "var(--foreground)";
+                          return (
+                            <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-xs cursor-pointer hover:underline flex items-center gap-1" style={{ color: nameColor }}>
+                              {msg.userName}
+                              {msgRole && <span className="text-[9px] px-1 py-px rounded bg-muted border border-border leading-none" style={{ color: msgRole.color }}>{msgRole.name}</span>}
+                            </span>
+                          );
+                        })()}
                         {isMe && (
                           <span className="text-[9px] font-medium px-1 py-px rounded bg-muted text-muted-foreground">you</span>
                         )}
@@ -298,6 +319,13 @@ export function ChatArea() {
                       <>
                         <RichText content={msg.content} />
                         {msg.edited && <span className="text-[10px] text-muted-foreground ml-1">(edited)</span>}
+                        {(() => {
+                          const urlMatch = msg.content.match(/(https?:\/\/[^\s]+)/);
+                          if (urlMatch) {
+                            return <LinkPreview url={urlMatch[1]} />;
+                          }
+                          return null;
+                        })()}
                       </>
                     )}
                                         {(() => {
