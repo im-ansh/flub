@@ -37,7 +37,7 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function ChatArea() {
-  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, setActiveThreadId, deleteMessage, togglePin, editMessage } = useAppStore();
+  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, setActiveThreadId, deleteMessage, togglePin, editMessage, toggleBookmark, bookmarkedMessages, markChannelAsRead } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -57,7 +57,11 @@ export function ChatArea() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [channelMessages.length]);
+    if (channelMessages.length > 0 && activeChannelId) {
+      const lastMsg = channelMessages[channelMessages.length - 1];
+      markChannelAsRead(activeChannelId, lastMsg.id);
+    }
+  }, [channelMessages.length, activeChannelId]);
 
   // Realtime background polling for channel messages
   useEffect(() => {
@@ -235,6 +239,7 @@ export function ChatArea() {
                       <button onClick={() => setReactionMessageId(reactionMessageId === msg.id ? null : msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3 h-3"/></button>
                       <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
                       {/* <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button> */}
+                      <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-blue-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
                       <button onClick={() => togglePin(msg.id, !msg.is_pinned)} className={`p-1 hover:bg-muted rounded ${msg.is_pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`} title={msg.is_pinned ? "Unpin" : "Pin"}><Pin className="w-3 h-3"/></button>
                       {isMe && (
                         <>

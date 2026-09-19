@@ -79,7 +79,9 @@ app.post("/api/servers", async (c) => {
 
 app.get("/api/servers/:serverId/channels", async (c) => {
   const serverId = c.req.param("serverId");
-  const { results } = await c.env.DB.prepare("SELECT * FROM channels WHERE server_id = ? ORDER BY created_at ASC").bind(serverId).all();
+  const { results } = await c.env.DB.prepare(
+    "SELECT c.*, (SELECT id FROM messages WHERE channel_id = c.id ORDER BY timestamp DESC LIMIT 1) as last_message_id FROM channels c WHERE server_id = ? ORDER BY c.created_at ASC"
+  ).bind(serverId).all();
   return c.json(results);
 });
 
@@ -296,6 +298,69 @@ app.get("/api/files/:key", async (c) => {
   headers.set("etag", object.httpEtag);
 
   return new Response(object.body, { headers });
+});
+
+// --------------------------------------------------------
+// Bookmarks API
+// --------------------------------------------------------
+
+app.post("/api/messages/:messageId/bookmark", async (c) => {
+  const messageId = c.req.param("messageId");
+  const body = await c.req.json();
+  const userId = body.userId;
+  
+  if (!userId) return c.json({ error: "Missing userId" }, 400);
+
+  // Check if exists
+  const exists = await c.env.DB.prepare(
+    "SELECT 1 FROM bookmarked_messages WHERE user_id = ? AND message_id = ?"
+  ).bind(userId, messageId).first();
+
+  if (exists) {
+    await c.env.DB.prepare(
+      "DELETE FROM bookmarked_messages WHERE user_id = ? AND message_id = ?"
+    ).bind(userId, messageId).run();
+    return c.json({ status: "removed" });
+  } else {
+    await c.env.DB.prepare(
+      "INSERT INTO bookmarked_messages (user_id, message_id) VALUES (?, ?)"
+    ).bind(userId, messageId).run();
+    return c.json({ status: "added" });
+  }
+});
+
+app.get("/api/users/:userId/bookmarks", async (c) => {
+  const userId = c.req.param("userId");
+  
+  const { results } = await c.env.DB.prepare(
+    "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM bookmarked_messages b JOIN messages m ON b.message_id = m.id LEFT JOIN users u ON m.user_id = u.id WHERE b.user_id = ? ORDER BY b.created_at DESC"
+  ).bind(userId).all();
+  
+  return c.json(results);
+});
+
+// --------------------------------------------------------
+// Read Receipts API
+// --------------------------------------------------------
+
+app.post("/api/channels/:channelId/read", async (c) => {
+  const channelId = c.req.param("channelId");
+  const body = await c.req.json();
+  const { userId, messageId } = body;
+  
+  await c.env.DB.prepare(
+    "INSERT OR REPLACE INTO read_receipts (user_id, channel_id, last_read_message_id, last_read_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)"
+  ).bind(userId, channelId, messageId).run();
+  
+  return c.json({ success: true });
+});
+
+app.get("/api/users/:userId/read_receipts", async (c) => {
+  const userId = c.req.param("userId");
+  const { results } = await c.env.DB.prepare(
+    "SELECT channel_id, last_read_message_id FROM read_receipts WHERE user_id = ?"
+  ).bind(userId).all();
+  return c.json(results);
 });
 
 // --------------------------------------------------------

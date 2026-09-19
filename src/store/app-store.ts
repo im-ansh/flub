@@ -42,6 +42,7 @@ export interface Channel {
   description?: string;
   unread?: boolean;
   categoryId: string;
+  last_message_id?: string;
 }
 
 export interface Category {
@@ -264,7 +265,12 @@ interface AppState {
 
   sendMessage: (channelId: string, content: string, attachments?: Attachment[], replyToId?: string) => void;
   togglePin: (messageId: string, isPinned: boolean) => Promise<void>;
+  bookmarkedMessages: Message[];
+  fetchBookmarks: () => Promise<void>;
   toggleBookmark: (messageId: string) => Promise<void>;
+  readReceipts: Record<string, string>; // channelId -> last_read_message_id
+  fetchReadReceipts: () => Promise<void>;
+  markChannelAsRead: (channelId: string, messageId: string) => Promise<void>;
   addMessage: (channelId: string, content: string) => void;
   editMessage: (channelId: string, messageId: string, content: string) => void;
   deleteMessage: (channelId: string, messageId: string) => void;
@@ -281,6 +287,8 @@ interface AppState {
   setCreateServerModalOpen: (open: boolean) => void;
   setCreateChannelModalOpen: (open: boolean, categoryId?: string) => void;
   setUserSettingsOpen: (open: boolean) => void;
+  isBookmarksModalOpen: boolean;
+  setBookmarksModalOpen: (open: boolean) => void;
   setProfilePanelUserId: (id: string | null) => void;
   setServerSettingsOpen: (open: boolean) => void;
   setChannelSettingsOpen: (id: string | null) => void;
@@ -374,6 +382,55 @@ export const useAppStore = create<AppState>()(
       set({ currentUser: { ...user, ...updates } });
     } catch (e) {}
   },
+  bookmarkedMessages: [],
+  fetchBookmarks: async () => {
+    const user = get().currentUser;
+    if (!user) return;
+    try {
+      const res = await fetch(`${API_URL}/api/users/${user.id}/bookmarks`);
+      const data = await res.json();
+      set({ bookmarkedMessages: data });
+    } catch (e) {}
+  },
+  toggleBookmark: async (messageId) => {
+    const user = get().currentUser;
+    if (!user) return;
+    try {
+      const res = await fetch(`${API_URL}/api/messages/${messageId}/bookmark`, { 
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id })
+      });
+      if (res.ok) {
+        get().fetchBookmarks();
+      }
+    } catch (e) {}
+  },
+  readReceipts: {},
+  fetchReadReceipts: async () => {
+    const user = get().currentUser;
+    if (!user) return;
+    try {
+      const res = await fetch(`${API_URL}/api/users/${user.id}/read_receipts`);
+      const data = await res.json();
+      const map: Record<string, string> = {};
+      data.forEach((r: any) => map[r.channel_id] = r.last_read_message_id);
+      set({ readReceipts: map });
+    } catch (e) {}
+  },
+  markChannelAsRead: async (channelId, messageId) => {
+    const user = get().currentUser;
+    if (!user) return;
+    set(state => ({ readReceipts: { ...state.readReceipts, [channelId]: messageId } }));
+    try {
+      await fetch(`${API_URL}/api/channels/${channelId}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, messageId })
+      });
+    } catch (e) {}
+  },
+
   togglePin: async (messageId, isPinned) => {
     try {
       await fetch(`${API_URL}/api/messages/${messageId}/pin`, {
@@ -383,11 +440,7 @@ export const useAppStore = create<AppState>()(
       });
     } catch (e) {}
   },
-  toggleBookmark: async (messageId) => {
-    try {
-      await fetch(`${API_URL}/api/messages/${messageId}/bookmark`, { method: "POST" });
-    } catch (e) {}
-  },
+
   setProfilePanelUserId: (id) => set({ profilePanelUserId: id }),
 
 
@@ -898,6 +951,8 @@ export const useAppStore = create<AppState>()(
   setCreateServerModalOpen: (open) => set({ isCreateServerModalOpen: open }),
   setCreateChannelModalOpen: (open, categoryId) => set({ isCreateChannelModalOpen: open, createChannelCategoryId: categoryId || null }),
   setUserSettingsOpen: (open) => set({ isUserSettingsOpen: open }),
+  isBookmarksModalOpen: false,
+  setBookmarksModalOpen: (open) => set({ isBookmarksModalOpen: open }),
   setServerSettingsOpen: (open) => set({ isServerSettingsOpen: open }),
   setChannelSettingsOpen: (id) => set({ channelSettingsOpenId: id }),
 

@@ -23,6 +23,7 @@ export function ChannelSidebar() {
     setCreateChannelModalOpen,
     setServerSettingsOpen,
     setChannelSettingsOpen,
+    readReceipts,
   } = useAppStore();
 
   const activeServer = servers.find((s) => s.id === activeServerId);
@@ -137,7 +138,7 @@ export function ChannelSidebar() {
                             <Settings className="w-3 h-3" />
                           </button>
                         </div>
-                        {channel.unread && !isActive && (
+                        {(channel.last_message_id && readReceipts[channel.id] !== channel.last_message_id) && !isActive && (
                           <span className="w-1.5 h-1.5 rounded-full bg-foreground shrink-0" />
                         )}
                       </button>

@@ -23,6 +23,7 @@ import { UserProfilePanel } from "@/components/user-profile-panel";
 import { FollowedSidebar } from "@/components/followed-sidebar";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
 import { ChannelSettingsModal } from "@/components/modals/channel-settings-modal";
+import { BookmarksModal } from "@/components/modals/bookmarks-modal";
 import { useAppStore } from "@/store/app-store";
 import { LandingPage } from "@/components/landing/landing-page";
 
@@ -72,6 +73,7 @@ function AppShell() {
       <UserSettingsModal />
       <ServerSettingsModal />
       <ChannelSettingsModal />
+      <BookmarksModal />
     </>
   );
 }
@@ -126,6 +128,8 @@ export default function Home() {
               name: meta?.displayName || session.user.email?.split("@")[0] || "User",
             });
           });
+        useAppStore.getState().fetchBookmarks();
+        useAppStore.getState().fetchReadReceipts();
         useAppStore.getState().fetchServers().then(() => {
           const state = useAppStore.getState();
           if (!state.activeServerId && state.servers.length > 0) {

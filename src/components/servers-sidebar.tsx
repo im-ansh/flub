@@ -8,7 +8,7 @@ import { useAppStore } from "@/store/app-store"
 import { cn } from "cn"
 
 export function ServersSidebar() {
-  const { servers, activeServerId, setActiveServer, setCreateServerModalOpen } = useAppStore()
+  const { servers, activeServerId, setActiveServer, setCreateServerModalOpen, readReceipts } = useAppStore()
 
   return (
     <div className="w-[60px] bg-zinc-950 flex flex-col items-center py-2 gap-1.5 shrink-0 h-full overflow-y-auto [&::-webkit-scrollbar]:hidden">
@@ -39,7 +39,9 @@ export function ServersSidebar() {
       <Separator className="w-8 mx-auto my-0.5 bg-zinc-800" />
 
       {/* Server Icons */}
-      {servers.map((server) => (
+      {servers.map((server) => {
+        const hasUnread = server.channels?.some(c => c.last_message_id && readReceipts[c.id] !== c.last_message_id);
+        return (
         <Tooltip key={server.id}>
           <TooltipTrigger
             className="group relative flex items-center justify-center cursor-pointer w-full"
@@ -47,7 +49,7 @@ export function ServersSidebar() {
           >
               <div className={cn(
                 "absolute left-0 w-1 bg-white rounded-r-full transition-all duration-200",
-                activeServerId === server.id ? "h-8 scale-100" : "h-4 scale-0 group-hover:scale-100"
+                activeServerId === server.id ? "h-8 scale-100" : (hasUnread ? "h-2 scale-100" : "h-4 scale-0 group-hover:scale-100")
               )} />
               <Avatar className={cn(
                 "h-10 w-10 transition-all duration-200",
@@ -63,7 +65,7 @@ export function ServersSidebar() {
             {server.name}
           </TooltipContent>
         </Tooltip>
-      ))}
+      )})}
 
       {/* Add Server Button */}
       <Tooltip>
