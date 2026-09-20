@@ -138,8 +138,12 @@ export default function Login() {
   const handleOAuth = async (provider: OAuthProvider) => {
     setOauthLoading(provider);
     setError(null);
+
+    // Atlassian is a custom OIDC provider in Supabase
+    const supabaseProvider = provider === "atlassian" ? "custom:atlassian" : provider;
+
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: provider as Provider,
+      provider: supabaseProvider as Provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
       },
