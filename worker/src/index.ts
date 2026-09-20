@@ -380,6 +380,34 @@ app.get("/api/files/:key", async (c) => {
 // Utils API (Link Previews)
 // --------------------------------------------------------
 
+app.post("/api/messages/:messageId/pin", async (c) => {
+  const messageId = c.req.param("messageId");
+  const { isPinned } = await c.req.json();
+
+  const msg = await c.env.DB.prepare("SELECT channel_id FROM messages WHERE id = ?").bind(messageId).first();
+  if (!msg) return c.json({ error: "Not found" }, 404);
+
+  if (isPinned) {
+    const countRow = await c.env.DB.prepare("SELECT COUNT(*) as count FROM messages WHERE channel_id = ? AND is_pinned = 1").bind(msg.channel_id).first();
+    if (countRow && countRow.count >= 4) {
+      return c.json({ error: "Maximum of 4 pinned messages allowed per channel" }, 400);
+    }
+  }
+
+  await c.env.DB.prepare("UPDATE messages SET is_pinned = ? WHERE id = ?").bind(isPinned ? 1 : 0, messageId).run();
+
+  try {
+    const doId = c.env.CHAT_ROOM.idFromName(msg.channel_id);
+    const stub = c.env.CHAT_ROOM.get(doId);
+    stub.fetch(new Request("http://internal/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ type: "MESSAGE_PIN", channelId: msg.channel_id, messageId, isPinned })
+    })).catch(() => {});
+  } catch (e) {}
+
+  return c.json({ success: true });
+});
+
 app.get("/api/utils/link-preview", async (c) => {
   const url = c.req.query("url");
   if (!url) return c.json({ error: "Missing url" }, 400);

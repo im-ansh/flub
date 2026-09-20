@@ -23,7 +23,7 @@ import { UserProfilePanel } from "@/components/user-profile-panel";
 import { FollowedSidebar } from "@/components/followed-sidebar";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
 import { ChannelSettingsModal } from "@/components/modals/channel-settings-modal";
-import { BookmarksModal } from "@/components/modals/bookmarks-modal";
+import { BookmarksView } from "@/components/bookmarks-view";
 import { useAppStore } from "@/store/app-store";
 import { LandingPage } from "@/components/landing/landing-page";
 
@@ -38,6 +38,7 @@ function AppShell() {
       case "rooms": return <RoomsList />;
       case "voice": return <VoiceRoomsList />;
       case "projects": return <KanbanBoard />;
+      case "bookmarks": return <BookmarksView />;
       default: return <ChatArea />;
     }
   };
@@ -73,7 +74,6 @@ function AppShell() {
       <UserSettingsModal />
       <ServerSettingsModal />
       <ChannelSettingsModal />
-      <BookmarksModal />
     </>
   );
 }

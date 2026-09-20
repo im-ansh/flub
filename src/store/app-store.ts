@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "discover" | "dm" | "projects";
+export type ViewTab = "chat" | "courses" | "rooms" | "voice" | "discover" | "dm" | "projects" | "bookmarks";
 
 export interface Attachment {
   url: string;
@@ -433,12 +433,18 @@ export const useAppStore = create<AppState>()(
 
   togglePin: async (messageId, isPinned) => {
     try {
-      await fetch(`${API_URL}/api/messages/${messageId}/pin`, {
+      const res = await fetch(`${API_URL}/api/messages/${messageId}/pin`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isPinned })
       });
-    } catch (e) {}
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || "Failed to pin message");
+      }
+    } catch (e) {
+      alert("Failed to pin message");
+    }
   },
 
   setProfilePanelUserId: (id) => set({ profilePanelUserId: id }),

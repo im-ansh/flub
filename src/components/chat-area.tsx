@@ -156,6 +156,8 @@ export function ChatArea() {
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const pinnedMessages = channelMessages.filter(m => m.is_pinned);
+
   return (
     <div className="flex flex-col flex-1 bg-background h-full min-w-0">
       {/* Header */}
@@ -180,6 +182,29 @@ export function ChatArea() {
           {copied ? <><Check className="w-3 h-3" /> Copied!</> : <><UserPlus className="w-3 h-3" /> Invite</>}
         </button>
       </div>
+
+      {/* Pinned Messages Banner */}
+      {!isVoice && pinnedMessages.length > 0 && (
+        <div className="bg-card border-b border-border shadow-sm px-5 py-2 flex flex-col gap-1 z-10 shrink-0">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-1">
+            <Pin className="w-3.5 h-3.5" /> {pinnedMessages.length} Pinned Messages
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+            {pinnedMessages.map((msg) => (
+              <div key={msg.id} className="min-w-[200px] max-w-[300px] bg-muted/50 rounded border border-border p-2 flex flex-col gap-1 shrink-0 cursor-pointer hover:bg-accent transition-colors" onClick={() => {
+                const el = document.getElementById(`message-${msg.id}`);
+                if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("bg-indigo-500/20"); setTimeout(() => el.classList.remove("bg-indigo-500/20"), 2000); }
+              }}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-foreground truncate">{msg.userName}</span>
+                  <button onClick={(e) => { e.stopPropagation(); togglePin(msg.id, false); }} className="text-muted-foreground hover:text-red-500 transition-colors" title="Unpin"><Trash2 className="w-3 h-3" /></button>
+                </div>
+                <p className="text-[11px] text-muted-foreground line-clamp-2 break-words">{msg.content}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Messages or Voice */}
       {isVoice ? (

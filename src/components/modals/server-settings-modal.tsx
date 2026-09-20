@@ -7,7 +7,7 @@ import { useState, useEffect } from "react";
 export function ServerSettingsModal() {
   const { isServerSettingsOpen, setServerSettingsOpen, servers, activeServerId, updateServerName, deleteServer, createRole, updateRole, deleteRole, assignRole } = useAppStore();
   const activeServer = servers.find((s) => s.id === activeServerId);
-  const [activeTab, setActiveTab] = useState<"overview" | "roles" | "members">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "roles" | "members" | "integrations">("overview");
   
   // Overview state
   const [name, setName] = useState(activeServer?.name || "");
@@ -81,6 +81,9 @@ export function ServerSettingsModal() {
             </button>
             <button onClick={() => setActiveTab("members")} className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === "members" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}>
               <UsersIcon className="w-4 h-4" /> Members
+            </button>
+            <button onClick={() => setActiveTab("integrations")} className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === "integrations" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}>
+              <Settings className="w-4 h-4" /> Integrations
             </button>
           </div>
           
@@ -165,6 +168,42 @@ export function ServerSettingsModal() {
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {activeTab === "integrations" && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+                <h3 className="text-2xl font-bold text-foreground">Integrations (Coming Soon)</h3>
+                <p className="text-sm text-muted-foreground mb-4 max-w-2xl">Connect your favorite tools to this server. Integrations can automatically post updates, sync issues, and let you take actions directly from your channels.</p>
+
+                <div className="space-y-4 max-w-2xl">
+                  {[
+                    { name: "Slack", desc: "Two-way message sync for specific channels", icon: "💬", status: "Available", color: "text-blue-500" },
+                    { name: "GitHub", desc: "Receive PR & Issue notifications directly in a channel", icon: "🐙", status: "Available", color: "text-foreground" },
+                    { name: "Jira", desc: "Track agile board updates and create tickets from messages", icon: "📊", status: "In Progress", color: "text-blue-600" },
+                    { name: "Google Drive", desc: "Rich previews for docs and sheets, plus file search", icon: "📁", status: "Planned", color: "text-green-500" },
+                    { name: "Notion", desc: "Unfurl Notion pages and sync tasks", icon: "📝", status: "Planned", color: "text-foreground" },
+                  ].map(integration => (
+                    <div key={integration.name} className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                      <div className="flex items-center gap-4">
+                        <div className={`text-3xl ${integration.color}`}>{integration.icon}</div>
+                        <div>
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
+                            {integration.name}
+                            {integration.status === "Available" ? 
+                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500 border border-emerald-500/30">New</span> : 
+                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">{integration.status}</span>
+                            }
+                          </h4>
+                          <p className="text-xs text-muted-foreground mt-0.5">{integration.desc}</p>
+                        </div>
+                      </div>
+                      <button className="px-4 py-2 rounded-md bg-foreground hover:bg-foreground/90 text-background text-sm font-medium transition-colors">
+                        Connect
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

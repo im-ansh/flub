@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 
 export function TopNav() {
-  const { servers, activeServerId, setActiveServer, currentUser, setCreateServerModalOpen, setUserSettingsOpen, setBookmarksModalOpen } = useAppStore();
+  const { servers, activeServerId, setActiveServer, currentUser, setCreateServerModalOpen, setUserSettingsOpen, setActiveView } = useAppStore();
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -37,7 +37,7 @@ export function TopNav() {
       <div className="flex items-center gap-2 ml-4 shrink-0">
         <Tooltip>
           <TooltipTrigger
-            onClick={() => setBookmarksModalOpen(true)}
+            onClick={() => setActiveView("bookmarks")}
             className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           >
               <Bookmark className="w-4 h-4" />
