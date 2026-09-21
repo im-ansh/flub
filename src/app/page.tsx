@@ -127,18 +127,20 @@ export default function Home() {
               id: session.user.id,
               name: meta?.displayName || session.user.email?.split("@")[0] || "User",
             });
+          })
+          .finally(() => {
+            useAppStore.getState().fetchBookmarks();
+            useAppStore.getState().fetchReadReceipts();
+            useAppStore.getState().fetchServers().then(() => {
+              const state = useAppStore.getState();
+              if (!state.activeServerId && state.servers.length > 0) {
+                state.setActiveServer(state.servers[0].id);
+              } else if (state.activeServerId) {
+                state.setActiveServer(state.activeServerId);
+              }
+            });
+            setAuthState("authed");
           });
-        useAppStore.getState().fetchBookmarks();
-        useAppStore.getState().fetchReadReceipts();
-        useAppStore.getState().fetchServers().then(() => {
-          const state = useAppStore.getState();
-          if (!state.activeServerId && state.servers.length > 0) {
-            state.setActiveServer(state.servers[0].id);
-          } else if (state.activeServerId) {
-            state.setActiveServer(state.activeServerId);
-          }
-        });
-        setAuthState("authed");
       } else {
         setAuthState("guest");
       }
