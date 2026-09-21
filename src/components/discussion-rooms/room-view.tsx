@@ -31,7 +31,8 @@ export function RoomView({ onBack }: { onBack: () => void }) {
                      userAvatar: m.user_avatar,
                      content: m.content,
                      timestamp: new Date(m.timestamp),
-                     channelId: activeRoomId
+                     channelId: activeRoomId,
+                     is_pinned: m.is_pinned === 1 || m.is_pinned === true
                    }))
                  }
                }));
@@ -165,6 +166,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
                       <span className="font-medium text-xs text-foreground">{msg.userName}</span>
                       {isMe && <span className="text-[9px] font-medium px-1 py-px rounded bg-muted text-muted-foreground">you</span>}
                       <span className="text-[10px] text-muted-foreground">{formatDate(msg.timestamp)}</span>
+                      {msg.is_pinned && <Pin className="w-3 h-3 text-indigo-500 ml-1" />}
                     </div>
                   )}
                   <p className="text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>

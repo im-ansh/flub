@@ -224,6 +224,7 @@ export function DMView() {
                     <div className="flex items-baseline gap-2 mb-1">
                       <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-[15px] cursor-pointer hover:underline">{msg.userName}</span>
                       <span className="text-xs text-muted-foreground">{formatDate(msg.timestamp)}</span>
+                      {msg.is_pinned && <span className="text-[10px] text-indigo-400 ml-2 font-medium flex items-center gap-0.5" title="Pinned message">📌 Pinned</span>}
                     </div>
                   )}
                   {msg.content && <RichText content={msg.content} />}

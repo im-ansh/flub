@@ -471,7 +471,13 @@ export const useAppStore = create<AppState>()(
             msg.id === messageId ? { ...msg, is_pinned: isPinned } : msg
           );
         }
-        return { messages: updatedMessages };
+        const updatedRoomMessages = { ...state.roomMessages };
+        for (const roomId of Object.keys(updatedRoomMessages)) {
+          updatedRoomMessages[roomId] = updatedRoomMessages[roomId].map((msg) =>
+            msg.id === messageId ? { ...msg, is_pinned: isPinned } : msg
+          );
+        }
+        return { messages: updatedMessages, roomMessages: updatedRoomMessages };
       });
     } catch (e) {
       alert("Failed to pin message");

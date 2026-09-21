@@ -313,6 +313,7 @@ export function ChatArea() {
                         <span className="text-[10px] text-muted-foreground" suppressHydrationWarning>
                           {formatDate(msg.timestamp)}
                         </span>
+                        {msg.is_pinned && <span className="text-[10px] text-indigo-400 ml-2 font-medium flex items-center gap-0.5" title="Pinned message">📌 Pinned</span>}
                       </div>
                     )}
                     {editingMessageId === msg.id ? (
