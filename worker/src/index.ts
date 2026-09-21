@@ -462,18 +462,17 @@ app.post("/api/messages/:messageId/bookmark", async (c) => {
 
   // Check if exists
   const exists = await c.env.DB.prepare(
-    "SELECT 1 FROM bookmarked_messages WHERE user_id = ? AND message_id = ?"
+    "SELECT 1 FROM bookmarks WHERE user_id = ? AND message_id = ?"
   ).bind(userId, messageId).first();
 
   if (exists) {
     await c.env.DB.prepare(
-      "DELETE FROM bookmarked_messages WHERE user_id = ? AND message_id = ?"
-    ).bind(userId, messageId).run();
+      "DELETE FROM bookmarks WHERE user_id = ? AND message_id = ?"\n    ).bind(userId, messageId).run();
     return c.json({ status: "removed" });
   } else {
     await c.env.DB.prepare(
-      "INSERT INTO bookmarked_messages (user_id, message_id) VALUES (?, ?)"
-    ).bind(userId, messageId).run();
+      "INSERT INTO bookmarks (id, user_id, message_id) VALUES (?, ?, ?)"
+    ).bind(crypto.randomUUID(), userId, messageId).run();
     return c.json({ status: "added" });
   }
 });
@@ -482,7 +481,7 @@ app.get("/api/users/:userId/bookmarks", async (c) => {
   const userId = c.req.param("userId");
   
   const { results } = await c.env.DB.prepare(
-    "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM bookmarked_messages b JOIN messages m ON b.message_id = m.id LEFT JOIN users u ON m.user_id = u.id WHERE b.user_id = ? ORDER BY b.created_at DESC"
+    "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM bookmarks b JOIN messages m ON b.message_id = m.id LEFT JOIN users u ON m.user_id = u.id WHERE b.user_id = ? ORDER BY b.created_at DESC"
   ).bind(userId).all();
   
   return c.json(results);
