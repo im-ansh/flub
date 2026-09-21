@@ -397,6 +397,25 @@ export const useAppStore = create<AppState>()(
     const user = get().currentUser;
     if (!user) return;
     try {
+      const current = get().bookmarkedMessages || [];
+      const isBookmarked = current.some(b => b.id === messageId);
+      if (isBookmarked) {
+        set({ bookmarkedMessages: current.filter(b => b.id !== messageId) });
+      } else {
+        let msg = null;
+        for (const ch of Object.values(get().messages)) {
+           const found = ch.find(m => m.id === messageId);
+           if (found) { msg = found; break; }
+        }
+        if (!msg) {
+           for (const ch of Object.values(get().roomMessages)) {
+              const found = ch.find(m => m.id === messageId);
+              if (found) { msg = found; break; }
+           }
+        }
+        if (msg) set({ bookmarkedMessages: [msg, ...current] });
+      }
+      
       const res = await fetch(`${API_URL}/api/messages/${messageId}/bookmark`, { 
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -612,6 +631,21 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+          if (msg.type === "MESSAGE_PIN") {
+            const channelId = msg.channelId;
+            set((s) => {
+              const msgs = s.messages[channelId] || [];
+              const updated = msgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
+              const roomMsgs = s.roomMessages[channelId] || [];
+              const updatedRooms = roomMsgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
+              return { 
+                messages: { ...s.messages, [channelId]: updated },
+                roomMessages: { ...s.roomMessages, [channelId]: updatedRooms }
+              };
+            });
+            return;
+          }
+          
           if (msg.type === "REACTION_ADD" || msg.type === "REACTION_REMOVE") {
             const channelId = msg.channelId;
             set((s) => {
@@ -1174,6 +1208,21 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+          if (msg.type === "MESSAGE_PIN") {
+            const channelId = msg.channelId;
+            set((s) => {
+              const msgs = s.messages[channelId] || [];
+              const updated = msgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
+              const roomMsgs = s.roomMessages[channelId] || [];
+              const updatedRooms = roomMsgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
+              return { 
+                messages: { ...s.messages, [channelId]: updated },
+                roomMessages: { ...s.roomMessages, [channelId]: updatedRooms }
+              };
+            });
+            return;
+          }
+          
           if (msg.type === "REACTION_ADD" || msg.type === "REACTION_REMOVE") {
             const channelId = msg.channelId;
             set((s) => {
