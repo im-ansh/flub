@@ -467,7 +467,7 @@ app.post("/api/messages/:messageId/bookmark", async (c) => {
 
   if (exists) {
     await c.env.DB.prepare(
-      "DELETE FROM bookmarks WHERE user_id = ? AND message_id = ?"\n    ).bind(userId, messageId).run();
+      "DELETE FROM bookmarks WHERE user_id = ? AND message_id = ?"    ).bind(userId, messageId).run();
     return c.json({ status: "removed" });
   } else {
     await c.env.DB.prepare(

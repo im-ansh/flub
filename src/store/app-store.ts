@@ -441,7 +441,18 @@ export const useAppStore = create<AppState>()(
       if (!res.ok) {
         const data = await res.json();
         alert(data.error || "Failed to pin message");
+        return;
       }
+      // Update local state so UI reflects the pin/unpin immediately
+      set((state) => {
+        const updatedMessages = { ...state.messages };
+        for (const channelId of Object.keys(updatedMessages)) {
+          updatedMessages[channelId] = updatedMessages[channelId].map((msg) =>
+            msg.id === messageId ? { ...msg, is_pinned: isPinned } : msg
+          );
+        }
+        return { messages: updatedMessages };
+      });
     } catch (e) {
       alert("Failed to pin message");
     }
