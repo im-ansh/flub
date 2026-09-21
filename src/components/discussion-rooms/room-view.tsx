@@ -41,11 +41,11 @@ export function RoomView({ onBack }: { onBack: () => void }) {
       };
 
       loadHistory();
-      const interval = setInterval(loadHistory, 1500);
+      // Removed interval polling, relying on WebSockets
       window.addEventListener("focus", loadHistory);
 
       return () => {
-        clearInterval(interval);
+        // clearInterval(interval);
         window.removeEventListener("focus", loadHistory);
       };
     }
@@ -80,14 +80,12 @@ export function RoomView({ onBack }: { onBack: () => void }) {
         }
       }));
       
-      // Also send to DO
-      sendRoomMessage(room.id, content);
-
+      // WebSockets broadcast will be handled by the server after DB insertion
       try {
         await fetch(`${API_URL}/api/rooms/${room.id}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: currentUser.id, userName: currentUser.name, content })
+          body: JSON.stringify({ id: tempId, userId: currentUser.id, userName: currentUser.name, content })
         });
       } catch (err) {}
     }

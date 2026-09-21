@@ -134,6 +134,8 @@ export default function Home() {
           const state = useAppStore.getState();
           if (!state.activeServerId && state.servers.length > 0) {
             state.setActiveServer(state.servers[0].id);
+          } else if (state.activeServerId) {
+            state.setActiveServer(state.activeServerId);
           }
         });
         setAuthState("authed");

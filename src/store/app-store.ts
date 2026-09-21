@@ -72,6 +72,7 @@ export interface Server {
   id: string;
   name: string;
   icon: string | null;
+  banner?: string | null;
   categories: Category[];
   channels: Channel[];
   members: Member[];
@@ -292,7 +293,7 @@ interface AppState {
   setProfilePanelUserId: (id: string | null) => void;
   setServerSettingsOpen: (open: boolean) => void;
   setChannelSettingsOpen: (id: string | null) => void;
-  updateServerName: (serverId: string, name: string) => void;
+  updateServer: (serverId: string, updates: any) => void;
   deleteServer: (serverId: string) => void;
 
   createRole: (serverId: string, name: string, color: string, permissions: any) => Promise<void>;
@@ -569,6 +570,10 @@ export const useAppStore = create<AppState>()(
           timestamp: new Date(m.timestamp || Date.now()),
           channelId,
           attachments: m.attachments ? (typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments) : undefined,
+          is_pinned: m.is_pinned === 1 || m.is_pinned === true,
+          edited: m.edited === 1 || m.edited === true,
+          reply_to_id: m.reply_to_id || undefined,
+          reactions: m.reactions ? (typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions) : [],
         }));
 
         const currentMsgs = get().messages[channelId] || [];
@@ -767,6 +772,7 @@ export const useAppStore = create<AppState>()(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: newMsg.id,
           userId: user.id,
           userName: user.name,
           content: content.trim(),
@@ -975,8 +981,15 @@ export const useAppStore = create<AppState>()(
   setServerSettingsOpen: (open) => set({ isServerSettingsOpen: open }),
   setChannelSettingsOpen: (id) => set({ channelSettingsOpenId: id }),
 
-  updateServerName: (serverId, name) => {
-    set((state) => ({ servers: state.servers.map((s) => s.id === serverId ? { ...s, name } : s) }));
+  updateServer: async (serverId, updates) => {
+    set((state) => ({ servers: state.servers.map((s) => s.id === serverId ? { ...s, ...updates } : s) }));
+    try {
+      await fetch(`${API_URL}/api/servers/${serverId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+    } catch (e) {}
   },
 
   deleteServer: async (serverId) => {
@@ -1344,10 +1357,7 @@ export const useAppStore = create<AppState>()(
     {
       name: 'flub-app-storage',
       partialize: (state) => ({ 
-        messages: state.messages, 
         currentUser: state.currentUser,
-        dms: state.dms,
-        servers: state.servers,
         activeServerId: state.activeServerId,
         activeChannelId: state.activeChannelId,
         activeView: state.activeView

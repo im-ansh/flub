@@ -70,9 +70,7 @@ export function ChatArea() {
 
     fetchMessages(activeChannelId);
 
-    const interval = setInterval(() => {
-      fetchMessages(activeChannelId);
-    }, 1500);
+    // Removed interval polling, relying on WebSockets
 
     const handleFocus = () => {
       fetchMessages(activeChannelId);
@@ -80,7 +78,7 @@ export function ChatArea() {
     window.addEventListener("focus", handleFocus);
 
     return () => {
-      clearInterval(interval);
+      // clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
     };
   }, [activeChannelId, fetchMessages]);

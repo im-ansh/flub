@@ -1,13 +1,22 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useState, useRef } from "react";
+import { X, Image as ImageIcon } from "lucide-react";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
 
 export function CreateServerModal() {
   const { isCreateServerModalOpen, setCreateServerModalOpen, createServer } = useAppStore();
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setIconFile(e.target.files[0]);
+    }
+  };
 
   if (!isCreateServerModalOpen) return null;
 
@@ -16,8 +25,19 @@ export function CreateServerModal() {
     if (!name.trim()) return;
     setLoading(true);
     try {
-      await createServer(name.trim());
+      let iconUrl = undefined;
+      if (iconFile) {
+        const formData = new FormData();
+        formData.append("file", iconFile);
+        const res = await fetch(`${API_URL}/api/upload`, { method: "POST", body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          iconUrl = data.url;
+        }
+      }
+      await createServer(name.trim(), iconUrl);
       setName("");
+      setIconFile(null);
     } catch (err) {
       console.error(err);
     }
@@ -34,6 +54,20 @@ export function CreateServerModal() {
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex flex-col items-center gap-2 mb-4">
+            <div 
+              className="w-16 h-16 rounded-full bg-muted border-2 border-dashed border-border flex items-center justify-center cursor-pointer overflow-hidden hover:border-foreground/50 transition-colors"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {iconFile ? (
+                <img src={URL.createObjectURL(iconFile)} alt="Preview" className="w-full h-full object-cover" />
+              ) : (
+                <ImageIcon className="w-6 h-6 text-muted-foreground" />
+              )}
+            </div>
+            <span className="text-xs text-muted-foreground">Upload Logo</span>
+            <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
+          </div>
           <div>
             <label className="block text-[10px] font-semibold uppercase text-muted-foreground tracking-wider mb-1.5">Flub Name</label>
             <input

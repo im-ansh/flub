@@ -51,7 +51,7 @@ app.get("/api/turn", async (c) => {
 
 app.get("/api/servers", async (c) => {
   const { results } = await c.env.DB.prepare(`
-    SELECT s.*, COUNT(sm.user_id) as member_count 
+    SELECT s.*, s.banner, COUNT(sm.user_id) as member_count 
     FROM servers s 
     LEFT JOIN server_members sm ON s.id = sm.server_id 
     GROUP BY s.id 
@@ -60,12 +60,28 @@ app.get("/api/servers", async (c) => {
   return c.json(results);
 });
 
+app.patch("/api/servers/:serverId", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const updates = [];
+  const params = [];
+  if (body.name !== undefined) { updates.push("name = ?"); params.push(body.name); }
+  if (body.icon !== undefined) { updates.push("icon = ?"); params.push(body.icon); }
+  if (body.banner !== undefined) { updates.push("banner = ?"); params.push(body.banner); }
+  
+  if (updates.length > 0) {
+    params.push(serverId);
+    await c.env.DB.prepare(`UPDATE servers SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  }
+  return c.json({ success: true });
+});
+
 app.post("/api/servers", async (c) => {
   const body = await c.req.json();
   const id = crypto.randomUUID();
   const channelId = crypto.randomUUID();
 
-  await c.env.DB.prepare("INSERT INTO servers (id, name, icon) VALUES (?, ?, ?)").bind(id, body.name, body.icon || null).run();
+  await c.env.DB.prepare("INSERT INTO servers (id, name, icon, banner) VALUES (?, ?, ?, ?)").bind(id, body.name, body.icon || null, body.banner || null).run();
   await c.env.DB.prepare("INSERT INTO channels (id, server_id, name, type) VALUES (?, ?, ?, ?)").bind(channelId, id, "general", "text").run();
 
   // Auto-add creator to server
@@ -74,7 +90,7 @@ app.post("/api/servers", async (c) => {
     await c.env.DB.prepare("INSERT INTO server_members (server_id, user_id, role) VALUES (?, ?, 'Admin')").bind(id, body.creatorId).run();
   }
 
-  return c.json({ id, name: body.name, icon: body.icon, defaultChannelId: channelId }, 201);
+  return c.json({ id, name: body.name, icon: body.icon, banner: body.banner, defaultChannelId: channelId }, 201);
 });
 
 app.get("/api/servers/:serverId/channels", async (c) => {
@@ -225,7 +241,7 @@ app.delete("/api/channels/:channelId/messages/:messageId/reactions", async (c) =
 app.post("/api/channels/:channelId/messages", async (c) => {
   const channelId = c.req.param("channelId");
   const body = await c.req.json();
-  const id = crypto.randomUUID();
+  const id = body.id || crypto.randomUUID();
   const userId = body.userId || "guest";
   const userName = body.userName || "User";
 
@@ -594,13 +610,30 @@ app.get("/api/rooms/:roomId/messages", async (c) => {
 app.post("/api/rooms/:roomId/messages", async (c) => {
   const roomId = c.req.param("roomId");
   const body = await c.req.json();
-  const id = crypto.randomUUID();
+  const id = body.id || crypto.randomUUID();
   const userId = body.userId || "guest";
   const userName = body.userName || "User";
 
   try {
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(userId, userName).run();
     await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content) VALUES (?, ?, ?, ?)").bind(id, roomId, userId, body.content).run();
+    
+    try {
+      const doId = c.env.CHAT_ROOM.idFromName(roomId);
+      const stub = c.env.CHAT_ROOM.get(doId);
+      stub.fetch(new Request("http://internal/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          id,
+          channelId: roomId,
+          userId,
+          userName,
+          content: body.content,
+          timestamp: new Date().toISOString()
+        })
+      })).catch(() => {});
+    } catch (e) {}
+
     return c.json({ id, channelId: roomId, userId, userName, content: body.content, timestamp: new Date() }, 201);
   } catch (err: any) {
     return c.json({ error: err.message }, 500);

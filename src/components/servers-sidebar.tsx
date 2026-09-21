@@ -28,7 +28,7 @@ export function ServersSidebar() {
                 ? "rounded-[12px] bg-indigo-500 text-white"
                 : "rounded-[20px] bg-zinc-800 text-zinc-300 hover:rounded-[12px] hover:bg-indigo-500 hover:text-white"
             )}>
-              <Home className="h-5 w-5" />
+              <img src="/flub-icon.png" alt="Flub" className="h-6 w-6 object-contain" />
           </div>
         </TooltipTrigger>
         <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold">

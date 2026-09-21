@@ -1,17 +1,23 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus } from "lucide-react";
-import { useState, useEffect } from "react";
+import { X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
 
 export function ServerSettingsModal() {
-  const { isServerSettingsOpen, setServerSettingsOpen, servers, activeServerId, updateServerName, deleteServer, createRole, updateRole, deleteRole, assignRole } = useAppStore();
+  const { isServerSettingsOpen, setServerSettingsOpen, servers, activeServerId, updateServer, deleteServer, createRole, updateRole, deleteRole, assignRole } = useAppStore();
   const activeServer = servers.find((s) => s.id === activeServerId);
   const [activeTab, setActiveTab] = useState<"overview" | "roles" | "members" | "integrations">("overview");
   
   // Overview state
   const [name, setName] = useState(activeServer?.name || "");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const iconInputRef = useRef<HTMLInputElement>(null);
+  const [saving, setSaving] = useState(false);
   
   // Roles state
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
@@ -25,8 +31,29 @@ export function ServerSettingsModal() {
 
   if (!isServerSettingsOpen || !activeServer) return null;
 
-  const handleSaveOverview = () => {
-    if (name.trim() && activeServerId) updateServerName(activeServerId, name.trim());
+  const handleSaveOverview = async () => {
+    if (!activeServerId || !name.trim()) return;
+    setSaving(true);
+    let bannerUrl = activeServer.banner;
+    if (bannerFile) {
+      const formData = new FormData();
+      formData.append("file", bannerFile);
+      const res = await fetch(`${API_URL}/api/upload`, { method: "POST", body: formData });
+      if (res.ok) bannerUrl = (await res.json()).url;
+    }
+    
+    let iconUrl = activeServer.icon;
+    if (iconFile) {
+      const formData = new FormData();
+      formData.append("file", iconFile);
+      const res = await fetch(`${API_URL}/api/upload`, { method: "POST", body: formData });
+      if (res.ok) iconUrl = (await res.json()).url;
+    }
+    
+    await updateServer(activeServerId, { name: name.trim(), banner: bannerUrl, icon: iconUrl });
+    setSaving(false);
+    setBannerFile(null);
+    setIconFile(null);
   };
 
   const handleDelete = () => {
@@ -112,12 +139,48 @@ export function ServerSettingsModal() {
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
                 <h3 className="text-2xl font-bold text-foreground">Server Overview</h3>
                 <div className="space-y-4">
+                  <div className="flex gap-6 mb-6">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase text-muted-foreground tracking-wider mb-2">Server Logo</label>
+                      <div 
+                        className="w-20 h-20 rounded-xl bg-muted border-2 border-dashed border-border flex items-center justify-center cursor-pointer overflow-hidden hover:border-foreground/50 transition-colors"
+                        onClick={() => iconInputRef.current?.click()}
+                      >
+                        {iconFile ? (
+                          <img src={URL.createObjectURL(iconFile)} alt="Preview" className="w-full h-full object-cover" />
+                        ) : activeServer.icon ? (
+                          <img src={activeServer.icon} alt="Icon" className="w-full h-full object-cover" />
+                        ) : (
+                          <ImageIcon className="w-6 h-6 text-muted-foreground" />
+                        )}
+                      </div>
+                      <input type="file" ref={iconInputRef} className="hidden" accept="image/*" onChange={(e) => e.target.files && setIconFile(e.target.files[0])} />
+                    </div>
+                    
+                    <div className="flex-1">
+                      <label className="block text-xs font-semibold uppercase text-muted-foreground tracking-wider mb-2">Server Banner</label>
+                      <div 
+                        className="w-full max-w-sm h-20 rounded-xl bg-muted border-2 border-dashed border-border flex items-center justify-center cursor-pointer overflow-hidden hover:border-foreground/50 transition-colors"
+                        onClick={() => bannerInputRef.current?.click()}
+                      >
+                        {bannerFile ? (
+                          <img src={URL.createObjectURL(bannerFile)} alt="Preview" className="w-full h-full object-cover" />
+                        ) : activeServer.banner ? (
+                          <img src={activeServer.banner} alt="Banner" className="w-full h-full object-cover" />
+                        ) : (
+                          <ImageIcon className="w-6 h-6 text-muted-foreground" />
+                        )}
+                      </div>
+                      <input type="file" ref={bannerInputRef} className="hidden" accept="image/*" onChange={(e) => e.target.files && setBannerFile(e.target.files[0])} />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold uppercase text-muted-foreground tracking-wider mb-2">Server Name</label>
                     <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full max-w-md bg-muted/50 border border-border px-4 py-2.5 rounded-lg text-sm focus:outline-none focus:border-foreground/30 focus:ring-2 focus:ring-ring/20 transition-all" />
                   </div>
-                  <button onClick={handleSaveOverview} className="px-5 py-2 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90 transition-opacity shadow-md">
-                    Save Changes
+                  <button onClick={handleSaveOverview} disabled={saving} className="px-5 py-2 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90 transition-opacity shadow-md disabled:opacity-50">
+                    {saving ? "Saving..." : "Save Changes"}
                   </button>
                 </div>
               </div>
