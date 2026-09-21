@@ -241,6 +241,7 @@ export function ChatArea() {
               return (
                 <div
                   key={msg.id}
+                  id={`message-${msg.id}`}
                   className={`flex group px-4 py-0.5 transition-colors hover:bg-muted/50 ${
                     isConsecutive ? "mt-[2px]" : "mt-4"
                   }`}
