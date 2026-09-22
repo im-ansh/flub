@@ -284,6 +284,11 @@ app.get("/ws/room/:roomId", async (c) => {
   return c.env.CHAT_ROOM.get(id).fetch(c.req.raw);
 });
 
+app.get("/ws/dm/:dmId", async (c) => {
+  const id = c.env.CHAT_ROOM.idFromName(c.req.param("dmId"));
+  return c.env.CHAT_ROOM.get(id).fetch(c.req.raw);
+});
+
 app.delete("/api/channels/:channelId/messages/:messageId", async (c) => {
   const { channelId, messageId } = c.req.param();
   const userId = c.req.header("X-User-Id"); // Assume client passes this, or we rely on token. 

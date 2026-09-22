@@ -44,7 +44,7 @@ export function DiscoverView() {
       if (currentUser.id && currentUser.id !== "pending") {
         fetchFollowRequests(currentUser.id);
       }
-    }, 4000);
+    }, 30000);
 
     const handleFocus = () => {
       fetchDiscoverUsers(searchQuery.trim());

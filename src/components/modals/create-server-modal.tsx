@@ -10,6 +10,8 @@ export function CreateServerModal() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [iconFile, setIconFile] = useState<File | null>(null);
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -35,9 +37,20 @@ export function CreateServerModal() {
           iconUrl = data.url;
         }
       }
-      await createServer(name.trim(), iconUrl);
+      let bannerUrl = undefined;
+      if (bannerFile) {
+        const formData = new FormData();
+        formData.append("file", bannerFile);
+        const res = await fetch(`${API_URL}/api/upload`, { method: "POST", body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          bannerUrl = data.url;
+        }
+      }
+      await createServer(name.trim(), iconUrl, bannerUrl);
       setName("");
       setIconFile(null);
+      setBannerFile(null);
     } catch (err) {
       console.error(err);
     }
@@ -66,6 +79,20 @@ export function CreateServerModal() {
               )}
             </div>
             <span className="text-xs text-muted-foreground">Upload Logo</span>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <div 
+                className="w-full h-16 rounded-md bg-muted border-2 border-dashed border-border flex items-center justify-center cursor-pointer overflow-hidden hover:border-foreground/50 transition-colors"
+                onClick={() => bannerInputRef.current?.click()}
+              >
+                {bannerFile ? (
+                  <img src={URL.createObjectURL(bannerFile)} alt="Banner" className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-muted-foreground" />
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground">Upload Banner</span>
+              <input type="file" ref={bannerInputRef} className="hidden" accept="image/*" onChange={(e) => { if (e.target.files) setBannerFile(e.target.files[0]) }} />
             <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
           </div>
           <div>

@@ -149,6 +149,7 @@ export default function Home() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
         setAuthState("guest");
+        useAppStore.getState().setCurrentUser({ id: "", name: "Guest User" });
       } else {
         const meta = session.user.user_metadata;
         const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
@@ -169,7 +170,7 @@ export default function Home() {
       if (u.id && u.id !== "pending") {
         useAppStore.getState().fetchDMs(u.id);
       }
-    }, 4000);
+    }, 30000);
 
     return () => {
       subscription.unsubscribe();
@@ -181,7 +182,7 @@ export default function Home() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-foreground flex items-center justify-center font-black text-background text-2xl animate-pulse">F</div>
+          <img src="/flub-icon.png" alt="Flub" className="w-16 h-16 object-contain animate-pulse" />
           <div className="text-xs font-semibold text-muted-foreground uppercase tracking-widest animate-pulse">Initializing...</div>
         </div>
       </div>

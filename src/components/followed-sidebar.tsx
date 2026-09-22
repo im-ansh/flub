@@ -15,7 +15,7 @@ export function FollowedSidebar() {
     if (currentUser.id && currentUser.id !== "pending") {
       const interval = setInterval(() => {
         useAppStore.getState().fetchFollowing(currentUser.id);
-      }, 5000);
+      }, 60000);
       const handleFocus = () => {
         useAppStore.getState().fetchFollowing(currentUser.id);
       };

@@ -277,7 +277,7 @@ interface AppState {
   deleteMessage: (channelId: string, messageId: string) => void;
   toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<void>;
 
-  createServer: (name: string, icon?: string) => Promise<Server>;
+  createServer: (name: string, icon?: string, banner?: string) => Promise<Server>;
   addServer: (serverData: Partial<Server>) => Promise<Server>;
   createChannel: (serverId: string, name: string, type: "text" | "voice", categoryId?: string) => Promise<void>;
   updateChannel: (channelId: string, updates: Partial<Channel>) => Promise<void>;
@@ -306,6 +306,8 @@ interface AppState {
   rejectFollowerRequest: (requestId: string) => Promise<void>;
   fetchDMs: (userId: string) => Promise<void>;
   openDM: (friendId: string) => Promise<void>;
+  dmWs: WebSocket | null;
+  connectDmWebSocket: (dmId: string) => void;
 
 
 
@@ -370,6 +372,7 @@ export const useAppStore = create<AppState>()(
   discoverUsers: [],
   followRequests: [],
   ws: null,
+  dmWs: null,
 
   updateProfile: async (updates) => {
     const user = get().currentUser;
@@ -945,7 +948,7 @@ export const useAppStore = create<AppState>()(
   },
 
   addServer: async (serverData) => {
-    return get().createServer(serverData.name || "My Flub", serverData.icon || undefined);
+    return get().createServer(serverData.name || "My Flub", serverData.icon || undefined, serverData.banner || undefined);
   },
 
 
@@ -1166,6 +1169,37 @@ export const useAppStore = create<AppState>()(
 
 
   
+
+  connectDmWebSocket: (dmId) => {
+    const state = get();
+    if (state.dmWs) { try { state.dmWs.close(); } catch (e) {} }
+    try {
+      const wsUrl = API_URL.replace("http://", "ws://").replace("https://", "wss://");
+      const ws = new WebSocket(`${wsUrl}/ws/dm/${dmId}`);
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "MESSAGE_PIN") {
+            set((s) => {
+              const msgs = s.messages[dmId] || [];
+              const updated = msgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
+              return { messages: { ...s.messages, [dmId]: updated } };
+            });
+            return;
+          }
+          if (msg.id && msg.content !== undefined) {
+            const currentMsgs = get().messages[dmId] || [];
+            if (!currentMsgs.find((m) => m.id === msg.id)) {
+              set((s) => ({
+                messages: { ...s.messages, [dmId]: [...(s.messages[dmId] || []), msg] },
+              }));
+            }
+          }
+        } catch (e) {}
+      };
+      set({ dmWs: ws });
+    } catch (e) {}
+  },
 
   // Courses
   fetchCourses: async (serverId) => {

@@ -34,7 +34,7 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function DMView() {
-  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, togglePin, toggleBookmark, bookmarkedMessages } = useAppStore();
+  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, togglePin, toggleBookmark, bookmarkedMessages, connectDmWebSocket } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -51,15 +51,12 @@ export function DMView() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [channelMessages.length]);
 
-  // Realtime background polling for DM messages
+  // Realtime DM via WebSocket (no polling)
   useEffect(() => {
     if (!activeDmId) return;
 
     fetchMessages(activeDmId);
-
-    const interval = setInterval(() => {
-      fetchMessages(activeDmId);
-    }, 1500);
+    connectDmWebSocket(activeDmId);
 
     const handleFocus = () => {
       fetchMessages(activeDmId);
@@ -67,10 +64,9 @@ export function DMView() {
     window.addEventListener("focus", handleFocus);
 
     return () => {
-      clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
     };
-  }, [activeDmId, fetchMessages]);
+  }, [activeDmId, fetchMessages, connectDmWebSocket]);
 
   if (!activeDm) {
     return (
