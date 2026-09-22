@@ -91,6 +91,7 @@ export default function Onboarding() {
           id: sessionUser.id,
           name: name.trim(),
           avatar: avatarPreview,
+          custom_avatar: avatarPreview || null,
         }),
       });
       if (!syncRes.ok) throw new Error("Failed to sync user");

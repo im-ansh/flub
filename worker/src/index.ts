@@ -976,10 +976,10 @@ app.post("/api/users/sync", async (c) => {
 
     await c.env.DB.prepare(`
       INSERT INTO users (id, name, avatar) VALUES (?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET 
+      ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
-        avatar = ?
-    `).bind(id, name, finalAvatar, finalAvatar).run();
+        avatar = excluded.avatar
+    `).bind(id, name, finalAvatar).run();
     return c.json({ success: true, avatar: finalAvatar });
   } catch (err: any) {
     return c.json({ error: err.message }, 500);

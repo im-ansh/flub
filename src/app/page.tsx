@@ -89,82 +89,22 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        const meta = session.user.user_metadata;
-        if (!meta?.onboardingComplete) {
-          router.push("/onboarding");
-          return;
-        }
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
-        const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
-        const customAvatar = meta?.custom_avatar || null;
-        fetch(`${API_URL}/api/users/sync`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: session.user.id,
-            name: displayName,
-            avatar: customAvatar || meta?.avatar_url || null,
-            custom_avatar: customAvatar,
-          })
-        })
-          .catch(() => {})
-          .then(() => fetch(`${API_URL}/api/users/${session.user.id}`))
-          .then(res => res.json())
-          .then(userData => {
-            let socialLinks = userData.social_links || {};
-            if (typeof socialLinks === "string") {
-              try { socialLinks = JSON.parse(socialLinks); } catch (e) { socialLinks = {}; }
-            }
-            useAppStore.getState().setCurrentUser({
-              id: session.user.id,
-              name: userData.name || meta?.displayName || session.user.email?.split("@")[0] || "User",
-              avatar: userData.avatar || meta?.custom_avatar || meta?.avatar_url || meta?.picture || "",
-              bio: userData.bio,
-              status: userData.status || "offline",
-              institution: userData.institution || "",
-              website: userData.website || "",
-              public_profile: userData.public_profile === 1 || userData.public_profile === true,
-              social_links: socialLinks,
-            });
-          })
-          .catch(() => {
-            // Fallback
-            useAppStore.getState().setCurrentUser({
-              id: session.user.id,
-              name: meta?.displayName || session.user.email?.split("@")[0] || "User",
-              avatar: meta?.custom_avatar || meta?.avatar_url || meta?.picture || "",
-            });
-          })
-          .finally(() => {
-            useAppStore.getState().fetchBookmarks();
-            useAppStore.getState().fetchReadReceipts();
-            useAppStore.getState().fetchServers().then(() => {
-              const state = useAppStore.getState();
-              if (!state.activeServerId && state.servers.length > 0) {
-                state.setActiveServer(state.servers[0].id);
-              } else if (state.activeServerId) {
-                state.setActiveServer(state.activeServerId);
-              }
-            });
-            setAuthState("authed");
-          });
-      } else {
-        setAuthState("guest");
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    async function initUser(session: any) {
       if (!session) {
         setAuthState("guest");
         useAppStore.getState().setCurrentUser({ id: "", name: "Guest User" });
-      } else {
-        const meta = session.user.user_metadata;
-        const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
-        const customAvatar = meta?.custom_avatar || null;
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
-        fetch(`${API_URL}/api/users/sync`, {
+        return;
+      }
+      const meta = session.user.user_metadata;
+      if (!meta?.onboardingComplete) {
+        router.push("/onboarding");
+        return;
+      }
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+      const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
+      const customAvatar = meta?.custom_avatar || null;
+      try {
+        await fetch(`${API_URL}/api/users/sync`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -172,10 +112,74 @@ export default function Home() {
             name: displayName,
             avatar: customAvatar || meta?.avatar_url || null,
             custom_avatar: customAvatar,
-          }),
-        }).catch(() => {});
+          })
+        });
+
+        const res = await fetch(`${API_URL}/api/users/${session.user.id}`);
+        if (res.ok) {
+          const userData = await res.json();
+          let socialLinks = userData.social_links || {};
+          if (typeof socialLinks === "string") {
+            try { socialLinks = JSON.parse(socialLinks); } catch (e) { socialLinks = {}; }
+          }
+          const chosenAvatar = userData.avatar || meta?.custom_avatar || meta?.avatar_url || meta?.picture || "";
+          useAppStore.getState().setCurrentUser({
+            id: session.user.id,
+            name: userData.name || meta?.displayName || session.user.email?.split("@")[0] || "User",
+            avatar: chosenAvatar,
+            bio: userData.bio,
+            status: userData.status || "offline",
+            institution: userData.institution || "",
+            website: userData.website || "",
+            public_profile: userData.public_profile === 1 || userData.public_profile === true,
+            social_links: socialLinks,
+          });
+
+          // Sync back to Supabase metadata if custom_avatar was not set yet
+          if (userData.avatar && !meta?.custom_avatar) {
+            supabase.auth.updateUser({
+              data: {
+                custom_avatar: userData.avatar,
+              }
+            }).catch(() => {});
+          }
+        } else {
+          throw new Error("Failed to fetch user");
+        }
+      } catch (e) {
+        useAppStore.getState().setCurrentUser({
+          id: session.user.id,
+          name: meta?.displayName || session.user.email?.split("@")[0] || "User",
+          avatar: meta?.custom_avatar || meta?.avatar_url || meta?.picture || "",
+        });
+      } finally {
+        useAppStore.getState().fetchBookmarks();
+        useAppStore.getState().fetchReadReceipts();
+        useAppStore.getState().fetchServers().then(() => {
+          const state = useAppStore.getState();
+          if (!state.activeServerId && state.servers.length > 0) {
+            state.setActiveServer(state.servers[0].id);
+          } else if (state.activeServerId) {
+            state.setActiveServer(state.activeServerId);
+          }
+        });
+        setAuthState("authed");
+      }
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      initUser(session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!session) {
+        setAuthState("guest");
+        useAppStore.getState().setCurrentUser({ id: "", name: "Guest User" });
+      } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        initUser(session);
       }
     });
+
     const dmInterval = setInterval(() => {
       const u = useAppStore.getState().currentUser;
       if (u.id && u.id !== "pending") {
