@@ -475,37 +475,76 @@ app.get("/api/utils/link-preview", async (c) => {
 // --------------------------------------------------------
 
 app.post("/api/messages/:messageId/bookmark", async (c) => {
-  const messageId = c.req.param("messageId");
-  const body = await c.req.json();
-  const userId = body.userId;
-  
-  if (!userId) return c.json({ error: "Missing userId" }, 400);
+  try {
+    const messageId = c.req.param("messageId");
+    const body = await c.req.json();
+    const userId = body.userId;
+    
+    if (!userId || userId === "pending") return c.json({ error: "Missing or invalid userId" }, 400);
 
-  // Check if exists
-  const exists = await c.env.DB.prepare(
-    "SELECT 1 FROM bookmarks WHERE user_id = ? AND message_id = ?"
-  ).bind(userId, messageId).first();
+    // Check if exists
+    const exists = await c.env.DB.prepare(
+      "SELECT 1 FROM bookmarks WHERE user_id = ? AND message_id = ?"
+    ).bind(userId, messageId).first();
 
-  if (exists) {
-    await c.env.DB.prepare(
-      "DELETE FROM bookmarks WHERE user_id = ? AND message_id = ?"    ).bind(userId, messageId).run();
-    return c.json({ status: "removed" });
-  } else {
-    await c.env.DB.prepare(
-      "INSERT INTO bookmarks (id, user_id, message_id) VALUES (?, ?, ?)"
-    ).bind(crypto.randomUUID(), userId, messageId).run();
-    return c.json({ status: "added" });
+    if (exists) {
+      await c.env.DB.prepare(
+        "DELETE FROM bookmarks WHERE user_id = ? AND message_id = ?"
+      ).bind(userId, messageId).run();
+      return c.json({ status: "removed" });
+    } else {
+      // Ensure user exists in users table first to prevent FK constraint failure
+      const userExists = await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId).first();
+      if (!userExists) {
+        await c.env.DB.prepare("INSERT INTO users (id, name) VALUES (?, 'User')").bind(userId).run();
+      }
+
+      await c.env.DB.prepare(
+        "INSERT INTO bookmarks (id, user_id, message_id) VALUES (?, ?, ?)"
+      ).bind(crypto.randomUUID(), userId, messageId).run();
+      return c.json({ status: "added" });
+    }
+  } catch (err: any) {
+    console.error("Bookmark error:", err);
+    return c.json({ error: err.message }, 500);
   }
 });
 
 app.get("/api/users/:userId/bookmarks", async (c) => {
-  const userId = c.req.param("userId");
-  
-  const { results } = await c.env.DB.prepare(
-    "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM bookmarks b JOIN messages m ON b.message_id = m.id LEFT JOIN users u ON m.user_id = u.id WHERE b.user_id = ? ORDER BY b.created_at DESC"
-  ).bind(userId).all();
-  
-  return c.json(results);
+  try {
+    const userId = c.req.param("userId");
+    if (!userId || userId === "pending") return c.json([]);
+
+    const { results } = await c.env.DB.prepare(`
+      SELECT 
+        m.id,
+        m.channel_id,
+        m.channel_id as channelId,
+        m.user_id,
+        m.user_id as userId,
+        m.content,
+        m.timestamp,
+        m.timestamp as createdAt,
+        b.created_at as bookmarked_at,
+        m.edited,
+        m.attachments,
+        m.reply_to_id,
+        u.name as user_name,
+        u.name as userName,
+        u.avatar as user_avatar,
+        u.avatar as userAvatar
+      FROM bookmarks b 
+      JOIN messages m ON b.message_id = m.id 
+      LEFT JOIN users u ON m.user_id = u.id 
+      WHERE b.user_id = ? 
+      ORDER BY b.created_at DESC
+    `).bind(userId).all();
+    
+    return c.json(results || []);
+  } catch (err: any) {
+    console.error("Fetch bookmarks error:", err);
+    return c.json([]);
+  }
 });
 
 // --------------------------------------------------------
@@ -894,7 +933,7 @@ app.post("/api/users/sync", async (c) => {
       INSERT INTO users (id, name, avatar) VALUES (?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET 
         name = excluded.name,
-        avatar = coalesce(excluded.avatar, users.avatar)
+        avatar = coalesce(users.avatar, excluded.avatar)
     `).bind(id, name, avatar || null).run();
     return c.json({ success: true });
   } catch (err: any) {
@@ -1000,6 +1039,10 @@ app.patch("/api/users/:userId", async (c) => {
   const updates = [];
   const params = [];
   
+  if (body.name !== undefined) {
+    updates.push("name = ?");
+    params.push(body.name);
+  }
   if (body.avatar !== undefined) {
     updates.push("avatar = ?");
     params.push(body.avatar);

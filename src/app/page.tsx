@@ -101,8 +101,9 @@ export default function Home() {
             name: displayName,
             avatar: meta?.avatar_url || null,
           })
-        }).catch(() => {});
-        fetch(`${API_URL}/api/users/${session.user.id}`)
+        })
+          .catch(() => {})
+          .then(() => fetch(`${API_URL}/api/users/${session.user.id}`))
           .then(res => res.json())
           .then(userData => {
             let socialLinks = userData.social_links || {};

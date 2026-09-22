@@ -1,7 +1,8 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, User, Upload, Loader2, Shield, Settings, Link as LinkIcon, Monitor, Mic, Bell, Layout } from "lucide-react";
+import { X, User, Upload, Loader2, Shield, Settings, Link as LinkIcon, Monitor, Mic, Bell, Layout, Check, Trash2 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { useState, useRef, useEffect } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -32,6 +33,7 @@ type TabId = "account" | "profiles" | "privacy" | "connections" | "integrations"
 export function UserSettingsModal() {
   const { isUserSettingsOpen, setUserSettingsOpen, currentUser, updateProfile } = useAppStore();
   const [activeTab, setActiveTab] = useState<TabId>("profiles");
+  const [name, setName] = useState("");
   const [customStatusText, setCustomStatusText] = useState("");
   const [customStatusEmoji, setCustomStatusEmoji] = useState("");
   const [bio, setBio] = useState("");
@@ -40,11 +42,15 @@ export function UserSettingsModal() {
   const [publicProfile, setPublicProfile] = useState(true);
   const [socialLinks, setSocialLinks] = useState<any>({});
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarUrlInput, setAvatarUrlInput] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isUserSettingsOpen) {
+      setName(currentUser.name || "");
       setCustomStatusText(currentUser.custom_status_text || "");
       setCustomStatusEmoji(currentUser.custom_status_emoji || "");
       setBio(currentUser.bio || "");
@@ -57,15 +63,48 @@ export function UserSettingsModal() {
       }
       setSocialLinks(links);
       setAvatarPreview(currentUser.avatar || null);
+      setAvatarUrlInput(currentUser.avatar || "");
+      setSavedSuccess(false);
     }
   }, [isUserSettingsOpen, currentUser]);
 
   if (!isUserSettingsOpen) return null;
 
   const handleSave = async () => {
-    if (uploading) return;
-    await updateProfile({ custom_status_text: customStatusText, custom_status_emoji: customStatusEmoji, bio: bio.trim(), institution: institution.trim(), website: website.trim(), public_profile: publicProfile, social_links: socialLinks });
-    // Keep it open for a "Saved!" state, or just close it.
+    if (uploading || isSaving) return;
+    setIsSaving(true);
+    try {
+      const finalAvatar = avatarPreview || undefined;
+      const finalName = name.trim() || currentUser.name;
+      await updateProfile({ 
+        name: finalName,
+        avatar: finalAvatar,
+        custom_status_text: customStatusText, 
+        custom_status_emoji: customStatusEmoji, 
+        bio: bio.trim(), 
+        institution: institution.trim(), 
+        website: website.trim(), 
+        public_profile: publicProfile, 
+        social_links: socialLinks 
+      });
+
+      // Also sync with Supabase user metadata
+      try {
+        await supabase.auth.updateUser({
+          data: {
+            displayName: finalName,
+            avatar_url: finalAvatar,
+          }
+        });
+      } catch (err) {}
+
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err) {
+      console.error("Failed to save profile:", err);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -163,24 +202,81 @@ export function UserSettingsModal() {
               <h2 className="text-xl font-bold">Profiles</h2>
               
               <div className="space-y-6">
-                <div className="flex flex-col items-start">
-                  <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-                    {avatarPreview ? (
-                      <img src={avatarPreview} alt="Avatar" className="w-24 h-24 rounded-full object-cover border-4 border-background shadow-lg group-hover:opacity-75 transition-opacity" />
-                    ) : (
-                      <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border-4 border-background shadow-lg group-hover:border-foreground/30 transition-colors">
-                        <User className="w-10 h-10 text-muted-foreground opacity-50" />
+                <div className="flex flex-col gap-4">
+                  <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Profile Picture</label>
+                  <div className="flex items-center gap-6">
+                    <div 
+                      className="relative group cursor-pointer shrink-0" 
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Click to upload profile picture"
+                    >
+                      {avatarPreview ? (
+                        <img src={avatarPreview} alt="Avatar" className="w-24 h-24 rounded-full object-cover border-4 border-background shadow-lg group-hover:opacity-75 transition-opacity" />
+                      ) : (
+                        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border-4 border-background shadow-lg group-hover:border-foreground/30 transition-colors">
+                          <User className="w-10 h-10 text-muted-foreground opacity-50" />
+                        </div>
+                      )}
+                      
+                      <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        {uploading ? <Loader2 className="w-6 h-6 text-white animate-spin" /> : <Upload className="w-6 h-6 text-white" />}
                       </div>
-                    )}
-                    
-                    <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      {uploading ? <Loader2 className="w-6 h-6 text-white animate-spin" /> : <Upload className="w-6 h-6 text-white" />}
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={uploading}
+                          className="px-4 py-2 rounded-md bg-foreground text-background text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 shadow-sm"
+                        >
+                          {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                          Upload Image
+                        </button>
+                        {avatarPreview && (
+                          <button
+                            type="button"
+                            onClick={() => { setAvatarPreview(null); setAvatarUrlInput(""); }}
+                            className="px-3 py-2 rounded-md border border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Remove
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Formats: PNG, JPG, GIF, WebP. Max 10MB.</p>
                     </div>
                   </div>
+
+                  <div className="max-w-md mt-1">
+                    <label className="block text-[10px] font-medium text-muted-foreground mb-1">Or paste image URL</label>
+                    <input
+                      type="url"
+                      value={avatarUrlInput}
+                      onChange={(e) => {
+                        setAvatarUrlInput(e.target.value);
+                        setAvatarPreview(e.target.value.trim() || null);
+                      }}
+                      placeholder="https://example.com/avatar.png"
+                      className="w-full bg-muted/50 border border-border px-3 py-2 rounded-md text-xs focus:outline-none focus:border-foreground/30 focus:bg-background transition-all"
+                    />
+                  </div>
+
                   <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileSelect} />
                 </div>
 
                 <div className="space-y-4 pt-4 border-t border-border">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Display Name</label>
+                    <input 
+                      type="text" 
+                      value={name} 
+                      onChange={(e) => setName(e.target.value)} 
+                      placeholder="Your display name" 
+                      className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all" 
+                    />
+                  </div>
+
                   <div className="grid grid-cols-4 gap-4">
                     <div className="col-span-3">
                       <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Custom Status Text</label>
@@ -190,11 +286,6 @@ export function UserSettingsModal() {
                       <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Emoji</label>
                       <input type="text" value={customStatusEmoji} onChange={(e) => setCustomStatusEmoji(e.target.value)} placeholder="🌴" maxLength={2} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all text-center" />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Display Name</label>
-                    <input type="text" value={currentUser.name} disabled className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm opacity-60 cursor-not-allowed" />
                   </div>
 
                   <div>
@@ -229,12 +320,34 @@ export function UserSettingsModal() {
                   </div>
                 </div>
 
-                {/* Save Banner */}
+                {/* Inline Save Changes */}
+                <div className="pt-6 border-t border-border flex items-center justify-between">
+                  <div>
+                    {savedSuccess && (
+                      <span className="text-emerald-500 font-semibold text-sm flex items-center gap-1.5 animate-in fade-in">
+                        <Check className="w-4 h-4" /> Changes saved successfully!
+                      </span>
+                    )}
+                  </div>
+                  <button 
+                    onClick={handleSave} 
+                    disabled={uploading || isSaving} 
+                    className="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50"
+                  >
+                    {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : savedSuccess ? <Check className="w-4 h-4" /> : null}
+                    {isSaving ? "Saving..." : savedSuccess ? "Saved!" : "Save Changes"}
+                  </button>
+                </div>
+
+                {/* Floating Save Banner */}
                 <div className="fixed bottom-10 right-10 max-w-2xl bg-foreground text-background p-4 rounded-lg shadow-2xl flex items-center justify-between z-50 transition-all">
                   <span className="text-sm font-medium">Careful — you have unsaved changes!</span>
                   <div className="flex items-center gap-4">
                     <button onClick={() => setUserSettingsOpen(false)} className="text-sm font-medium hover:underline text-background/80">Reset</button>
-                    <button onClick={handleSave} disabled={uploading} className="px-5 py-2 rounded bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors">Save Changes</button>
+                    <button onClick={handleSave} disabled={uploading || isSaving} className="px-5 py-2 rounded bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors flex items-center gap-2">
+                      {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : savedSuccess ? <Check className="w-4 h-4" /> : null}
+                      {isSaving ? "Saving..." : savedSuccess ? "Saved!" : "Save Changes"}
+                    </button>
                   </div>
                 </div>
 

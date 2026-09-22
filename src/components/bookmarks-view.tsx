@@ -3,13 +3,22 @@
 import { useAppStore } from "@/store/app-store";
 import { Bookmark, Trash2, Hash, Server, ChevronRight } from "lucide-react";
 import { RichText } from "./rich-text";
+import { useEffect } from "react";
 
 export function BookmarksView() {
-  const { bookmarkedMessages, toggleBookmark, servers, setActiveServer, setActiveChannel, setActiveView } = useAppStore();
+  const { bookmarkedMessages, toggleBookmark, fetchBookmarks, servers, setActiveServer, setActiveChannel, setActiveView } = useAppStore();
+
+  useEffect(() => {
+    fetchBookmarks();
+  }, [fetchBookmarks]);
 
   const handleTeleport = (serverId: string, channelId: string, messageId: string) => {
-    setActiveServer(serverId);
-    setActiveChannel(channelId);
+    if (serverId && serverId !== "unknown") {
+      setActiveServer(serverId);
+    }
+    if (channelId && channelId !== "unknown") {
+      setActiveChannel(channelId);
+    }
     setActiveView("chat");
     // Wait for render then scroll
     setTimeout(() => {
@@ -26,17 +35,13 @@ export function BookmarksView() {
   const grouped: Record<string, Record<string, any>> = {};
 
   bookmarkedMessages.forEach(msg => {
-    // Need to find server and channel for the message
-    // Actually, bookmarkedMessages currently does not have serverId or channelName out of the box unless we fetch it.
-    // Wait, let's see what bookmarkedMessages contains. It's fetched from /api/users/:uid/bookmarks.
-    // We should modify the API or just use the channelId to find it in the state.
-    
+    const cId = msg.channelId || (msg as any).channel_id || "unknown";
     let sId = "unknown";
-    let sName = "Unknown Server";
-    let cName = "Unknown Channel";
+    let sName = "Direct Messages / Saved";
+    let cName = "Saved Messages";
 
     servers.forEach(s => {
-      const ch = s.channels.find(c => c.id === (msg as any).channelId);
+      const ch = s.channels.find(c => c.id === cId);
       if (ch) {
         sId = s.id;
         sName = s.name;
@@ -45,7 +50,6 @@ export function BookmarksView() {
     });
 
     if (!grouped[sId]) grouped[sId] = { _meta: { name: sName } };
-    const cId = (msg as any).channelId || "unknown";
     if (!grouped[sId][cId]) grouped[sId][cId] = { _meta: { name: cName }, msgs: [] };
     
     grouped[sId][cId].msgs.push(msg);
@@ -86,39 +90,51 @@ export function BookmarksView() {
                         </div>
                         
                         <div className="grid gap-3 pl-5">
-                          {channelGroup.msgs.map((msg: any) => (
-                            <div 
-                              key={msg.id} 
-                              className="group flex gap-4 p-4 rounded-xl border border-border bg-card hover:bg-accent/50 hover:shadow-md transition-all cursor-pointer relative overflow-hidden"
-                              onClick={() => handleTeleport(sId, msg.channelId, msg.id)}
-                            >
-                              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-medium text-sm shrink-0 overflow-hidden">
-                                {msg.userAvatar ? <img src={msg.userAvatar} alt="Avatar" className="w-full h-full object-cover" /> : msg.userName?.charAt(0).toUpperCase()}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center justify-between mb-1">
-                                  <div className="flex items-baseline gap-2">
-                                    <span className="font-semibold text-sm text-foreground">{msg.userName}</span>
-                                    <span className="text-[11px] text-muted-foreground">{new Date(msg.timestamp).toLocaleString()}</span>
+                          {channelGroup.msgs.map((msg: any) => {
+                            const userAvatar = msg.userAvatar || msg.user_avatar;
+                            const userName = msg.userName || msg.user_name || "User";
+                            const timestamp = msg.timestamp || msg.created_at;
+                            const timeFormatted = timestamp ? new Date(timestamp).toLocaleString() : "";
+                            const channelId = msg.channelId || msg.channel_id || cId;
+
+                            return (
+                              <div 
+                                key={msg.id} 
+                                className="group flex gap-4 p-4 rounded-xl border border-border bg-card hover:bg-accent/50 hover:shadow-md transition-all cursor-pointer relative overflow-hidden"
+                                onClick={() => handleTeleport(sId, channelId, msg.id)}
+                              >
+                                <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-medium text-sm shrink-0 overflow-hidden">
+                                  {userAvatar ? (
+                                    <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                                  ) : (
+                                    userName.charAt(0).toUpperCase()
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center justify-between mb-1">
+                                    <div className="flex items-baseline gap-2">
+                                      <span className="font-semibold text-sm text-foreground">{userName}</span>
+                                      <span className="text-[11px] text-muted-foreground">{timeFormatted}</span>
+                                    </div>
+                                    <button 
+                                      onClick={(e) => { e.stopPropagation(); toggleBookmark(msg.id); }}
+                                      className="p-1.5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-500 hover:bg-red-500/10 rounded-md transition-all z-10"
+                                      title="Remove Bookmark"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
                                   </div>
-                                  <button 
-                                    onClick={(e) => { e.stopPropagation(); toggleBookmark(msg.id); }}
-                                    className="p-1.5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-500 hover:bg-red-500/10 rounded-md transition-all z-10"
-                                    title="Remove Bookmark"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                  <div className="text-sm text-foreground/90 whitespace-pre-wrap break-words line-clamp-3">
+                                    <RichText content={msg.content} />
+                                  </div>
                                 </div>
-                                <div className="text-sm text-foreground/90 whitespace-pre-wrap break-words line-clamp-3">
-                                  <RichText content={msg.content} />
+                                
+                                <div className="absolute right-4 bottom-4 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 text-xs font-medium text-indigo-400">
+                                  Teleport <ChevronRight className="w-3 h-3" />
                                 </div>
                               </div>
-                              
-                              <div className="absolute right-4 bottom-4 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 text-xs font-medium text-indigo-400">
-                                Teleport <ChevronRight className="w-3 h-3" />
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     );

@@ -265,7 +265,6 @@ interface AppState {
   deleteKanbanTask: (taskId: string) => Promise<void>;
 
   sendMessage: (channelId: string, content: string, attachments?: Attachment[], replyToId?: string) => void;
-  togglePin: (messageId: string, isPinned: boolean) => Promise<void>;
   bookmarkedMessages: Message[];
   fetchBookmarks: () => Promise<void>;
   toggleBookmark: (messageId: string) => Promise<void>;
@@ -389,16 +388,31 @@ export const useAppStore = create<AppState>()(
   bookmarkedMessages: [],
   fetchBookmarks: async () => {
     const user = get().currentUser;
-    if (!user) return;
+    if (!user || !user.id || user.id === "pending") return;
     try {
       const res = await fetch(`${API_URL}/api/users/${user.id}/bookmarks`);
-      const data = await res.json();
-      set({ bookmarkedMessages: data });
+      if (res.ok) {
+        const data = await res.json();
+        const formatted: Message[] = (data || []).map((m: any) => ({
+          id: m.id,
+          userId: m.userId || m.user_id || "user",
+          userName: m.userName || m.user_name || "User",
+          userAvatar: m.userAvatar || m.user_avatar || "",
+          content: m.content,
+          timestamp: new Date(m.created_at || m.timestamp || Date.now()),
+          channelId: m.channelId || m.channel_id || "",
+          attachments: m.attachments ? (typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments) : undefined,
+          edited: m.edited === 1 || m.edited === true,
+          reply_to_id: m.reply_to_id || undefined,
+          reactions: m.reactions ? (typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions) : [],
+        }));
+        set({ bookmarkedMessages: formatted });
+      }
     } catch (e) {}
   },
   toggleBookmark: async (messageId) => {
     const user = get().currentUser;
-    if (!user) return;
+    if (!user || !user.id || user.id === "pending") return;
     try {
       const current = get().bookmarkedMessages || [];
       const isBookmarked = current.some(b => b.id === messageId);
@@ -452,39 +466,6 @@ export const useAppStore = create<AppState>()(
         body: JSON.stringify({ userId: user.id, messageId })
       });
     } catch (e) {}
-  },
-
-  togglePin: async (messageId, isPinned) => {
-    try {
-      const res = await fetch(`${API_URL}/api/messages/${messageId}/pin`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPinned })
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        alert(data.error || "Failed to pin message");
-        return;
-      }
-      // Update local state so UI reflects the pin/unpin immediately
-      set((state) => {
-        const updatedMessages = { ...state.messages };
-        for (const channelId of Object.keys(updatedMessages)) {
-          updatedMessages[channelId] = updatedMessages[channelId].map((msg) =>
-            msg.id === messageId ? { ...msg, is_pinned: isPinned } : msg
-          );
-        }
-        const updatedRoomMessages = { ...state.roomMessages };
-        for (const roomId of Object.keys(updatedRoomMessages)) {
-          updatedRoomMessages[roomId] = updatedRoomMessages[roomId].map((msg) =>
-            msg.id === messageId ? { ...msg, is_pinned: isPinned } : msg
-          );
-        }
-        return { messages: updatedMessages, roomMessages: updatedRoomMessages };
-      });
-    } catch (e) {
-      alert("Failed to pin message");
-    }
   },
 
   setProfilePanelUserId: (id) => set({ profilePanelUserId: id }),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Send, Image as ImageIcon, Smile, X, User, Reply, Pin, Bookmark, Trash2 } from "lucide-react";
+import { Send, Image as ImageIcon, Smile, X, User, Reply, Bookmark, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -34,7 +34,7 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function DMView() {
-  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, togglePin, toggleBookmark, bookmarkedMessages, connectDmWebSocket } = useAppStore();
+  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, toggleBookmark, bookmarkedMessages, connectDmWebSocket } = useAppStore();
   const [message, setMessage] = useState("");
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -45,7 +45,6 @@ export function DMView() {
 
   const activeDm = dms.find((d) => d.id === activeDmId);
   const channelMessages = messages[activeDmId || ""] || [];
-  const pinnedMessages = channelMessages.filter(m => m.is_pinned);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -155,28 +154,7 @@ export function DMView() {
         </div>
       </div>
 
-      {/* Messages */}
-      {pinnedMessages.length > 0 && (
-        <div className="bg-card border-b border-border shadow-sm px-5 py-2 flex flex-col gap-1 z-10 shrink-0">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-1">
-            <Pin className="w-3.5 h-3.5" /> {pinnedMessages.length} Pinned Messages
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
-            {pinnedMessages.map((msg) => (
-              <div key={msg.id} className="min-w-[200px] max-w-[300px] bg-muted/50 rounded border border-border p-2 flex flex-col gap-1 shrink-0 cursor-pointer hover:bg-accent transition-colors" onClick={() => {
-                const el = document.getElementById(`message-${msg.id}`);
-                if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("bg-indigo-500/20"); setTimeout(() => el.classList.remove("bg-indigo-500/20"), 2000); }
-              }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-foreground truncate">{msg.userName}</span>
-                  <button onClick={(e) => { e.stopPropagation(); togglePin(msg.id, false); }} className="text-muted-foreground hover:text-red-500 transition-colors" title="Unpin"><Trash2 className="w-3 h-3" /></button>
-                </div>
-                <p className="text-[11px] text-muted-foreground line-clamp-2 break-words">{msg.content}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+
       {/* Messages */}
       <ScrollArea className="flex-1 p-5">
         <div className="space-y-6">
@@ -202,7 +180,6 @@ export function DMView() {
                   {/* Hover Actions */}
                   <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
                     <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
-                    <button onClick={() => togglePin(msg.id, !msg.is_pinned)} className={`p-1 hover:bg-muted rounded ${msg.is_pinned ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`} title={msg.is_pinned ? "Unpin" : "Pin"}><Pin className="w-3 h-3"/></button>
                     <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-blue-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
                   </div>
 
@@ -220,7 +197,7 @@ export function DMView() {
                     <div className="flex items-baseline gap-2 mb-1">
                       <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-[15px] cursor-pointer hover:underline">{msg.userName}</span>
                       <span className="text-xs text-muted-foreground">{formatDate(msg.timestamp)}</span>
-                      {msg.is_pinned && <span className="text-[10px] text-indigo-400 ml-2 font-medium flex items-center gap-0.5" title="Pinned message">📌 Pinned</span>}
+
                     </div>
                   )}
                   {msg.content && <RichText content={msg.content} />}

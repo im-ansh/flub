@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, User, MapPin, Link2, Calendar, Building, Users, UserPlus, UserMinus, MessageSquare, Clock, UserCheck, Code, MessageCircle, Briefcase, Camera } from "lucide-react";
+import { X, User, MapPin, Link2, Calendar, Building, Users, UserPlus, UserMinus, MessageSquare, Clock, UserCheck, Code, MessageCircle, Briefcase, Camera, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -16,7 +16,8 @@ export function UserProfilePanel() {
     following, 
     followUser, 
     unfollowUser, 
-    openDM 
+    openDM,
+    setUserSettingsOpen
   } = useAppStore();
   
   const [userProfile, setUserProfile] = useState<any>(null);
@@ -81,12 +82,21 @@ export function UserProfilePanel() {
         ) : (
           <>
             <div className="flex flex-col items-center text-center">
-              <div className="relative mb-4">
+              <div 
+                className={`relative mb-4 ${isMe ? "cursor-pointer group" : ""}`}
+                onClick={() => isMe && setUserSettingsOpen(true)}
+                title={isMe ? "Click to edit profile" : undefined}
+              >
                 {userProfile?.avatar ? (
-                  <img src={userProfile.avatar} alt="Avatar" className="w-24 h-24 rounded-full object-cover border border-border shadow-sm" />
+                  <img src={userProfile.avatar} alt="Avatar" className="w-24 h-24 rounded-full object-cover border border-border shadow-sm group-hover:opacity-80 transition-opacity" />
                 ) : (
-                  <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border border-border shadow-sm">
+                  <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border border-border shadow-sm group-hover:border-foreground/30 transition-colors">
                     <span className="text-3xl font-bold text-foreground/80">{userProfile?.name?.charAt(0)?.toUpperCase()}</span>
+                  </div>
+                )}
+                {isMe && (
+                  <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    <Camera className="w-6 h-6 text-white" />
                   </div>
                 )}
                 <div className={`absolute bottom-0 right-1 w-5 h-5 rounded-full border-2 border-background shadow-sm ${
@@ -107,7 +117,16 @@ export function UserProfilePanel() {
                 </div>
               )}
               
-              {!isMe && (
+              {isMe ? (
+                <div className="flex gap-2 w-full mt-6">
+                  <button 
+                    onClick={() => setUserSettingsOpen(true)}
+                    className="flex-1 py-2 rounded-md text-xs font-semibold bg-foreground text-background hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <Settings className="w-4 h-4" /> Edit Profile
+                  </button>
+                </div>
+              ) : (
                 <div className="flex gap-2 w-full mt-6">
                   {isFollowing ? (
                     <button 
