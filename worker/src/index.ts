@@ -647,6 +647,41 @@ app.post("/api/rooms/:roomId/messages", async (c) => {
 
 
 // --------------------------------------------------------
+// Kanban Tasks API
+// --------------------------------------------------------
+
+app.get("/api/servers/:serverId/tasks", async (c) => {
+  const serverId = c.req.param("serverId");
+  const { results } = await c.env.DB.prepare("SELECT * FROM kanban_tasks WHERE server_id = ? ORDER BY created_at DESC").bind(serverId).all();
+  return c.json(results || []);
+});
+
+app.post("/api/servers/:serverId/tasks", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO kanban_tasks (id, server_id, title, description, status) VALUES (?, ?, ?, ?, ?)").bind(
+    id, serverId, body.title, body.description || "", body.status || "todo"
+  ).run();
+  return c.json({ id, ...body }, 201);
+});
+
+app.patch("/api/tasks/:taskId", async (c) => {
+  const taskId = c.req.param("taskId");
+  const body = await c.req.json();
+  if (body.status) {
+    await c.env.DB.prepare("UPDATE kanban_tasks SET status = ? WHERE id = ?").bind(body.status, taskId).run();
+  }
+  return c.json({ success: true });
+});
+
+app.delete("/api/tasks/:taskId", async (c) => {
+  const taskId = c.req.param("taskId");
+  await c.env.DB.prepare("DELETE FROM kanban_tasks WHERE id = ?").bind(taskId).run();
+  return c.json({ success: true });
+});
+
+// --------------------------------------------------------
 // Voice Rooms & Cloudflare Realtime Kit API
 // --------------------------------------------------------
 
