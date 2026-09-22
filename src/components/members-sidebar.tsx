@@ -44,7 +44,7 @@ export function MembersSidebar() {
                 >
                   <div className="relative shrink-0">
                     <div className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-bold text-xs shadow-sm overflow-hidden">
-                      {member.avatar ? <img src={member.avatar} alt="Avatar" className="w-full h-full object-cover" /> : member.name.charAt(0).toUpperCase()}
+                      {member.avatar ? <img src={member.avatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : member.name.charAt(0).toUpperCase()}
                     </div>
                     <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 border-2 border-card rounded-full ${
                       statusColors[member.status] || statusColors.offline

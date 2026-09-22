@@ -62,7 +62,7 @@ export function TopNav() {
             className="flex items-center gap-2 py-1 px-2 rounded-md hover:bg-accent transition-colors"
           >
               <div className="w-7 h-7 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs overflow-hidden">
-                {currentUser?.avatar ? <img src={currentUser.avatar} alt="Avatar" className="w-full h-full object-cover" /> : currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : <User className="w-3.5 h-3.5" />}
+                {currentUser?.avatar ? <img src={currentUser.avatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : <User className="w-3.5 h-3.5" />}
               </div>
               <div className="text-left hidden sm:block">
                 <div className="text-xs font-medium text-foreground leading-tight truncate max-w-[80px]">

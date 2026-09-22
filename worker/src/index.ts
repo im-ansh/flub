@@ -393,6 +393,12 @@ app.get("/api/files/:key", async (c) => {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("etag", object.httpEtag);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+
+  const ifNoneMatch = c.req.header("if-none-match");
+  if (ifNoneMatch && (ifNoneMatch === object.httpEtag || ifNoneMatch === `"${object.httpEtag}"` || `"${ifNoneMatch}"` === object.httpEtag)) {
+    return new Response(null, { status: 304, headers });
+  }
 
   return new Response(object.body, { headers });
 });
@@ -477,7 +483,7 @@ app.get("/api/utils/link-preview", async (c) => {
 app.post("/api/messages/:messageId/bookmark", async (c) => {
   try {
     const messageId = c.req.param("messageId");
-    const body = await c.req.json();
+    const body = await c.req.json().catch(() => ({}));
     const userId = body.userId;
     
     if (!userId || userId === "pending") return c.json({ error: "Missing or invalid userId" }, 400);
@@ -497,6 +503,34 @@ app.post("/api/messages/:messageId/bookmark", async (c) => {
       const userExists = await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId).first();
       if (!userExists) {
         await c.env.DB.prepare("INSERT INTO users (id, name) VALUES (?, 'User')").bind(userId).run();
+      }
+
+      // Check if message exists in messages table; if not, check room_messages or payload
+      const msgExists = await c.env.DB.prepare("SELECT 1 FROM messages WHERE id = ?").bind(messageId).first();
+      if (!msgExists) {
+        let inserted = false;
+        try {
+          const roomMsg: any = await c.env.DB.prepare("SELECT * FROM room_messages WHERE id = ?").bind(messageId).first();
+          if (roomMsg) {
+            await c.env.DB.prepare(
+              "INSERT OR IGNORE INTO messages (id, channel_id, user_id, content, timestamp) VALUES (?, ?, ?, ?, ?)"
+            ).bind(roomMsg.id, roomMsg.room_id || "room", roomMsg.user_id || userId, roomMsg.content || "", roomMsg.timestamp || new Date().toISOString()).run();
+            inserted = true;
+          }
+        } catch (e) {}
+
+        if (!inserted) {
+          const authorId = body.authorId || userId;
+          const authorName = body.authorName || "User";
+          const authorAvatar = body.authorAvatar || null;
+          const chId = body.channelId || "saved";
+          await c.env.DB.prepare("INSERT OR IGNORE INTO channels (id, server_id, name, type) VALUES (?, NULL, 'Saved Messages', 'text')").bind(chId).run().catch(() => {});
+          await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(authorId, authorName, authorAvatar).run().catch(() => {});
+
+          await c.env.DB.prepare(
+            "INSERT OR IGNORE INTO messages (id, channel_id, user_id, content, timestamp) VALUES (?, ?, ?, ?, ?)"
+          ).bind(messageId, chId, authorId, body.content || "", new Date().toISOString()).run().catch(() => {});
+        }
       }
 
       await c.env.DB.prepare(
@@ -933,7 +967,7 @@ app.post("/api/users/sync", async (c) => {
       INSERT INTO users (id, name, avatar) VALUES (?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET 
         name = excluded.name,
-        avatar = coalesce(users.avatar, excluded.avatar)
+        avatar = coalesce(nullif(users.avatar, ''), excluded.avatar)
     `).bind(id, name, avatar || null).run();
     return c.json({ success: true });
   } catch (err: any) {

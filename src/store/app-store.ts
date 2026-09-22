@@ -257,6 +257,7 @@ interface AppState {
   setActiveServerId: (id: string | null) => void;
   setActiveChannel: (id: string | null) => void;
   setActiveChannelId: (id: string | null) => void;
+  setActiveDmId: (id: string | null) => void;
   setActiveView: (view: ViewTab) => void;
   setActiveThreadId: (id: string | null) => void;
   fetchKanbanTasks: (serverId: string) => Promise<void>;
@@ -416,27 +417,34 @@ export const useAppStore = create<AppState>()(
     try {
       const current = get().bookmarkedMessages || [];
       const isBookmarked = current.some(b => b.id === messageId);
+      let targetMsg: Message | null = null;
       if (isBookmarked) {
         set({ bookmarkedMessages: current.filter(b => b.id !== messageId) });
       } else {
-        let msg = null;
         for (const ch of Object.values(get().messages)) {
            const found = ch.find(m => m.id === messageId);
-           if (found) { msg = found; break; }
+           if (found) { targetMsg = found; break; }
         }
-        if (!msg) {
+        if (!targetMsg) {
            for (const ch of Object.values(get().roomMessages)) {
               const found = ch.find(m => m.id === messageId);
-              if (found) { msg = found; break; }
+              if (found) { targetMsg = found; break; }
            }
         }
-        if (msg) set({ bookmarkedMessages: [msg, ...current] });
+        if (targetMsg) set({ bookmarkedMessages: [targetMsg, ...current] });
       }
       
       const res = await fetch(`${API_URL}/api/messages/${messageId}/bookmark`, { 
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id })
+        body: JSON.stringify({ 
+          userId: user.id,
+          content: targetMsg?.content,
+          channelId: targetMsg?.channelId,
+          authorId: targetMsg?.userId,
+          authorName: targetMsg?.userName,
+          authorAvatar: targetMsg?.userAvatar,
+        })
       });
       if (res.ok) {
         get().fetchBookmarks();
@@ -719,6 +727,7 @@ export const useAppStore = create<AppState>()(
   },
 
   setActiveChannelId: (id) => { get().setActiveChannel(id); },
+  setActiveDmId: (id) => set({ activeDmId: id }),
   setActiveView: (view) => set({ activeView: view }),
   setActiveThreadId: (id) => set({ activeThreadId: id }),
 
@@ -1430,7 +1439,8 @@ export const useAppStore = create<AppState>()(
         currentUser: state.currentUser,
         activeServerId: state.activeServerId,
         activeChannelId: state.activeChannelId,
-        activeView: state.activeView
+        activeView: state.activeView,
+        bookmarkedMessages: state.bookmarkedMessages,
       }),
     }
   )

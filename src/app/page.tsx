@@ -50,7 +50,12 @@ function AppShell() {
         <div className="flex flex-col flex-1 overflow-hidden">
           <TopNav />
           <div className="flex flex-1 overflow-hidden">
-            {!activeServerId ? (
+            {activeView === "bookmarks" ? (
+              <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
+                <BookmarksView />
+                <UserProfilePanel />
+              </main>
+            ) : !activeServerId ? (
               <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
                 {activeView === "dm" ? <DMView /> : <DiscoverView />}
                 <FollowedSidebar />
@@ -113,7 +118,7 @@ export default function Home() {
             useAppStore.getState().setCurrentUser({
               id: session.user.id,
               name: userData.name || meta?.displayName || session.user.email?.split("@")[0] || "User",
-              avatar: userData.avatar,
+              avatar: userData.avatar || meta?.avatar_url || meta?.picture || "",
               bio: userData.bio,
               status: userData.status || "offline",
               institution: userData.institution || "",
@@ -127,6 +132,7 @@ export default function Home() {
             useAppStore.getState().setCurrentUser({
               id: session.user.id,
               name: meta?.displayName || session.user.email?.split("@")[0] || "User",
+              avatar: meta?.avatar_url || meta?.picture || "",
             });
           })
           .finally(() => {

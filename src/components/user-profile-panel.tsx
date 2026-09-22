@@ -88,7 +88,7 @@ export function UserProfilePanel() {
                 title={isMe ? "Click to edit profile" : undefined}
               >
                 {userProfile?.avatar ? (
-                  <img src={userProfile.avatar} alt="Avatar" className="w-24 h-24 rounded-full object-cover border border-border shadow-sm group-hover:opacity-80 transition-opacity" />
+                  <img src={userProfile.avatar} alt="Avatar" loading="lazy" decoding="async" className="w-24 h-24 rounded-full object-cover border border-border shadow-sm group-hover:opacity-80 transition-opacity" />
                 ) : (
                   <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border border-border shadow-sm group-hover:border-foreground/30 transition-colors">
                     <span className="text-3xl font-bold text-foreground/80">{userProfile?.name?.charAt(0)?.toUpperCase()}</span>

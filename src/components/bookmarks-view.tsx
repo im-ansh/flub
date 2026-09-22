@@ -1,25 +1,55 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Bookmark, Trash2, Hash, Server, ChevronRight } from "lucide-react";
+import { Bookmark, Trash2, Hash, Server, ChevronRight, MessageSquare } from "lucide-react";
 import { RichText } from "./rich-text";
 import { useEffect } from "react";
 
 export function BookmarksView() {
-  const { bookmarkedMessages, toggleBookmark, fetchBookmarks, servers, setActiveServer, setActiveChannel, setActiveView } = useAppStore();
+  const { 
+    bookmarkedMessages, 
+    toggleBookmark, 
+    fetchBookmarks, 
+    servers, 
+    fetchChannels,
+    setActiveServer, 
+    setActiveChannel, 
+    setActiveView,
+    dms,
+    setActiveDmId,
+    currentUser 
+  } = useAppStore();
 
   useEffect(() => {
-    fetchBookmarks();
-  }, [fetchBookmarks]);
+    if (currentUser?.id && currentUser.id !== "pending") {
+      fetchBookmarks();
+    }
+  }, [currentUser?.id, fetchBookmarks]);
+
+  useEffect(() => {
+    servers.forEach(s => {
+      if (!s.channels || s.channels.length === 0) {
+        fetchChannels(s.id);
+      }
+    });
+  }, [servers, fetchChannels]);
 
   const handleTeleport = (serverId: string, channelId: string, messageId: string) => {
-    if (serverId && serverId !== "unknown") {
-      setActiveServer(serverId);
+    const isDm = dms.some(d => d.id === channelId);
+    if (isDm) {
+      setActiveServer(null);
+      setActiveDmId(channelId);
+      setActiveView("dm");
+    } else {
+      if (serverId && serverId !== "unknown") {
+        setActiveServer(serverId);
+      }
+      if (channelId && channelId !== "unknown") {
+        setActiveChannel(channelId);
+      }
+      setActiveView("chat");
     }
-    if (channelId && channelId !== "unknown") {
-      setActiveChannel(channelId);
-    }
-    setActiveView("chat");
+
     // Wait for render then scroll
     setTimeout(() => {
       const el = document.getElementById(`message-${messageId}`);
@@ -40,14 +70,21 @@ export function BookmarksView() {
     let sName = "Direct Messages / Saved";
     let cName = "Saved Messages";
 
-    servers.forEach(s => {
-      const ch = s.channels.find(c => c.id === cId);
-      if (ch) {
-        sId = s.id;
-        sName = s.name;
-        cName = ch.name;
-      }
-    });
+    const matchingDm = dms.find(d => d.id === cId);
+    if (matchingDm) {
+      sName = "Direct Messages";
+      const otherUser = matchingDm.user1_id === currentUser.id ? matchingDm.user2_name : matchingDm.user1_name;
+      cName = otherUser ? `@${otherUser}` : "Direct Message";
+    } else {
+      servers.forEach(s => {
+        const ch = s.channels?.find(c => c.id === cId);
+        if (ch) {
+          sId = s.id;
+          sName = s.name;
+          cName = ch.name;
+        }
+      });
+    }
 
     if (!grouped[sId]) grouped[sId] = { _meta: { name: sName } };
     if (!grouped[sId][cId]) grouped[sId][cId] = { _meta: { name: cName }, msgs: [] };
@@ -60,6 +97,9 @@ export function BookmarksView() {
       <div className="h-12 border-b border-border flex items-center px-4 shrink-0 shadow-sm z-10 bg-card/50 backdrop-blur-md">
         <Bookmark className="w-5 h-5 text-indigo-500 mr-2" />
         <h2 className="font-semibold text-foreground">Bookmarks</h2>
+        <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
+          {bookmarkedMessages.length}
+        </span>
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 space-y-8">
@@ -75,7 +115,7 @@ export function BookmarksView() {
             return (
               <div key={sId} className="space-y-4">
                 <div className="flex items-center gap-2 text-foreground font-bold text-lg border-b border-border pb-2">
-                  <Server className="w-5 h-5 text-muted-foreground" />
+                  {sId === "unknown" ? <MessageSquare className="w-5 h-5 text-muted-foreground" /> : <Server className="w-5 h-5 text-muted-foreground" />}
                   {serverGroup._meta.name as string}
                 </div>
                 
@@ -105,7 +145,13 @@ export function BookmarksView() {
                               >
                                 <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-medium text-sm shrink-0 overflow-hidden">
                                   {userAvatar ? (
-                                    <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                                    <img 
+                                      src={userAvatar} 
+                                      alt="Avatar" 
+                                      loading="lazy" 
+                                      decoding="async" 
+                                      className="w-full h-full object-cover" 
+                                    />
                                   ) : (
                                     userName.charAt(0).toUpperCase()
                                   )}

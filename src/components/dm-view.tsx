@@ -140,7 +140,7 @@ export function DMView() {
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative">
             {friendAvatar ? (
-              <img src={friendAvatar} alt={friendName} className="w-8 h-8 rounded-full object-cover" />
+              <img src={friendAvatar} alt={friendName} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover" />
             ) : (
               <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-sm">
                 {friendName.charAt(0).toUpperCase()}
@@ -165,9 +165,9 @@ export function DMView() {
                 {!isConsecutive ? (
                   <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center shrink-0 overflow-hidden">
                     {msg.userId === currentUser.id ? (
-                      currentUser.avatar ? <img src={currentUser.avatar} alt="Avatar" className="w-full h-full object-cover" /> : <div className="font-medium text-sm text-muted-foreground">{msg.userName.charAt(0).toUpperCase()}</div>
+                      currentUser.avatar ? <img src={currentUser.avatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : <div className="font-medium text-sm text-muted-foreground">{msg.userName.charAt(0).toUpperCase()}</div>
                     ) : (
-                      friendAvatar ? <img src={friendAvatar} alt="Avatar" className="w-full h-full object-cover" /> : <div className="font-medium text-sm text-muted-foreground">{msg.userName.charAt(0).toUpperCase()}</div>
+                      friendAvatar ? <img src={friendAvatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : <div className="font-medium text-sm text-muted-foreground">{msg.userName.charAt(0).toUpperCase()}</div>
                     )}
                   </div>
                 ) : (
