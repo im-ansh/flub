@@ -93,7 +93,8 @@ export function UserSettingsModal() {
         await supabase.auth.updateUser({
           data: {
             displayName: finalName,
-            avatar_url: finalAvatar,
+            custom_avatar: finalAvatar || null,
+            avatar_url: finalAvatar || null,
           }
         });
       } catch (err) {}
@@ -127,6 +128,14 @@ export function UserSettingsModal() {
         const data = await res.json();
         setAvatarPreview(data.url);
         await updateProfile({ avatar: data.url });
+        try {
+          await supabase.auth.updateUser({
+            data: {
+              custom_avatar: data.url,
+              avatar_url: data.url,
+            }
+          });
+        } catch (err) {}
       }
     } catch (err) {
       console.error("Upload failed", err);
@@ -237,7 +246,19 @@ export function UserSettingsModal() {
                         {avatarPreview && (
                           <button
                             type="button"
-                            onClick={() => { setAvatarPreview(null); setAvatarUrlInput(""); }}
+                            onClick={async () => {
+                              setAvatarPreview(null);
+                              setAvatarUrlInput("");
+                              await updateProfile({ avatar: "" });
+                              try {
+                                await supabase.auth.updateUser({
+                                  data: {
+                                    custom_avatar: null,
+                                    avatar_url: null,
+                                  }
+                                });
+                              } catch (err) {}
+                            }}
                             className="px-3 py-2 rounded-md border border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5"
                           >
                             <Trash2 className="w-3.5 h-3.5" /> Remove

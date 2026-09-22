@@ -961,15 +961,26 @@ app.get("/api/users", async (c) => {
 app.post("/api/users/sync", async (c) => {
   try {
     const body = await c.req.json();
-    const { id, name, avatar } = body;
+    const { id, name, avatar, custom_avatar } = body;
     if (!id || !name) return c.json({ error: "Missing id or name" }, 400);
+
+    const existing: any = await c.env.DB.prepare("SELECT avatar FROM users WHERE id = ?").bind(id).first();
+    let finalAvatar = avatar || null;
+
+    if (custom_avatar) {
+      finalAvatar = custom_avatar;
+    } else if (existing?.avatar) {
+      // User already has an avatar in DB (e.g. previously uploaded or saved); keep it so OAuth logins do not overwrite it
+      finalAvatar = existing.avatar;
+    }
+
     await c.env.DB.prepare(`
       INSERT INTO users (id, name, avatar) VALUES (?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET 
         name = excluded.name,
-        avatar = coalesce(nullif(users.avatar, ''), excluded.avatar)
-    `).bind(id, name, avatar || null).run();
-    return c.json({ success: true });
+        avatar = ?
+    `).bind(id, name, finalAvatar, finalAvatar).run();
+    return c.json({ success: true, avatar: finalAvatar });
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }

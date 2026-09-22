@@ -98,13 +98,15 @@ export default function Home() {
         }
         const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
         const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
+        const customAvatar = meta?.custom_avatar || null;
         fetch(`${API_URL}/api/users/sync`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: session.user.id,
             name: displayName,
-            avatar: meta?.avatar_url || null,
+            avatar: customAvatar || meta?.avatar_url || null,
+            custom_avatar: customAvatar,
           })
         })
           .catch(() => {})
@@ -118,7 +120,7 @@ export default function Home() {
             useAppStore.getState().setCurrentUser({
               id: session.user.id,
               name: userData.name || meta?.displayName || session.user.email?.split("@")[0] || "User",
-              avatar: userData.avatar || meta?.avatar_url || meta?.picture || "",
+              avatar: userData.avatar || meta?.custom_avatar || meta?.avatar_url || meta?.picture || "",
               bio: userData.bio,
               status: userData.status || "offline",
               institution: userData.institution || "",
@@ -132,7 +134,7 @@ export default function Home() {
             useAppStore.getState().setCurrentUser({
               id: session.user.id,
               name: meta?.displayName || session.user.email?.split("@")[0] || "User",
-              avatar: meta?.avatar_url || meta?.picture || "",
+              avatar: meta?.custom_avatar || meta?.avatar_url || meta?.picture || "",
             });
           })
           .finally(() => {
@@ -160,6 +162,7 @@ export default function Home() {
       } else {
         const meta = session.user.user_metadata;
         const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
+        const customAvatar = meta?.custom_avatar || null;
         const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
         fetch(`${API_URL}/api/users/sync`, {
           method: "POST",
@@ -167,7 +170,8 @@ export default function Home() {
           body: JSON.stringify({
             id: session.user.id,
             name: displayName,
-            avatar: meta?.avatar_url || null,
+            avatar: customAvatar || meta?.avatar_url || null,
+            custom_avatar: customAvatar,
           }),
         }).catch(() => {});
       }

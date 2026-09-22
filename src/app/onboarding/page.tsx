@@ -46,7 +46,7 @@ export default function Onboarding() {
       if (session) {
         setSessionUser(session.user);
         setName(session.user.user_metadata?.displayName || session.user.email?.split("@")[0] || "");
-        setAvatarPreview(session.user.user_metadata?.avatar_url || null);
+        setAvatarPreview(session.user.user_metadata?.custom_avatar || session.user.user_metadata?.avatar_url || null);
       } else {
         router.push("/login");
       }
@@ -110,7 +110,8 @@ export default function Onboarding() {
         data: {
           onboardingComplete: true,
           displayName: name.trim(),
-          avatar_url: avatarPreview,
+          custom_avatar: avatarPreview || null,
+          avatar_url: avatarPreview || null,
         }
       });
       
