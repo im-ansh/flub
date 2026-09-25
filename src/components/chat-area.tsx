@@ -38,9 +38,31 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function ChatArea() {
-  const { activeServerId, activeChannelId, servers, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, setActiveThreadId, deleteMessage, editMessage, toggleBookmark, bookmarkedMessages, markChannelAsRead } = useAppStore();
+  const { 
+    activeServerId, 
+    activeChannelId, 
+    servers, 
+    messages, 
+    sendMessage, 
+    currentUser, 
+    setProfilePanelUserId, 
+    fetchMessages, 
+    setActiveThreadId, 
+    deleteMessage, 
+    editMessage, 
+    toggleBookmark, 
+    bookmarkedMessages, 
+    markChannelAsRead,
+    replyDrafts,
+    setReplyDraft,
+  } = useAppStore();
   const [message, setMessage] = useState("");
-  const [replyingTo, setReplyingTo] = useState<any>(null);
+  const replyingTo = activeChannelId && replyDrafts ? replyDrafts[activeChannelId] : null;
+  const setReplyingTo = (val: any) => {
+    if (activeChannelId) {
+      setReplyDraft(activeChannelId, val ? { id: val.id, userName: val.userName, content: val.content } : null);
+    }
+  };
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);

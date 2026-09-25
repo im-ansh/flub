@@ -326,7 +326,11 @@ app.post("/api/channels/:channelId/messages", async (c) => {
   try {
     const replyToId = body.replyToId || body.reply_to_id || null;
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(userId, userName, body.userAvatar || null).run();
-    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments, reply_to_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null, replyToId).run();
+    try {
+      await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments, reply_to_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null, replyToId).run();
+    } catch (dbErr) {
+      await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments) VALUES (?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null).run();
+    }
     
     // Broadcast message via Durable Object WebSocket
     try {

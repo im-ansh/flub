@@ -34,9 +34,14 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function DMView() {
-  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, toggleBookmark, bookmarkedMessages, connectDmWebSocket } = useAppStore();
+  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, toggleBookmark, bookmarkedMessages, connectDmWebSocket, replyDrafts, setReplyDraft } = useAppStore();
   const [message, setMessage] = useState("");
-  const [replyingTo, setReplyingTo] = useState<any>(null);
+  const replyingTo = activeDmId && replyDrafts ? replyDrafts[activeDmId] : null;
+  const setReplyingTo = (val: any) => {
+    if (activeDmId) {
+      setReplyDraft(activeDmId, val ? { id: val.id, userName: val.userName, content: val.content } : null);
+    }
+  };
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -118,7 +123,8 @@ export function DMView() {
       setPendingFiles([]);
     }
 
-    sendMessage(activeDm.id, message.trim(), attachments.length > 0 ? attachments : undefined);
+    sendMessage(activeDm.id, message.trim(), attachments.length > 0 ? attachments : undefined, replyingTo?.id);
+    setReplyingTo(null);
     setMessage("");
   };
 

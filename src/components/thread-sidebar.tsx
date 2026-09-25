@@ -35,7 +35,10 @@ export function ThreadSidebar() {
           </div>
           <button onClick={() => setActiveThreadId(null)} className="p-1 hover:bg-muted rounded"><X className="w-4 h-4"/></button>
         </div>
-        <div className="p-8 text-center text-muted-foreground text-sm">Message not found.</div>
+        <div className="p-8 text-center text-muted-foreground text-sm flex items-center justify-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+          <span>Loading thread...</span>
+        </div>
       </div>
     );
   }

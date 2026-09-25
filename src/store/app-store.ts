@@ -211,6 +211,9 @@ interface AppState {
   activeChannelId: string | null;
   activeView: ViewTab;
   activeThreadId: string | null;
+  messageReplies: Record<string, string>;
+  replyDrafts: Record<string, { id: string; userName: string; content: string } | null>;
+  setReplyDraft: (channelId: string, reply: { id: string; userName: string; content: string } | null) => void;
   kanbanTasks: KanbanTask[];
   messages: Record<string, Message[]>;
   isMembersSidebarOpen: boolean;
@@ -378,6 +381,11 @@ export const useAppStore = create<AppState>()(
   activeChannelId: null,
   activeView: "chat",
   activeThreadId: null,
+  messageReplies: {},
+  replyDrafts: {},
+  setReplyDraft: (channelId, reply) => set((s) => ({
+    replyDrafts: { ...s.replyDrafts, [channelId]: reply }
+  })),
   kanbanTasks: [],
   messages: {},
   isMembersSidebarOpen: true,
@@ -799,20 +807,42 @@ export const useAppStore = create<AppState>()(
       const res = await fetch(`${API_URL}/api/channels/${channelId}/messages`, { cache: 'no-store' });
       if (res.ok) {
         const msgs = await res.json();
-        const formatted: Message[] = (msgs || []).map((m: any) => ({
-          id: m.id,
-          userId: m.user_id || m.userId || "user",
-          userName: m.user_name || m.userName || "User",
-          userAvatar: m.user_avatar || m.userAvatar || "",
-          content: m.content,
-          timestamp: new Date(m.timestamp || Date.now()),
-          channelId,
-          attachments: m.attachments ? (typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments) : undefined,
-          is_pinned: m.is_pinned === 1 || m.is_pinned === true,
-          edited: m.edited === 1 || m.edited === true,
-          reply_to_id: m.reply_to_id || undefined,
-          reactions: m.reactions ? (typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions) : [],
-        }));
+        const currentReplies = get().messageReplies || {};
+        const newReplies: Record<string, string> = { ...currentReplies };
+
+        const formatted: Message[] = (msgs || []).map((m: any) => {
+          let replyId = m.reply_to_id || m.replyToId || currentReplies[m.id];
+          let cleanContent = m.content || "";
+
+          // Check for embedded invisible reply trailer <!--reply_to:MSG_ID-->
+          const match = cleanContent.match(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/);
+          if (match) {
+            replyId = match[1];
+            cleanContent = cleanContent.replace(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/, "");
+          }
+
+          if (replyId) {
+            newReplies[m.id] = replyId;
+          }
+
+          return {
+            id: m.id,
+            userId: m.user_id || m.userId || "user",
+            userName: m.user_name || m.userName || "User",
+            userAvatar: m.user_avatar || m.userAvatar || "",
+            content: cleanContent,
+            timestamp: new Date(m.timestamp || Date.now()),
+            channelId,
+            attachments: m.attachments ? (typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments) : undefined,
+            is_pinned: m.is_pinned === 1 || m.is_pinned === true,
+            edited: m.edited === 1 || m.edited === true,
+            reply_to_id: replyId || undefined,
+            reactions: m.reactions ? (typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions) : [],
+          };
+        });
+
+        // Persist discovered replies to state so they are saved
+        set({ messageReplies: newReplies });
 
         const currentMsgs = get().messages[channelId] || [];
         // Preserve optimistic messages sent within the last 5 seconds that haven't appeared in DB yet
@@ -824,7 +854,6 @@ export const useAppStore = create<AppState>()(
 
         const merged = [...formatted, ...pendingOptimistic];
 
-        // Only update state if message count or last message changed to avoid unnecessary re-renders
         const hasChanged = currentMsgs.length !== merged.length ||
           (merged.length > 0 && currentMsgs[currentMsgs.length - 1]?.id !== merged[merged.length - 1]?.id);
 
@@ -887,12 +916,28 @@ export const useAppStore = create<AppState>()(
             return;
           }
           if (msg.id && msg.content !== undefined) {
+            const currentReplies = get().messageReplies || {};
+            let replyId = msg.reply_to_id || msg.replyToId || currentReplies[msg.id];
+            let cleanContent = msg.content || "";
+            const match = cleanContent.match(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/);
+            if (match) {
+              replyId = match[1];
+              cleanContent = cleanContent.replace(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/, "");
+            }
+            if (replyId) {
+              set((s) => ({ messageReplies: { ...s.messageReplies, [msg.id]: replyId } }));
+            }
+            const normalizedMsg = {
+              ...msg,
+              content: cleanContent,
+              reply_to_id: replyId || undefined,
+            };
             const currentMsgs = get().messages[channelId] || [];
             if (!currentMsgs.find((m) => m.id === msg.id)) {
-            set((s) => ({
-              messages: { ...s.messages, [channelId]: [...(s.messages[channelId] || []), msg] },
-            }));
-          }
+              set((s) => ({
+                messages: { ...s.messages, [channelId]: [...(s.messages[channelId] || []), normalizedMsg] },
+              }));
+            }
           }
         } catch (e) {}
       };
@@ -1000,8 +1045,9 @@ export const useAppStore = create<AppState>()(
   sendMessage: (channelId, content, attachments, replyToId) => {
     if (!content.trim() && (!attachments || attachments.length === 0)) return;
     const user = get().currentUser;
+    const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const newMsg: Message = {
-      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: msgId,
       userId: user.id,
       userName: user.name,
       userAvatar: user.avatar,
@@ -1012,8 +1058,12 @@ export const useAppStore = create<AppState>()(
       reply_to_id: replyToId,
     };
 
+    const currentReplies = get().messageReplies || {};
+    const updatedReplies = replyToId ? { ...currentReplies, [msgId]: replyToId } : currentReplies;
+
     set((state) => ({
       messages: { ...state.messages, [channelId]: [...(state.messages[channelId] || []), newMsg] },
+      messageReplies: updatedReplies,
     }));
 
     const ws = get().ws;
@@ -1022,6 +1072,7 @@ export const useAppStore = create<AppState>()(
     }
 
     try {
+      const payloadContent = replyToId ? `${content.trim()}<!--reply_to:${replyToId}-->` : content.trim();
       fetch(`${API_URL}/api/channels/${channelId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1029,9 +1080,11 @@ export const useAppStore = create<AppState>()(
           id: newMsg.id,
           userId: user.id,
           userName: user.name,
-          content: content.trim(),
+          userAvatar: user.avatar,
+          content: payloadContent,
           attachments: attachments ? JSON.stringify(attachments) : null,
           replyToId,
+          reply_to_id: replyToId,
         }),
       }).catch(() => {});
     } catch (e) {}
@@ -1751,6 +1804,9 @@ export const useAppStore = create<AppState>()(
         activeView: state.activeView,
         bookmarkedMessages: state.bookmarkedMessages,
         joinedServerIds: state.joinedServerIds,
+        activeThreadId: state.activeThreadId,
+        messageReplies: state.messageReplies,
+        replyDrafts: state.replyDrafts,
       }),
     }
   )
