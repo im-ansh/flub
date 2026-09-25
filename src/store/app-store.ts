@@ -206,6 +206,7 @@ export interface KanbanTask {
 
 interface AppState {
   servers: Server[];
+  joinedServerIds: string[];
   activeServerId: string | null;
   activeChannelId: string | null;
   activeView: ViewTab;
@@ -372,6 +373,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
   // No placeholder data — everything from API
   servers: [],
+  joinedServerIds: [],
   activeServerId: null,
   activeChannelId: null,
   activeView: "chat",
@@ -534,30 +536,68 @@ export const useAppStore = create<AppState>()(
 
   fetchServers: async (userId?: string) => {
     try {
+      let allServers: any[] = [];
+      try {
+        const res = await fetch(`${API_URL}/api/servers`);
+        if (res.ok) {
+          allServers = await res.json();
+        }
+      } catch (e) {
+        console.warn("fetch /api/servers error:", e);
+      }
+
+      if (!Array.isArray(allServers)) allServers = [];
+
+      // Always populate discoverServers so marketplace is never empty
+      const discoverMapped: Server[] = allServers.map((s: any) => ({
+        id: s.id,
+        name: s.name,
+        icon: s.icon || null,
+        banner: s.banner || null,
+        categories: [],
+        channels: [],
+        members: [],
+        memberCount: s.member_count || 1,
+        roles: [],
+        channelCount: s.channel_count || 1,
+        courseCount: s.course_count || 0,
+      }));
+      set({ discoverServers: discoverMapped });
+
       const uid = userId || get().currentUser?.id;
-      if (!uid || uid === "pending") {
-        set({ servers: [] });
-        return;
+      let joinedIds: string[] = get().joinedServerIds || [];
+
+      // If backend has user membership records, merge them
+      if (uid && uid !== "pending") {
+        try {
+          const userRes = await fetch(`${API_URL}/api/users/${uid}/servers`);
+          if (userRes.ok) {
+            const userServers = await userRes.json();
+            if (Array.isArray(userServers) && userServers.length > 0) {
+              const apiIds = userServers.map((s: any) => s.id);
+              joinedIds = Array.from(new Set([...joinedIds, ...apiIds]));
+            }
+          }
+        } catch (_) {}
       }
-      const res = await fetch(`${API_URL}/api/users/${uid}/servers`);
-      if (res.ok) {
-        const data = await res.json();
-        const mapped: Server[] = (data || []).map((s: any) => {
-          const defaultCatId = `${s.id}-c1`;
-          return {
-            id: s.id,
-            name: s.name,
-            icon: s.icon || null,
-            banner: s.banner || null,
-            categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
-            channels: [],
-            members: [],
-            memberCount: s.member_count || 0,
-            roles: [],
-          };
-        });
-        set({ servers: mapped });
-      }
+
+      const joinedServers = allServers.filter((s: any) => joinedIds.includes(s.id));
+      const mapped: Server[] = joinedServers.map((s: any) => {
+        const defaultCatId = `${s.id}-c1`;
+        return {
+          id: s.id,
+          name: s.name,
+          icon: s.icon || null,
+          banner: s.banner || null,
+          categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
+          channels: [],
+          members: [],
+          memberCount: s.member_count || 1,
+          roles: [],
+        };
+      });
+
+      set({ servers: mapped, joinedServerIds: joinedIds });
     } catch (err) {
       console.warn("fetchServers error:", err);
     }
@@ -565,10 +605,26 @@ export const useAppStore = create<AppState>()(
 
   fetchDiscoverServers: async () => {
     try {
-      const res = await fetch(`${API_URL}/api/servers/discover`);
-      if (res.ok) {
-        const data = await res.json();
-        const mapped: Server[] = (data || []).map((s: any) => ({
+      let data = null;
+      try {
+        const res = await fetch(`${API_URL}/api/servers/discover`);
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json) && json.length > 0) {
+            data = json;
+          }
+        }
+      } catch (_) {}
+
+      if (!data) {
+        const res = await fetch(`${API_URL}/api/servers`);
+        if (res.ok) {
+          data = await res.json();
+        }
+      }
+
+      if (Array.isArray(data)) {
+        const mapped: Server[] = data.map((s: any) => ({
           id: s.id,
           name: s.name,
           icon: s.icon || null,
@@ -576,64 +632,112 @@ export const useAppStore = create<AppState>()(
           categories: [],
           channels: [],
           members: [],
-          memberCount: s.member_count || 0,
+          memberCount: s.member_count || 1,
           roles: [],
-          channelCount: s.channel_count || 0,
+          channelCount: s.channel_count || 1,
           courseCount: s.course_count || 0,
         }));
         set({ discoverServers: mapped });
       }
-    } catch (err) {}
+    } catch (err) {
+      console.warn("fetchDiscoverServers error:", err);
+    }
   },
 
-  joinServer: async (serverId: string) => {
+  joinServer: async (serverIdOrName: string) => {
     const user = get().currentUser;
-    if (!user || !user.id || user.id === "pending") return false;
-    try {
-      const res = await fetch(`${API_URL}/api/servers/${serverId}/join`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: user.id,
-          userName: user.name,
-          userAvatar: user.avatar,
-        })
-      });
-      if (res.ok) {
-        await get().fetchServers(user.id);
-        get().setActiveServer(serverId);
-        get().fetchDiscoverServers();
-        return true;
-      }
-    } catch (e) {
-      console.error("joinServer error:", e);
+    let target = get().discoverServers.find(s => s.id === serverIdOrName || s.name.toLowerCase() === serverIdOrName.toLowerCase());
+
+    if (!target) {
+      try {
+        const res = await fetch(`${API_URL}/api/servers`);
+        if (res.ok) {
+          const all = await res.json();
+          if (Array.isArray(all)) {
+            const found = all.find((s: any) => s.id === serverIdOrName || s.name.toLowerCase() === serverIdOrName.toLowerCase());
+            if (found) {
+              target = {
+                id: found.id,
+                name: found.name,
+                icon: found.icon || null,
+                banner: found.banner || null,
+                categories: [],
+                channels: [],
+                members: [],
+                roles: [],
+                memberCount: found.member_count || 1,
+              };
+            }
+          }
+        }
+      } catch (e) {}
     }
-    return false;
+
+    const actualId = target ? target.id : serverIdOrName;
+    const currentJoined = get().joinedServerIds || [];
+    const newJoined = Array.from(new Set([...currentJoined, actualId]));
+
+    if (target && !get().servers.some(s => s.id === actualId)) {
+      const defaultCatId = `${actualId}-c1`;
+      const newServer: Server = {
+        ...target,
+        id: actualId,
+        categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
+        channels: [],
+        members: [],
+        roles: [],
+      };
+      set(state => ({
+        joinedServerIds: newJoined,
+        servers: [...state.servers, newServer],
+      }));
+    } else {
+      set({ joinedServerIds: newJoined });
+    }
+
+    get().setActiveServer(actualId);
+
+    if (user && user.id && user.id !== "pending") {
+      try {
+        await fetch(`${API_URL}/api/servers/${actualId}/join`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: user.id,
+            userName: user.name,
+            userAvatar: user.avatar,
+          })
+        });
+      } catch (e) {}
+    }
+
+    return true;
   },
 
   leaveServer: async (serverId: string) => {
     const user = get().currentUser;
-    if (!user || !user.id || user.id === "pending") return false;
-    try {
-      const res = await fetch(`${API_URL}/api/servers/${serverId}/leave`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id })
-      });
-      if (res.ok) {
-        set((state) => ({
-          servers: state.servers.filter(s => s.id !== serverId),
-          activeServerId: state.activeServerId === serverId ? null : state.activeServerId,
-          activeChannelId: state.activeServerId === serverId ? null : state.activeChannelId,
-          activeView: state.activeServerId === serverId ? "discover" : state.activeView,
-        }));
-        get().fetchDiscoverServers();
-        return true;
-      }
-    } catch (e) {
-      console.error("leaveServer error:", e);
+    const currentJoined = get().joinedServerIds || [];
+    const newJoined = currentJoined.filter(id => id !== serverId);
+
+    set((state) => ({
+      joinedServerIds: newJoined,
+      servers: state.servers.filter(s => s.id !== serverId),
+      activeServerId: state.activeServerId === serverId ? null : state.activeServerId,
+      activeChannelId: state.activeServerId === serverId ? null : state.activeChannelId,
+      activeView: state.activeServerId === serverId ? "discover" : state.activeView,
+    }));
+
+    if (user && user.id && user.id !== "pending") {
+      try {
+        await fetch(`${API_URL}/api/servers/${serverId}/leave`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: user.id })
+        });
+      } catch (e) {}
     }
-    return false;
+
+    return true;
   },
 
   fetchMembers: async (serverId) => {
@@ -1025,7 +1129,9 @@ export const useAppStore = create<AppState>()(
       members: [user],
     };
 
+    const currentJoined = get().joinedServerIds || [];
     set((state) => ({
+      joinedServerIds: Array.from(new Set([...currentJoined, tempId])),
       servers: [...state.servers, newServer],
       activeServerId: tempId,
       activeChannelId: defaultChanId,
@@ -1041,13 +1147,16 @@ export const useAppStore = create<AppState>()(
       if (res.ok) {
         const data = await res.json();
         // Update with real IDs
+        const updatedJoined = (get().joinedServerIds || []).map(id => id === tempId ? data.id : id);
         set((state) => ({
+          joinedServerIds: updatedJoined,
           servers: state.servers.map((s) =>
             s.id === tempId ? { ...s, id: data.id, channels: s.channels.map((ch) => ({ ...ch, id: data.defaultChannelId || ch.id })) } : s
           ),
           activeServerId: data.id,
           activeChannelId: data.defaultChannelId || defaultChanId,
         }));
+        get().fetchDiscoverServers();
       }
     } catch (e) {}
 
@@ -1641,6 +1750,7 @@ export const useAppStore = create<AppState>()(
         activeChannelId: state.activeChannelId,
         activeView: state.activeView,
         bookmarkedMessages: state.bookmarkedMessages,
+        joinedServerIds: state.joinedServerIds,
       }),
     }
   )

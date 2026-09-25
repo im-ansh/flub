@@ -241,9 +241,9 @@ export function ServerSettingsModal() {
 
                 <div className="space-y-4 max-w-2xl">
                   {[
-                    { name: "Slack", desc: "Two-way message sync for specific channels", icon: "💬", status: "Available", color: "text-blue-500" },
+                    { name: "Slack", desc: "Two-way message sync for specific channels", icon: "💬", status: "Available", color: "text-zinc-400" },
                     { name: "GitHub", desc: "Receive PR & Issue notifications directly in a channel", icon: "🐙", status: "Available", color: "text-foreground" },
-                    { name: "Jira", desc: "Track agile board updates and create tickets from messages", icon: "📊", status: "In Progress", color: "text-blue-600" },
+                    { name: "Jira", desc: "Track agile board updates and create tickets from messages", icon: "📊", status: "In Progress", color: "text-zinc-400" },
                     { name: "Google Drive", desc: "Rich previews for docs and sheets, plus file search", icon: "📁", status: "Planned", color: "text-green-500" },
                     { name: "Notion", desc: "Unfurl Notion pages and sync tasks", icon: "📝", status: "Planned", color: "text-foreground" },
                   ].map(integration => (

@@ -14,12 +14,12 @@ import {
 function Avatar({ name, isSpeaking, isMuted }: { name: string; isSpeaking?: boolean; isMuted?: boolean }) {
   const letter = name ? name.charAt(0).toUpperCase() : "?";
   const COLORS = [
-    "from-violet-500 to-purple-600",
-    "from-blue-500 to-cyan-600",
-    "from-emerald-500 to-teal-600",
-    "from-orange-500 to-amber-600",
-    "from-pink-500 to-rose-600",
-    "from-indigo-500 to-blue-600",
+    "from-zinc-800 to-zinc-900",
+    "from-zinc-700 to-zinc-800",
+    "from-zinc-900 to-black",
+    "from-emerald-950 to-zinc-900",
+    "from-zinc-800 to-emerald-950",
+    "from-zinc-700 to-zinc-900",
   ];
   const color = COLORS[(name.charCodeAt(0) || 0) % COLORS.length];
 
@@ -170,7 +170,7 @@ function VoiceRoomInner({ room, onLeave }: { room: VoiceRoomType; onLeave: () =>
   return (
     <div className="flex-1 flex flex-col bg-background h-full relative overflow-hidden">
       {/* Background blobs */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-500/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* Remote audio elements */}
@@ -229,7 +229,7 @@ function VoiceRoomInner({ room, onLeave }: { room: VoiceRoomType; onLeave: () =>
             <div className="relative">
               <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin" />
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-8 h-8 border-4 border-violet-500/20 border-t-violet-500 rounded-full animate-spin" style={{ animationDirection: "reverse", animationDuration: "0.7s" }} />
+                <div className="w-8 h-8 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin" style={{ animationDirection: "reverse", animationDuration: "0.7s" }} />
               </div>
             </div>
             <p className="font-semibold text-foreground">Joining Voice Room...</p>
@@ -357,7 +357,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
           <div className="relative">
             <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin" />
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-8 h-8 border-4 border-violet-500/20 border-t-violet-500 rounded-full animate-spin" style={{ animationDirection: "reverse", animationDuration: "0.7s" }} />
+              <div className="w-8 h-8 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin" style={{ animationDirection: "reverse", animationDuration: "0.7s" }} />
             </div>
           </div>
           <div className="text-center">

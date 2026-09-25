@@ -174,7 +174,7 @@ export function PlayableRunner({ playable, onClose }: PlayableRunnerProps) {
       {/* Top Toolbar */}
       <div className="h-12 bg-zinc-900/90 border-b border-zinc-800 px-4 flex items-center justify-between shrink-0 select-none">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 text-xs font-semibold">
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Playable Element</span>
           </div>
@@ -262,14 +262,14 @@ export function PlayableRunner({ playable, onClose }: PlayableRunnerProps) {
           }`}>
             <div className="h-7 bg-zinc-900/60 px-3 flex items-center justify-between text-[11px] font-mono text-zinc-400 border-b border-zinc-800/80">
               <span className="flex items-center gap-1.5">
-                <Code2 className="w-3 h-3 text-sky-400" /> Editor
+                <Code2 className="w-3 h-3 text-emerald-400" /> Editor
               </span>
               <span className="text-[10px] text-zinc-500">Live Editable</span>
             </div>
             <textarea
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="flex-1 w-full bg-zinc-950 p-4 font-mono text-xs text-zinc-200 leading-relaxed resize-none focus:outline-none focus:ring-0 selection:bg-sky-500/30 overflow-y-auto"
+              className="flex-1 w-full bg-zinc-950 p-4 font-mono text-xs text-zinc-200 leading-relaxed resize-none focus:outline-none focus:ring-0 selection:bg-emerald-500/30 overflow-y-auto"
               spellCheck={false}
               placeholder="Write your interactive code here..."
             />

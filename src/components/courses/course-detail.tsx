@@ -74,7 +74,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
             <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
               <span>{lectures.length} lectures</span>
               <span>•</span>
-              <span className="text-sky-400 font-medium">{playables.length} playables</span>
+              <span className="text-emerald-400 font-medium">{playables.length} playables</span>
             </div>
           </div>
         </div>
@@ -87,7 +87,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                 onClick={() => setShowEditor(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-zinc-700 transition-colors shadow-sm"
               >
-                <Edit3 className="w-3.5 h-3.5 text-sky-400" />
+                <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Edit Course</span>
               </button>
               <button
@@ -119,7 +119,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
           onClick={() => setActiveTab("playables")}
           className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
             activeTab === "playables"
-              ? "bg-sky-500 text-white shadow-sm"
+              ? "bg-emerald-500 text-white shadow-sm"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -144,7 +144,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
             <div className="space-y-3">
               <button
                 onClick={() => setActivePlayable(null)}
-                className="flex items-center gap-1.5 text-xs text-sky-400 hover:underline mb-2 font-medium"
+                className="flex items-center gap-1.5 text-xs text-emerald-400 hover:underline mb-2 font-medium"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Back to playables list
               </button>
@@ -158,7 +158,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                 {isCreatorOrAdmin && (
                   <button
                     onClick={() => setShowEditor(true)}
-                    className="text-xs font-semibold text-sky-400 hover:underline flex items-center gap-1"
+                    className="text-xs font-semibold text-emerald-400 hover:underline flex items-center gap-1"
                   >
                     <span>+ Code Playable</span>
                   </button>
@@ -167,7 +167,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
 
               {playables.length === 0 ? (
                 <div className="py-14 text-center border border-dashed border-border rounded-2xl p-6 bg-card/40">
-                  <Sparkles className="w-10 h-10 text-sky-400/40 mx-auto mb-2 animate-pulse" />
+                  <Sparkles className="w-10 h-10 text-emerald-400/40 mx-auto mb-2 animate-pulse" />
                   <h4 className="text-sm font-semibold text-foreground mb-1">No interactive playables yet</h4>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
                     Playables allow learners to test, tweak, and run interactive code widgets directly in this course.
@@ -175,7 +175,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                   {isCreatorOrAdmin && (
                     <button
                       onClick={() => setShowEditor(true)}
-                      className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition-all shadow-md"
+                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition-all shadow-md"
                     >
                       Create First Playable
                     </button>
@@ -187,15 +187,15 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                     <button
                       key={p.id}
                       onClick={() => setActivePlayable(p)}
-                      className="w-full text-left p-4 rounded-xl border border-border bg-card hover:border-sky-500/50 hover:bg-accent/40 transition-all group flex items-start justify-between gap-4 shadow-sm"
+                      className="w-full text-left p-4 rounded-xl border border-border bg-card hover:border-emerald-500/50 hover:bg-accent/40 transition-all group flex items-start justify-between gap-4 shadow-sm"
                     >
                       <div className="flex items-start gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                           <Code2 className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <h4 className="font-semibold text-sm text-foreground group-hover:text-sky-400 transition-colors truncate">
+                            <h4 className="font-semibold text-sm text-foreground group-hover:text-emerald-400 transition-colors truncate">
                               {p.title}
                             </h4>
                             <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
@@ -207,7 +207,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-400 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1">
                         <span>Launch Playable</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </div>
@@ -248,7 +248,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                       <div className="flex items-center gap-2 mt-0.5">
                         {lecture.videoUrl && (
                           <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                            <Play className="w-2.5 h-2.5 text-sky-400" /> Video
+                            <Play className="w-2.5 h-2.5 text-emerald-400" /> Video
                           </span>
                         )}
                         {lecture.testCount > 0 && (

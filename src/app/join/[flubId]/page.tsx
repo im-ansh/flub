@@ -26,19 +26,33 @@ export default function JoinFlubPage() {
       if (!session) {
         router.push(`/login?redirect=/join/${flubId}`);
       } else {
-        // Fetch public invite info for this flub
+        // Fetch public invite info for this flub with fallback to /api/servers
         fetch(`${API_URL}/api/servers/${flubId}/invite`)
           .then((r) => {
-            if (!r.ok) throw new Error("Invite invalid or Flub not found.");
+            if (!r.ok) throw new Error("Not found on invite endpoint");
             return r.json();
           })
           .then((data) => {
             setServerInfo(data);
             setLoading(false);
           })
-          .catch((err) => {
-            setError(err.message || "Failed to load invite.");
-            setLoading(false);
+          .catch(() => {
+            fetch(`${API_URL}/api/servers`)
+              .then((r) => r.json())
+              .then((list) => {
+                const found = Array.isArray(list) ? list.find((s: any) => s.id === flubId) : null;
+                if (found) {
+                  setServerInfo(found);
+                  setLoading(false);
+                } else {
+                  setError("This invite link is invalid or Flub was not found.");
+                  setLoading(false);
+                }
+              })
+              .catch((err) => {
+                setError("Failed to load invite.");
+                setLoading(false);
+              });
           });
       }
     });
@@ -64,7 +78,7 @@ export default function JoinFlubPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-4">
-        <Loader2 className="w-8 h-8 text-sky-400 animate-spin mb-3" />
+        <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mb-3" />
         <div className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Loading invite...</div>
       </div>
     );
@@ -97,20 +111,20 @@ export default function JoinFlubPage() {
       <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-8 shadow-2xl text-center relative overflow-hidden">
         
         {/* Subtle background glow */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_70%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.12),transparent_70%)] pointer-events-none" />
 
         {/* Server Icon */}
         <div className="relative z-10 w-20 h-20 rounded-2xl bg-zinc-950 border-2 border-zinc-800 text-foreground flex items-center justify-center mx-auto mb-4 overflow-hidden shadow-lg">
           {serverInfo.icon ? (
             <img src={serverInfo.icon} alt="" className="w-full h-full object-cover" />
           ) : (
-            <span className="font-black text-2xl text-sky-400">
+            <span className="font-black text-2xl text-emerald-400">
               {serverInfo.name ? serverInfo.name.slice(0, 2).toUpperCase() : "FL"}
             </span>
           )}
         </div>
 
-        <span className="relative z-10 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-sky-400 bg-sky-500/10 px-2.5 py-1 rounded-full border border-sky-500/20 mb-2">
+        <span className="relative z-10 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 mb-2">
           <Sparkles className="w-3 h-3" /> Community Invitation
         </span>
 
@@ -139,7 +153,7 @@ export default function JoinFlubPage() {
           <button
             onClick={handleJoin}
             disabled={joining}
-            className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {joining ? (
               <>

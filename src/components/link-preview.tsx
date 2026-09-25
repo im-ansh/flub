@@ -101,7 +101,7 @@ export function LinkPreview({ url }: { url: string }) {
     >
       <div className="p-3 flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <h4 className="text-sm font-semibold text-foreground group-hover:text-indigo-400 transition-colors truncate mb-1 flex items-center gap-1.5">
+          <h4 className="text-sm font-semibold text-foreground group-hover:text-emerald-400 transition-colors truncate mb-1 flex items-center gap-1.5">
             {data.title || data.url}
             <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
           </h4>

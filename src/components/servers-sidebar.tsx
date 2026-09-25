@@ -49,8 +49,8 @@ export function ServersSidebar() {
           <div className={cn(
             "h-11 w-11 flex items-center justify-center transition-all duration-200 cursor-pointer shadow-sm",
             isDMsActive
-              ? "rounded-[14px] bg-sky-500 text-white shadow-sky-500/20"
-              : "rounded-[22px] bg-zinc-900 text-zinc-300 hover:rounded-[14px] hover:bg-sky-500 hover:text-white"
+              ? "rounded-[14px] bg-emerald-500 text-white shadow-emerald-500/20"
+              : "rounded-[22px] bg-zinc-900 text-zinc-300 hover:rounded-[14px] hover:bg-emerald-500 hover:text-white"
           )}>
             <img src="/flub-icon.png" alt="Flub" className="h-6 w-6 object-contain" />
           </div>
@@ -104,7 +104,7 @@ export function ServersSidebar() {
                 )} />
                 <Avatar className={cn(
                   "h-11 w-11 transition-all duration-200 shadow-sm",
-                  isSelected ? "rounded-[14px] ring-2 ring-sky-500/50" : "rounded-[22px] hover:rounded-[14px]"
+                  isSelected ? "rounded-[14px] ring-2 ring-emerald-500/50" : "rounded-[22px] hover:rounded-[14px]"
                 )}>
                   <AvatarImage src={server.icon || undefined} className="object-cover" />
                   <AvatarFallback className="bg-zinc-900 text-zinc-300 font-bold text-xs border border-zinc-800">
@@ -130,7 +130,7 @@ export function ServersSidebar() {
         >
           <div className={cn(
             "h-11 w-11 flex items-center justify-center rounded-[22px] bg-zinc-900 text-zinc-400 transition-all duration-200 border border-zinc-800/80",
-            "hover:rounded-[14px] hover:bg-sky-600 hover:text-white hover:border-transparent"
+            "hover:rounded-[14px] hover:bg-emerald-600 hover:text-white hover:border-transparent"
           )}>
             <Link2 className="h-4 w-4" />
           </div>

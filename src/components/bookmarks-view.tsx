@@ -55,8 +55,8 @@ export function BookmarksView() {
       const el = document.getElementById(`message-${messageId}`);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.classList.add("bg-indigo-500/20");
-        setTimeout(() => el.classList.remove("bg-indigo-500/20"), 2000);
+        el.classList.add("bg-emerald-500/20");
+        setTimeout(() => el.classList.remove("bg-emerald-500/20"), 2000);
       }
     }, 500);
   };
@@ -95,7 +95,7 @@ export function BookmarksView() {
   return (
     <div className="flex-1 flex flex-col bg-background h-full animate-in fade-in duration-200">
       <div className="h-12 border-b border-border flex items-center px-4 shrink-0 shadow-sm z-10 bg-card/50 backdrop-blur-md">
-        <Bookmark className="w-5 h-5 text-indigo-500 mr-2" />
+        <Bookmark className="w-5 h-5 text-emerald-400 mr-2" />
         <h2 className="font-semibold text-foreground">Bookmarks</h2>
         <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
           {bookmarkedMessages.length}
@@ -175,7 +175,7 @@ export function BookmarksView() {
                                   </div>
                                 </div>
                                 
-                                <div className="absolute right-4 bottom-4 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 text-xs font-medium text-indigo-400">
+                                <div className="absolute right-4 bottom-4 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 text-xs font-medium text-emerald-400">
                                   Teleport <ChevronRight className="w-3 h-3" />
                                 </div>
                               </div>

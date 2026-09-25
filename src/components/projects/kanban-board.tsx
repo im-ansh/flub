@@ -7,8 +7,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 const COLUMNS: { id: KanbanTask["status"], title: string, color: string }[] = [
   { id: "todo", title: "To Do", color: "bg-zinc-800 text-zinc-100" },
-  { id: "in_progress", title: "In Progress", color: "bg-blue-900 text-blue-100" },
-  { id: "review", title: "In Review", color: "bg-amber-900 text-amber-100" },
+  { id: "in_progress", title: "In Progress", color: "bg-zinc-800 text-zinc-100" },
+  { id: "review", title: "In Review", color: "bg-zinc-800 text-zinc-100" },
   { id: "done", title: "Done", color: "bg-emerald-900 text-emerald-100" }
 ];
 

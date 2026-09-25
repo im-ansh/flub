@@ -203,7 +203,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
         {/* Header Titlebar */}
         <div className="h-14 bg-zinc-900/90 border-b border-zinc-800 px-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-bold">
               <Edit3 className="w-4 h-4" />
             </div>
             <div>
@@ -237,7 +237,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           <button
             onClick={() => setActiveTab("info")}
             className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === "info" ? "bg-zinc-800 text-sky-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+              activeTab === "info" ? "bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" /> Course Details
@@ -245,7 +245,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           <button
             onClick={() => setActiveTab("lectures")}
             className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === "lectures" ? "bg-zinc-800 text-sky-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+              activeTab === "lectures" ? "bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
             <Layers className="w-3.5 h-3.5" /> Lectures ({lectures.length})
@@ -253,7 +253,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           <button
             onClick={() => setActiveTab("playables")}
             className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === "playables" ? "bg-zinc-800 text-sky-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+              activeTab === "playables" ? "bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" /> Playables ({playables.length})
@@ -273,7 +273,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Master Modern Fullstack Systems"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-sky-500 transition-colors"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500 transition-colors"
                 />
               </div>
 
@@ -284,7 +284,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Explain what learners will build, master, and discover in this course..."
                   rows={5}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-sky-500 transition-colors resize-none leading-relaxed"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500 transition-colors resize-none leading-relaxed"
                 />
               </div>
 
@@ -292,7 +292,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                 <button
                   onClick={handleSaveCourseInfo}
                   disabled={saving || !title.trim()}
-                  className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs transition-all flex items-center gap-1.5 disabled:opacity-50 shadow-md"
+                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs transition-all flex items-center gap-1.5 disabled:opacity-50 shadow-md"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : saveSuccess ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
                   <span>{saveSuccess ? "Saved Successfully!" : "Save Changes"}</span>
@@ -306,7 +306,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
             <div className="space-y-6">
               {/* Add New Lecture Form */}
               <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                   <Plus className="w-3.5 h-3.5" /> Add New Lecture
                 </h3>
                 <form onSubmit={handleAddLecture} className="space-y-3">
@@ -315,26 +315,26 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                     value={newLectureTitle}
                     onChange={(e) => setNewLectureTitle(e.target.value)}
                     placeholder="Lecture title..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-sky-500"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
                   />
                   <textarea
                     value={newLectureDesc}
                     onChange={(e) => setNewLectureDesc(e.target.value)}
                     placeholder="Lecture description or notes..."
                     rows={2}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-sky-500 resize-none"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500 resize-none"
                   />
                   <input
                     type="text"
                     value={newLectureVideo}
                     onChange={(e) => setNewLectureVideo(e.target.value)}
                     placeholder="Video URL (optional, e.g. MP4 or YouTube embed)..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-sky-500"
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
                   />
                   <button
                     type="submit"
                     disabled={!newLectureTitle.trim()}
-                    className="px-3.5 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
+                    className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
                   >
                     Add Lecture
                   </button>
@@ -364,7 +364,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                             <p className="text-[11px] text-zinc-400 mt-0.5 line-clamp-2">{lec.description}</p>
                           )}
                           {lec.video_url && (
-                            <div className="text-[10px] text-sky-400 flex items-center gap-1 mt-1 font-mono">
+                            <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1 font-mono">
                               <PlayCircle className="w-3 h-3" /> {lec.video_url}
                             </div>
                           )}
@@ -391,7 +391,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
               {/* Add New Playable Form */}
               <div className="p-5 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" /> Code Interactive "Playable"
                   </h3>
                   <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
@@ -405,7 +405,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                         }}
                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-all ${
                           newPlayableLang === lang
-                            ? "bg-sky-500 text-white"
+                            ? "bg-emerald-500 text-white"
                             : "text-zinc-400 hover:text-zinc-200"
                         }`}
                       >
@@ -422,14 +422,14 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                       value={newPlayableTitle}
                       onChange={(e) => setNewPlayableTitle(e.target.value)}
                       placeholder="Playable Title (e.g. Interactive Audio Synthesizer, CSS 3D Cube)..."
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
                     />
                     <input
                       type="text"
                       value={newPlayableDesc}
                       onChange={(e) => setNewPlayableDesc(e.target.value)}
                       placeholder="Instructions or challenge prompt..."
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-sky-500"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
@@ -439,7 +439,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                       <button
                         type="button"
                         onClick={() => setNewPlayableCode(DEFAULT_PLAYABLE_TEMPLATES[newPlayableLang] || "")}
-                        className="text-[10px] text-sky-400 hover:underline"
+                        className="text-[10px] text-emerald-400 hover:underline"
                       >
                         Load Template Preset
                       </button>
@@ -448,7 +448,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                       value={newPlayableCode}
                       onChange={(e) => setNewPlayableCode(e.target.value)}
                       rows={8}
-                      className="w-full bg-zinc-950 font-mono text-xs text-zinc-200 p-3 rounded-lg border border-zinc-800 focus:outline-none focus:border-sky-500 resize-none leading-relaxed"
+                      className="w-full bg-zinc-950 font-mono text-xs text-zinc-200 p-3 rounded-lg border border-zinc-800 focus:outline-none focus:border-emerald-500 resize-none leading-relaxed"
                       spellCheck={false}
                     />
                   </div>
@@ -478,7 +478,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                       className="p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex items-start justify-between gap-3 group hover:border-zinc-700 transition-colors"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0 mt-0.5">
                           <Code2 className="w-4 h-4" />
                         </div>
                         <div>

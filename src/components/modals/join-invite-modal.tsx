@@ -60,7 +60,7 @@ export function JoinInviteModal() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-bold">
               <Link2 className="w-5 h-5" />
             </div>
             <div>
@@ -90,7 +90,7 @@ export function JoinInviteModal() {
                 if (error) setError(null);
               }}
               placeholder="e.g. https://flub.app/join/f8a2c... or f8a2c..."
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-zinc-100 focus:outline-none focus:border-sky-500 transition-colors placeholder:text-zinc-500"
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-zinc-500"
               autoFocus
             />
             <p className="text-[11px] text-zinc-500 mt-1.5">
@@ -116,7 +116,7 @@ export function JoinInviteModal() {
             <button
               type="submit"
               disabled={loading || !inviteInput.trim()}
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white transition-all shadow-md flex items-center gap-2 disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-all shadow-md flex items-center gap-2 disabled:opacity-50"
             >
               {loading ? (
                 <>

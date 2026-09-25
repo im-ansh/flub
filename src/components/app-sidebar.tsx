@@ -43,11 +43,11 @@ export function AppSidebar() {
           <>
             <div className="fixed inset-0 z-40" onClick={() => setServerDropdownOpen(false)} />
             <div className="absolute top-14 left-2 right-2 bg-zinc-950 rounded-lg shadow-xl z-50 p-1.5 border border-zinc-800">
-              <button onClick={() => { setServerSettingsOpen(true); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-indigo-500 hover:text-white rounded text-sm text-zinc-300 transition-colors">
+              <button onClick={() => { setServerSettingsOpen(true); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-zinc-300 transition-colors">
                 <span className="flex-1 text-left">Server Settings</span>
                 <Cog className="h-4 w-4" />
               </button>
-              <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-indigo-500 hover:text-white rounded text-sm text-zinc-300 transition-colors">
+              <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-zinc-300 transition-colors">
                 <span className="flex-1 text-left">Create Channel</span>
                 <Plus className="h-4 w-4" />
               </button>

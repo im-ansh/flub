@@ -193,7 +193,7 @@ export function UserProfilePanel() {
                 {userProfile?.website && (
                   <div className="flex items-center gap-3 text-sm text-foreground/80">
                     <Link2 className="w-4 h-4 text-muted-foreground shrink-0" />
-                    <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline text-blue-500">
+                    <a href={userProfile.website.startsWith('http') ? userProfile.website : `https://${userProfile.website}`} target="_blank" rel="noopener noreferrer" className="truncate hover:underline text-emerald-400">
                       {userProfile.website.replace(/^https?:\/\//, '')}
                     </a>
                   </div>

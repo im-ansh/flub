@@ -48,8 +48,8 @@ export function MessageActions({ message, channelId }: MessageActionsProps) {
             rows={1}
           />
           <div className="text-xs text-zinc-400 mt-1">
-            escape to <button onClick={handleCancelEdit} className="text-indigo-400 hover:underline">cancel</button>
-            {" · "}enter to <button onClick={handleSaveEdit} className="text-indigo-400 hover:underline">save</button>
+            escape to <button onClick={handleCancelEdit} className="text-emerald-400 hover:underline">cancel</button>
+            {" · "}enter to <button onClick={handleSaveEdit} className="text-emerald-400 hover:underline">save</button>
           </div>
         </div>
       </div>

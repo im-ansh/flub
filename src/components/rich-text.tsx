@@ -9,7 +9,7 @@ export function RichText({ content }: { content: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           p: ({ node, ...props }) => <p className="m-0 whitespace-pre-wrap" {...props} />,
-          a: ({ node, ...props }) => <a className="text-blue-500 hover:underline" target="_blank" rel="noopener noreferrer" {...props} />,
+          a: ({ node, ...props }) => <a className="text-emerald-400 hover:underline" target="_blank" rel="noopener noreferrer" {...props} />,
 code: ({ node, inline, className, children, ...props }: any) => {
             const match = /language-(\w+)/.exec(className || '');
             if (!inline && match) {

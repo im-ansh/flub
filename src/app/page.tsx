@@ -181,6 +181,7 @@ export default function Home() {
       if (!session) {
         setAuthState("guest");
         useAppStore.getState().setCurrentUser({ id: "", name: "Guest User" });
+        useAppStore.getState().fetchDiscoverServers();
       } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
         initUser(session);
       }
