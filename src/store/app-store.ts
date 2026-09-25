@@ -213,6 +213,7 @@ interface AppState {
   activeThreadId: string | null;
   messageReplies: Record<string, string>;
   deletedMessageIds: string[];
+  editedMessages: Record<string, string>;
   replyDrafts: Record<string, { id: string; userName: string; content: string } | null>;
   setReplyDraft: (channelId: string, reply: { id: string; userName: string; content: string } | null) => void;
   kanbanTasks: KanbanTask[];
@@ -384,6 +385,7 @@ export const useAppStore = create<AppState>()(
   activeThreadId: null,
   messageReplies: {},
   deletedMessageIds: [],
+  editedMessages: {},
   replyDrafts: {},
   setReplyDraft: (channelId, reply) => set((s) => ({
     replyDrafts: { ...s.replyDrafts, [channelId]: reply }
@@ -826,6 +828,14 @@ export const useAppStore = create<AppState>()(
             cleanContent = cleanContent.replace(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/, "");
           }
 
+          // Restore persistent edited content if available
+          const editedMap = get().editedMessages || {};
+          let isEdited = m.edited === 1 || m.edited === true;
+          if (editedMap[m.id] !== undefined) {
+            cleanContent = editedMap[m.id];
+            isEdited = true;
+          }
+
           if (replyId) {
             newReplies[m.id] = replyId;
           }
@@ -840,7 +850,7 @@ export const useAppStore = create<AppState>()(
             channelId,
             attachments: m.attachments ? (typeof m.attachments === 'string' ? JSON.parse(m.attachments) : m.attachments) : undefined,
             is_pinned: m.is_pinned === 1 || m.is_pinned === true,
-            edited: m.edited === 1 || m.edited === true,
+            edited: isEdited,
             reply_to_id: replyId || undefined,
             reactions: m.reactions ? (typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions) : [],
           };
@@ -884,6 +894,29 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+          if (msg.type === "MESSAGE_EDIT") {
+            const chId = msg.channelId;
+            const mId = msg.messageId;
+            const newContent = msg.content;
+            const currentEdits = get().editedMessages || {};
+            set((s) => ({
+              editedMessages: { ...currentEdits, [mId]: newContent },
+              messages: {
+                ...s.messages,
+                [chId]: (s.messages[chId] || []).map((m) =>
+                  m.id === mId ? { ...m, content: newContent, edited: true } : m
+                ),
+              },
+              roomMessages: {
+                ...s.roomMessages,
+                [chId]: (s.roomMessages[chId] || []).map((m) =>
+                  m.id === mId ? { ...m, content: newContent, edited: true } : m
+                ),
+              },
+            }));
+            return;
+          }
+
           if (msg.type === "MESSAGE_DELETE") {
             const chId = msg.channelId;
             const mId = msg.messageId;
@@ -1118,20 +1151,56 @@ export const useAppStore = create<AppState>()(
 
   editMessage: async (channelId, messageId, content) => {
     const user = get().currentUser;
+    const cleanContent = content.trim();
+    if (!cleanContent) return;
+
+    const currentEdits = get().editedMessages || {};
+    const updatedEdits = { ...currentEdits, [messageId]: cleanContent };
+
+    // 1. Immediately update state with edited message and persistent dictionary
     set((state) => ({
+      editedMessages: updatedEdits,
       messages: {
         ...state.messages,
         [channelId]: (state.messages[channelId] || []).map((m) =>
-          m.id === messageId ? { ...m, content, edited: true } : m
+          m.id === messageId ? { ...m, content: cleanContent, edited: true } : m
+        ),
+      },
+      roomMessages: {
+        ...state.roomMessages,
+        [channelId]: (state.roomMessages[channelId] || []).map((m) =>
+          m.id === messageId ? { ...m, content: cleanContent, edited: true } : m
         ),
       },
     }));
+
+    // 2. Broadcast edit via WebSocket if open
+    const ws = get().ws;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ type: "MESSAGE_EDIT", channelId, messageId, content: cleanContent }));
+      } catch (e) {}
+    }
+
+    // 3. Preserve reply trailer if this message was a reply
+    const replyToId = get().messageReplies[messageId];
+    const payloadContent = replyToId ? `${cleanContent}<!--reply_to:${replyToId}-->` : cleanContent;
+
+    // 4. Send PATCH requests to both endpoints with user header
     try {
-      await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}?userId=${user?.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content })
-      });
+      const uid = user?.id || "";
+      await Promise.any([
+        fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}?userId=${uid}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "X-User-Id": uid },
+          body: JSON.stringify({ content: payloadContent, userId: uid }),
+        }),
+        fetch(`${API_URL}/api/messages/${messageId}?userId=${uid}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "X-User-Id": uid },
+          body: JSON.stringify({ content: payloadContent, userId: uid }),
+        }),
+      ]);
     } catch (e) {}
   },
 
@@ -1862,6 +1931,7 @@ export const useAppStore = create<AppState>()(
         activeThreadId: state.activeThreadId,
         messageReplies: state.messageReplies,
         deletedMessageIds: state.deletedMessageIds,
+        editedMessages: state.editedMessages,
         replyDrafts: state.replyDrafts,
       }),
     }
