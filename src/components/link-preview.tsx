@@ -5,7 +5,7 @@ import { Link2, ExternalLink } from "lucide-react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
-  : "http://localhost:8788";
+  : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 interface LinkPreviewData {
   title: string;

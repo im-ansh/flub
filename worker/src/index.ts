@@ -51,7 +51,7 @@ app.get("/api/turn", async (c) => {
 
 app.get("/api/servers", async (c) => {
   const { results } = await c.env.DB.prepare(`
-    SELECT s.*, s.banner, COUNT(sm.user_id) as member_count 
+    SELECT s.*, COUNT(sm.user_id) as member_count 
     FROM servers s 
     LEFT JOIN server_members sm ON s.id = sm.server_id 
     GROUP BY s.id 
@@ -64,7 +64,7 @@ app.get("/api/users/:userId/servers", async (c) => {
   const userId = c.req.param("userId");
   if (!userId || userId === "pending") return c.json([]);
   const { results } = await c.env.DB.prepare(`
-    SELECT s.*, s.banner, 
+    SELECT s.*, 
       (SELECT COUNT(*) FROM server_members WHERE server_id = s.id) as member_count
     FROM servers s 
     JOIN server_members sm ON s.id = sm.server_id 
@@ -76,7 +76,7 @@ app.get("/api/users/:userId/servers", async (c) => {
 
 app.get("/api/servers/discover", async (c) => {
   const { results } = await c.env.DB.prepare(`
-    SELECT s.*, s.banner, 
+    SELECT s.*, 
       COUNT(DISTINCT sm.user_id) as member_count,
       COUNT(DISTINCT c.id) as channel_count,
       COUNT(DISTINCT cr.id) as course_count
@@ -138,6 +138,12 @@ app.post("/api/servers/:serverId/leave", async (c) => {
   return c.json({ success: true });
 });
 
+app.delete("/api/servers/:serverId", async (c) => {
+  const serverId = c.req.param("serverId");
+  await c.env.DB.prepare("DELETE FROM servers WHERE id = ?").bind(serverId).run();
+  return c.json({ success: true });
+});
+
 app.patch("/api/servers/:serverId", async (c) => {
   const serverId = c.req.param("serverId");
   const body = await c.req.json();
@@ -159,7 +165,7 @@ app.post("/api/servers", async (c) => {
   const id = crypto.randomUUID();
   const channelId = crypto.randomUUID();
 
-  await c.env.DB.prepare("INSERT INTO servers (id, name, icon, banner) VALUES (?, ?, ?, ?)").bind(id, body.name, body.icon || null, body.banner || null).run();
+  await c.env.DB.prepare("INSERT INTO servers (id, name, icon, banner, description) VALUES (?, ?, ?, ?, ?)").bind(id, body.name, body.icon || null, body.banner || null, body.description || null).run();
   await c.env.DB.prepare("INSERT INTO channels (id, server_id, name, type) VALUES (?, ?, ?, ?)").bind(channelId, id, "general", "text").run();
 
   // Auto-add creator to server
@@ -168,7 +174,7 @@ app.post("/api/servers", async (c) => {
     await c.env.DB.prepare("INSERT INTO server_members (server_id, user_id, role) VALUES (?, ?, 'Admin')").bind(id, body.creatorId).run();
   }
 
-  return c.json({ id, name: body.name, icon: body.icon, banner: body.banner, defaultChannelId: channelId }, 201);
+  return c.json({ id, name: body.name, icon: body.icon, banner: body.banner, description: body.description || null, defaultChannelId: channelId }, 201);
 });
 
 app.get("/api/servers/:serverId/channels", async (c) => {

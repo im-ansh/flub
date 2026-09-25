@@ -106,7 +106,7 @@ export default function Home() {
         router.push("/onboarding");
         return;
       }
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://flub-api.anshbhardwaj-student.workers.dev";
       const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
       const customAvatar = meta?.custom_avatar || null;
       try {

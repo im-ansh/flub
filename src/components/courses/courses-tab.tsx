@@ -6,7 +6,7 @@ import { useState } from "react";
 import { CreateCourseModal } from "./create-course-modal";
 import { CourseDetail } from "./course-detail";
 
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function CoursesTab() {
   const { courses, activeCourseId, setActiveCourseId, activeServerId, currentUser } = useAppStore();

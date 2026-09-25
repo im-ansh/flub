@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
-  : "http://localhost:8788";
+  : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function UserProfilePanel() {
   const { 

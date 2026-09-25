@@ -3,7 +3,7 @@
 import { useAppStore } from "@/store/app-store";
 import { useState, useRef } from "react";
 import { X, Image as ImageIcon } from "lucide-react";
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function CreateServerModal() {
   const { isCreateServerModalOpen, setCreateServerModalOpen, createServer } = useAppStore();

@@ -3,7 +3,7 @@
 import { useAppStore } from "@/store/app-store";
 import { X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function ServerSettingsModal() {
   const { isServerSettingsOpen, setServerSettingsOpen, servers, activeServerId, updateServer, deleteServer, createRole, updateRole, deleteRole, assignRole } = useAppStore();

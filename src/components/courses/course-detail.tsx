@@ -7,7 +7,7 @@ import { LectureView } from "./lecture-view";
 import { CourseEditorModal } from "./course-editor-modal";
 import { PlayableRunner } from "./playable-runner";
 
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function CourseDetail({ onBack }: { onBack: () => void }) {
   const { 

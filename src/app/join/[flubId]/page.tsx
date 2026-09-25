@@ -8,7 +8,7 @@ import { Users, CheckCircle, ArrowRight, Loader2, Sparkles, Hash } from "lucide-
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
-  : "http://localhost:8788";
+  : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export default function JoinFlubPage() {
   const params = useParams();

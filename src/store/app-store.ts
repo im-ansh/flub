@@ -378,7 +378,7 @@ interface AppState {
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
-  : "http://localhost:8788";
+  : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export const useAppStore = create<AppState>()(
   persist(
@@ -1413,7 +1413,7 @@ export const useAppStore = create<AppState>()(
     } catch (e) {}
   },
 
-  createServer: async (name, icon) => {
+  createServer: async (name, icon, banner) => {
     const user = get().currentUser;
     const tempId = `flub-${Date.now()}`;
     const defaultCatId = `${tempId}-c1`;
@@ -1423,6 +1423,7 @@ export const useAppStore = create<AppState>()(
       id: tempId,
       name,
       icon: icon || null,
+      banner: banner || null,
       categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
       channels: [{ id: defaultChanId, name: "general", type: "text", description: "General", categoryId: defaultCatId }],
       members: [user],
@@ -1441,7 +1442,7 @@ export const useAppStore = create<AppState>()(
       const res = await fetch(`${API_URL}/api/servers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, icon, creatorId: user.id, creatorName: user.name }),
+        body: JSON.stringify({ name, icon, banner, creatorId: user.id, creatorName: user.name }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -1450,14 +1451,19 @@ export const useAppStore = create<AppState>()(
         set((state) => ({
           joinedServerIds: updatedJoined,
           servers: state.servers.map((s) =>
-            s.id === tempId ? { ...s, id: data.id, channels: s.channels.map((ch) => ({ ...ch, id: data.defaultChannelId || ch.id })) } : s
+            s.id === tempId ? { ...s, id: data.id, banner: data.banner || s.banner, channels: s.channels.map((ch) => ({ ...ch, id: data.defaultChannelId || ch.id })) } : s
           ),
           activeServerId: data.id,
           activeChannelId: data.defaultChannelId || defaultChanId,
         }));
-        get().fetchDiscoverServers();
+        await get().fetchDiscoverServers();
+        if (user?.id) {
+          get().fetchServers(user.id);
+        }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn("createServer error:", e);
+    }
 
     return newServer;
   },

@@ -12,7 +12,7 @@ import { LinkPreview } from "@/components/link-preview";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
-  : "http://localhost:8788";
+  : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 

@@ -7,7 +7,7 @@ import { ArrowRight, Hexagon, CheckCircle2, User, Building, MapPin, Link2, Uploa
 import { useAppStore } from "@/store/app-store";
 import posthog from 'posthog-js';
 
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 async function compressImage(file: File, maxWidth = 512): Promise<Blob> {
   const quality = file.size > 2 * 1024 * 1024 ? 0.70 : file.size > 500 * 1024 ? 0.80 : 0.88;

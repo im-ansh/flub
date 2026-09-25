@@ -4,7 +4,7 @@ import { useAppStore } from "@/store/app-store";
 import { useState } from "react";
 import { X, Plus, Trash2, Upload, GripVertical, Settings, PlayCircle, FileText, CheckCircle2, ChevronRight, Video, Link as LinkIcon, HelpCircle } from "lucide-react";
 
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 interface LectureDraft {
   title: string;

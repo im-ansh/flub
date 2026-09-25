@@ -312,7 +312,7 @@ export function VoiceRoom({ room, onLeave }: { room: VoiceRoomType; onLeave: () 
 
     async function connect() {
       try {
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8788";
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://flub-api.anshbhardwaj-student.workers.dev";
         const res = await fetch(`${API_URL}/api/voice-rooms/${room.id}/join`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },

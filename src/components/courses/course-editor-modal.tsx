@@ -4,7 +4,7 @@ import { useAppStore, type Course, type CoursePlayable } from "@/store/app-store
 import { useState, useEffect } from "react";
 import { X, Plus, Trash2, Edit3, Save, Sparkles, BookOpen, Layers, PlayCircle, Code2, AlertTriangle, Check, Loader2 } from "lucide-react";
 
-const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 const DEFAULT_PLAYABLE_TEMPLATES: Record<string, string> = {
   html: `<div style="text-align: center; padding: 20px;">
