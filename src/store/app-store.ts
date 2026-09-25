@@ -212,6 +212,7 @@ interface AppState {
   activeView: ViewTab;
   activeThreadId: string | null;
   messageReplies: Record<string, string>;
+  deletedMessageIds: string[];
   replyDrafts: Record<string, { id: string; userName: string; content: string } | null>;
   setReplyDraft: (channelId: string, reply: { id: string; userName: string; content: string } | null) => void;
   kanbanTasks: KanbanTask[];
@@ -382,6 +383,7 @@ export const useAppStore = create<AppState>()(
   activeView: "chat",
   activeThreadId: null,
   messageReplies: {},
+  deletedMessageIds: [],
   replyDrafts: {},
   setReplyDraft: (channelId, reply) => set((s) => ({
     replyDrafts: { ...s.replyDrafts, [channelId]: reply }
@@ -810,7 +812,10 @@ export const useAppStore = create<AppState>()(
         const currentReplies = get().messageReplies || {};
         const newReplies: Record<string, string> = { ...currentReplies };
 
-        const formatted: Message[] = (msgs || []).map((m: any) => {
+        const deletedIds = get().deletedMessageIds || [];
+        const formatted: Message[] = (msgs || [])
+          .filter((m: any) => !deletedIds.includes(m.id))
+          .map((m: any) => {
           let replyId = m.reply_to_id || m.replyToId || currentReplies[m.id];
           let cleanContent = m.content || "";
 
@@ -879,6 +884,25 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+          if (msg.type === "MESSAGE_DELETE") {
+            const chId = msg.channelId;
+            const mId = msg.messageId;
+            const currentDeleted = get().deletedMessageIds || [];
+            set((s) => ({
+              deletedMessageIds: Array.from(new Set([...currentDeleted, mId])),
+              messages: {
+                ...s.messages,
+                [chId]: (s.messages[chId] || []).filter((m) => m.id !== mId),
+              },
+              roomMessages: {
+                ...s.roomMessages,
+                [chId]: (s.roomMessages[chId] || []).filter((m) => m.id !== mId),
+              },
+              bookmarkedMessages: (s.bookmarkedMessages || []).filter((m) => m.id !== mId),
+            }));
+            return;
+          }
+
           if (msg.type === "MESSAGE_PIN") {
             const channelId = msg.channelId;
             set((s) => {
@@ -1113,14 +1137,45 @@ export const useAppStore = create<AppState>()(
 
   deleteMessage: async (channelId, messageId) => {
     const user = get().currentUser;
+    const currentDeleted = get().deletedMessageIds || [];
+    const newDeleted = Array.from(new Set([...currentDeleted, messageId]));
+
     set((state) => ({
+      deletedMessageIds: newDeleted,
       messages: {
         ...state.messages,
         [channelId]: (state.messages[channelId] || []).filter((m) => m.id !== messageId),
       },
+      roomMessages: {
+        ...state.roomMessages,
+        [channelId]: (state.roomMessages[channelId] || []).filter((m) => m.id !== messageId),
+      },
+      bookmarkedMessages: (state.bookmarkedMessages || []).filter((m) => m.id !== messageId),
     }));
+
+    if (get().activeThreadId === messageId) {
+      set({ activeThreadId: null });
+    }
+
+    const ws = get().ws;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({ type: "MESSAGE_DELETE", channelId, messageId }));
+      } catch (e) {}
+    }
+
     try {
-      await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}?userId=${user?.id}`, { method: "DELETE" });
+      const uid = user?.id || "";
+      await Promise.any([
+        fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}?userId=${uid}`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", "X-User-Id": uid },
+        }),
+        fetch(`${API_URL}/api/messages/${messageId}?userId=${uid}`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", "X-User-Id": uid },
+        }),
+      ]);
     } catch (e) {}
   },
 
@@ -1806,6 +1861,7 @@ export const useAppStore = create<AppState>()(
         joinedServerIds: state.joinedServerIds,
         activeThreadId: state.activeThreadId,
         messageReplies: state.messageReplies,
+        deletedMessageIds: state.deletedMessageIds,
         replyDrafts: state.replyDrafts,
       }),
     }

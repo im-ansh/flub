@@ -1,13 +1,13 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, Send, Smile, Paperclip, Loader2, GitBranch, CornerDownRight, MessageSquare, Check } from "lucide-react";
+import { X, Send, Smile, Paperclip, Loader2, GitBranch, CornerDownRight, MessageSquare, Check, Trash2 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { RichText } from "./rich-text";
 
 export function ThreadSidebar() {
-  const { messages, activeThreadId, setActiveThreadId, currentUser, sendMessage, servers, activeServerId } = useAppStore();
+  const { messages, activeThreadId, setActiveThreadId, currentUser, sendMessage, deleteMessage, servers, activeServerId } = useAppStore();
   const [replyContent, setReplyContent] = useState("");
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -162,9 +162,20 @@ export function ThreadSidebar() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-baseline justify-between gap-1 mb-1">
                           <span className="font-semibold text-xs text-foreground truncate">{r.userName}</span>
-                          <span className="text-[9px] text-muted-foreground shrink-0">
-                            {formatDistanceToNow(new Date(r.timestamp || (r as any).created_at), { addSuffix: true })}
-                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[9px] text-muted-foreground">
+                              {formatDistanceToNow(new Date(r.timestamp || (r as any).created_at), { addSuffix: true })}
+                            </span>
+                            {r.userId === currentUser.id && (
+                              <button 
+                                onClick={() => deleteMessage(r.channelId || (rootMessage as any).channelId || (rootMessage as any).channel_id, r.id)}
+                                className="opacity-0 group-hover/reply:opacity-100 p-0.5 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 rounded transition-all"
+                                title="Delete reply"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap break-words">
                           <RichText content={r.content} />

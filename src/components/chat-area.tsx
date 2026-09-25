@@ -310,7 +310,8 @@ export function ChatArea() {
                         const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
                         const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
                         const canManageMessages = currentRole?.permissions?.MANAGE_MESSAGES === true;
-                        const canDelete = isMe || canManageMessages;
+                        const isCreator = (activeServer as any)?.creatorId === currentUser?.id;
+                        const canDelete = isMe || canManageMessages || isCreator;
                         return (
                           <>
                             {isMe && (

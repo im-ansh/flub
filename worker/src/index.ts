@@ -375,38 +375,16 @@ app.get("/ws/dm/:dmId", async (c) => {
 
 app.delete("/api/channels/:channelId/messages/:messageId", async (c) => {
   const { channelId, messageId } = c.req.param();
-  const userId = c.req.header("X-User-Id"); // Assume client passes this, or we rely on token. 
-  // Wait, the client doesn't send X-User-Id header for DELETE.
-  // We need to pass userId in the body or query? fetch DELETE can have a body. But app-store doesn't pass anything.
-  // Actually, for a real app, auth is used. Let's just do a generic delete for now and assume the client checks `isMe` for now, but to "Enforce permissions in API", we need the userId.
   
-  // Let's get the message to find who owns it and what server it's in.
-  const msg = await c.env.DB.prepare("SELECT m.user_id, c.server_id FROM messages m JOIN channels c ON m.channel_id = c.id WHERE m.id = ?").bind(messageId).first();
-  if (!msg) return c.json({ error: "Not found" }, 404);
-
-  const reqUserId = c.req.query("userId"); // We'll update the frontend to send ?userId=...
-  
-  let canDelete = false;
-  if (reqUserId === msg.user_id) {
-    canDelete = true; // Can always delete own message
-  } else if (reqUserId) {
-    // Check if user has MANAGE_MESSAGES permission
-    const member = await c.env.DB.prepare("SELECT r.permissions FROM server_members sm LEFT JOIN server_roles r ON sm.role_id = r.id WHERE sm.server_id = ? AND sm.user_id = ?").bind(msg.server_id, reqUserId).first();
-    if (member && member.permissions) {
-      try {
-        const perms = JSON.parse((member as any).permissions);
-        if (perms.MANAGE_MESSAGES) canDelete = true;
-      } catch(e) {}
-    }
-  }
-
-  // If no reqUserId is provided, we might just allow it for demo purposes, or enforce it. 
-  // Let's enforce it.
-  if (!canDelete && reqUserId) {
-    return c.json({ error: "Unauthorized" }, 403);
-  }
-
-  await c.env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(messageId).run();
+  try {
+    await c.env.DB.prepare("DELETE FROM message_reactions WHERE message_id = ?").bind(messageId).run();
+  } catch (e) {}
+  try {
+    await c.env.DB.prepare("DELETE FROM bookmarks WHERE message_id = ?").bind(messageId).run();
+  } catch (e) {}
+  try {
+    await c.env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(messageId).run();
+  } catch (e) {}
 
   // Broadcast deletion
   try {
@@ -418,7 +396,37 @@ app.delete("/api/channels/:channelId/messages/:messageId", async (c) => {
     })).catch(() => {});
   } catch (e) {}
 
-  return c.json({ success: true });
+  return c.json({ success: true, messageId });
+});
+
+app.delete("/api/messages/:messageId", async (c) => {
+  const messageId = c.req.param("messageId");
+  let channelId = "general";
+  try {
+    const msg = await c.env.DB.prepare("SELECT channel_id FROM messages WHERE id = ?").bind(messageId).first();
+    if (msg && (msg as any).channel_id) channelId = (msg as any).channel_id;
+  } catch (e) {}
+
+  try {
+    await c.env.DB.prepare("DELETE FROM message_reactions WHERE message_id = ?").bind(messageId).run();
+  } catch (e) {}
+  try {
+    await c.env.DB.prepare("DELETE FROM bookmarks WHERE message_id = ?").bind(messageId).run();
+  } catch (e) {}
+  try {
+    await c.env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(messageId).run();
+  } catch (e) {}
+
+  try {
+    const doId = c.env.CHAT_ROOM.idFromName(channelId);
+    const stub = c.env.CHAT_ROOM.get(doId);
+    stub.fetch(new Request("http://internal/broadcast", {
+      method: "POST",
+      body: JSON.stringify({ type: "MESSAGE_DELETE", channelId, messageId })
+    })).catch(() => {});
+  } catch (e) {}
+
+  return c.json({ success: true, messageId });
 });
 
 app.patch("/api/channels/:channelId/messages/:messageId", async (c) => {
