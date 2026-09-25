@@ -1,15 +1,21 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { MessageCircle, Plus, Users } from "lucide-react";
-import { useState } from "react";
+import { MessageCircle, Plus, Users, Trash2 } from "lucide-react";
+import { useState, useEffect } from "react";
 import { RoomView } from "./room-view";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
 
 export function RoomsList() {
-  const { discussionRooms, activeRoomId, setActiveRoomId, activeServerId, currentUser, fetchDiscussionRooms } = useAppStore();
+  const { discussionRooms, activeRoomId, setActiveRoomId, activeServerId, currentUser, fetchDiscussionRooms, deleteDiscussionRoom } = useAppStore();
   const [showCreate, setShowCreate] = useState(false);
+
+  useEffect(() => {
+    if (activeServerId) {
+      fetchDiscussionRooms(activeServerId);
+    }
+  }, [activeServerId, fetchDiscussionRooms]);
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
   const [capacity, setCapacity] = useState(10);
@@ -65,9 +71,25 @@ export function RoomsList() {
                 <div key={room.id} className="p-4 rounded-lg border border-border bg-card flex flex-col h-full">
                   <div className="flex items-start justify-between mb-2">
                     <h3 className="text-sm font-semibold text-foreground truncate pr-2">{room.name}</h3>
-                    <div className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground shrink-0">
-                      <Users className="w-2.5 h-2.5" />
-                      {room.currentCount}/{room.maxCapacity}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+                        <Users className="w-2.5 h-2.5" />
+                        {room.currentCount}/{room.maxCapacity}
+                      </div>
+                      {room.creatorId === currentUser.id && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm("Close this room?") && activeServerId) {
+                              deleteDiscussionRoom(activeServerId, room.id);
+                            }
+                          }}
+                          className="p-1 hover:text-red-500 rounded text-muted-foreground transition-colors"
+                          title="Delete room"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2 flex-1 mb-4">{room.topic || "No topic"}</p>

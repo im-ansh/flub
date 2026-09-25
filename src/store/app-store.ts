@@ -193,6 +193,7 @@ export interface VoiceRoom {
   maxParticipants: number;
   participants: string[];
   meetingId?: string;
+  creatorId?: string;
 }
 
 export interface KanbanTask {
@@ -358,10 +359,13 @@ interface AppState {
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
   setActiveRoomId: (id: string | null) => void;
   connectRoomWebSocket: (roomId: string) => void;
-  sendRoomMessage: (roomId: string, content: string) => void;
+  fetchRoomMessages: (roomId: string) => Promise<void>;
+  sendRoomMessage: (roomId: string, content: string, replyToId?: string) => Promise<void>;
+  deleteDiscussionRoom: (serverId: string, roomId: string) => Promise<void>;
 
   // Voice rooms actions
   fetchVoiceRooms: (serverId: string) => Promise<void>;
+  deleteVoiceRoom: (serverId: string, roomId: string) => Promise<void>;
   voiceRoomWs: WebSocket | null;
   voiceRoomParticipants: any[];
   localPeerId: string | null;
@@ -1243,6 +1247,12 @@ export const useAppStore = create<AppState>()(
         ws.send(JSON.stringify({ type: "MESSAGE_EDIT", channelId, messageId, content: cleanContent }));
       } catch (e) {}
     }
+    const roomWs = get().roomWs;
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
+      try {
+        roomWs.send(JSON.stringify({ type: "MESSAGE_EDIT", channelId, messageId, content: cleanContent }));
+      } catch (e) {}
+    }
 
     // 3. Preserve reply trailer if this message was a reply
     const replyToId = get().messageReplies[messageId];
@@ -1292,6 +1302,12 @@ export const useAppStore = create<AppState>()(
     if (ws && ws.readyState === WebSocket.OPEN) {
       try {
         ws.send(JSON.stringify({ type: "MESSAGE_DELETE", channelId, messageId }));
+      } catch (e) {}
+    }
+    const roomWs = get().roomWs;
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
+      try {
+        roomWs.send(JSON.stringify({ type: "MESSAGE_DELETE", channelId, messageId }));
       } catch (e) {}
     }
 
@@ -1358,18 +1374,21 @@ export const useAppStore = create<AppState>()(
     });
 
     // 3. Broadcast reaction via WebSocket
+    const reactionPayload = JSON.stringify({
+      type: isAdding ? "REACTION_ADD" : "REACTION_REMOVE",
+      channelId,
+      messageId,
+      userId: uid,
+      userName: uname,
+      emoji,
+    });
     const ws = get().ws;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      try {
-        ws.send(JSON.stringify({
-          type: isAdding ? "REACTION_ADD" : "REACTION_REMOVE",
-          channelId,
-          messageId,
-          userId: uid,
-          userName: uname,
-          emoji,
-        }));
-      } catch (e) {}
+      try { ws.send(reactionPayload); } catch (e) {}
+    }
+    const roomWs = get().roomWs;
+    if (roomWs && roomWs.readyState === WebSocket.OPEN) {
+      try { roomWs.send(reactionPayload); } catch (e) {}
     }
 
     // 4. Send API requests (both channel and direct routes with fallback)
@@ -1803,6 +1822,7 @@ export const useAppStore = create<AppState>()(
 
   // Discussion rooms
   fetchDiscussionRooms: async (serverId) => {
+    if (!serverId) return;
     try {
       const res = await fetch(`${API_URL}/api/servers/${serverId}/rooms`);
       if (res.ok) {
@@ -1812,7 +1832,95 @@ export const useAppStore = create<AppState>()(
     } catch (err) { set({ discussionRooms: [] }); }
   },
 
-  setActiveRoomId: (id) => set({ activeRoomId: id }),
+  setActiveRoomId: (id) => {
+    set({ activeRoomId: id });
+    if (id) {
+      get().fetchRoomMessages(id);
+      get().connectRoomWebSocket(id);
+    }
+  },
+
+  fetchRoomMessages: async (roomId) => {
+    if (!roomId) return;
+    try {
+      const res = await fetch(`${API_URL}/api/rooms/${roomId}/messages`, { cache: "no-store" });
+      if (res.ok) {
+        const msgs = await res.json();
+        const currentReplies = get().messageReplies || {};
+        const newReplies: Record<string, string> = { ...currentReplies };
+        const newReactionsMap: Record<string, Reaction[]> = { ...(get().messageReactions || {}) };
+        const deletedIds = get().deletedMessageIds || [];
+
+        const formatted: Message[] = (msgs || [])
+          .filter((m: any) => !deletedIds.includes(m.id))
+          .map((m: any) => {
+            let replyId = m.reply_to_id || m.replyToId || currentReplies[m.id];
+            let cleanContent = m.content || "";
+
+            const match = cleanContent.match(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/);
+            if (match) {
+              replyId = match[1];
+              cleanContent = cleanContent.replace(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/, "");
+            }
+
+            const editedMap = get().editedMessages || {};
+            let isEdited = m.edited === 1 || m.edited === true;
+            if (editedMap[m.id] !== undefined) {
+              cleanContent = editedMap[m.id];
+              isEdited = true;
+            }
+
+            if (replyId) {
+              newReplies[m.id] = replyId;
+            }
+
+            let dbReactions: Reaction[] = [];
+            if (m.reactions) {
+              dbReactions = typeof m.reactions === "string" ? JSON.parse(m.reactions) : m.reactions;
+            }
+            const localReactions = newReactionsMap[m.id];
+            let combinedReactions: Reaction[] = dbReactions;
+            if (localReactions && localReactions.length > 0) {
+              const reactionMap = new Map<string, Reaction>();
+              dbReactions.forEach(r => reactionMap.set(`${r.emoji}:${r.userId}`, r));
+              localReactions.forEach(r => reactionMap.set(`${r.emoji}:${r.userId}`, r));
+              combinedReactions = Array.from(reactionMap.values());
+            }
+            if (combinedReactions.length > 0) {
+              newReactionsMap[m.id] = combinedReactions;
+            }
+
+            return {
+              id: m.id,
+              userId: m.user_id || m.userId || "user",
+              userName: m.user_name || m.userName || "User",
+              userAvatar: m.user_avatar || m.userAvatar || "",
+              content: cleanContent,
+              timestamp: new Date(m.timestamp || Date.now()),
+              channelId: roomId,
+              attachments: m.attachments ? (typeof m.attachments === "string" ? JSON.parse(m.attachments) : m.attachments) : undefined,
+              is_pinned: m.is_pinned === 1 || m.is_pinned === true,
+              edited: isEdited,
+              reply_to_id: replyId || undefined,
+              reactions: combinedReactions,
+            };
+          });
+
+        set({ messageReplies: newReplies, messageReactions: newReactionsMap });
+
+        const currentMsgs = get().roomMessages[roomId] || [];
+        const pendingOptimistic = currentMsgs.filter(m =>
+          typeof m.id === "string" && (m.id.startsWith("rm-") || m.id.startsWith("temp-")) &&
+          (Date.now() - new Date(m.timestamp).getTime() < 5000) &&
+          !formatted.some(f => f.content === m.content && f.userId === m.userId)
+        );
+
+        set((state) => ({
+          roomMessages: { ...state.roomMessages, [roomId]: [...formatted, ...pendingOptimistic] }
+        }));
+      }
+    } catch (e) {}
+  },
 
   connectRoomWebSocket: (roomId) => {
     const state = get();
@@ -1823,16 +1931,45 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+
+          if (msg.type === "MESSAGE_EDIT") {
+            const chId = msg.channelId || roomId;
+            const mId = msg.messageId;
+            const newContent = msg.content;
+            const currentEdits = get().editedMessages || {};
+            set((s) => ({
+              editedMessages: { ...currentEdits, [mId]: newContent },
+              roomMessages: {
+                ...s.roomMessages,
+                [chId]: (s.roomMessages[chId] || []).map((m) =>
+                  m.id === mId ? { ...m, content: newContent, edited: true } : m
+                ),
+              },
+            }));
+            return;
+          }
+
+          if (msg.type === "MESSAGE_DELETE") {
+            const chId = msg.channelId || roomId;
+            const mId = msg.messageId;
+            const deleted = get().deletedMessageIds || [];
+            set((s) => ({
+              deletedMessageIds: Array.from(new Set([...deleted, mId])),
+              roomMessages: {
+                ...s.roomMessages,
+                [chId]: (s.roomMessages[chId] || []).filter((m) => m.id !== mId),
+              },
+            }));
+            return;
+          }
+
           if (msg.type === "MESSAGE_PIN") {
-            const channelId = msg.channelId;
+            const chId = msg.channelId || roomId;
             set((s) => {
-              const msgs = s.messages[channelId] || [];
-              const updated = msgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
-              const roomMsgs = s.roomMessages[channelId] || [];
+              const roomMsgs = s.roomMessages[chId] || [];
               const updatedRooms = roomMsgs.map(m => m.id === msg.messageId ? { ...m, is_pinned: msg.isPinned } : m);
               return { 
-                messages: { ...s.messages, [channelId]: updated },
-                roomMessages: { ...s.roomMessages, [channelId]: updatedRooms }
+                roomMessages: { ...s.roomMessages, [chId]: updatedRooms }
               };
             });
             return;
@@ -1855,26 +1992,47 @@ export const useAppStore = create<AppState>()(
                 updatedList = currentList.filter(r => !(r.userId === msg.userId && r.emoji === msg.emoji));
               }
 
-              const msgs = s.messages[chId] || [];
-              const updatedMsgs = msgs.map(m => m.id === messageId ? { ...m, reactions: updatedList } : m);
               const roomMsgs = s.roomMessages[chId] || [];
               const updatedRoomMsgs = roomMsgs.map(m => m.id === messageId ? { ...m, reactions: updatedList } : m);
 
               return {
                 messageReactions: { ...currentMap, [messageId]: updatedList },
-                messages: { ...s.messages, [chId]: updatedMsgs },
                 roomMessages: { ...s.roomMessages, [chId]: updatedRoomMsgs },
               };
             });
             return;
           }
+
           if (msg.id && msg.content !== undefined) {
+            const deleted = get().deletedMessageIds || [];
+            if (deleted.includes(msg.id)) return;
+
+            let replyId = msg.reply_to_id || msg.replyToId;
+            let cleanContent = msg.content;
+            const match = cleanContent.match(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/);
+            if (match) {
+              replyId = match[1];
+              cleanContent = cleanContent.replace(/<!--reply_to:([a-zA-Z0-9_.-]+)-->/, "");
+            }
+            if (replyId) {
+              set((s) => ({ messageReplies: { ...s.messageReplies, [msg.id]: replyId } }));
+            }
+
             const currentMsgs = get().roomMessages[roomId] || [];
             if (!currentMsgs.find((m) => m.id === msg.id)) {
-            set((s) => ({
-              roomMessages: { ...s.roomMessages, [roomId]: [...(s.roomMessages[roomId] || []), msg] },
-            }));
-          }
+              set((s) => ({
+                roomMessages: {
+                  ...s.roomMessages,
+                  [roomId]: [...(s.roomMessages[roomId] || []), {
+                    ...msg,
+                    content: cleanContent,
+                    reply_to_id: replyId,
+                    reactions: msg.reactions || [],
+                    timestamp: new Date(msg.timestamp || Date.now()),
+                  }],
+                },
+              }));
+            }
           }
         } catch (e) {}
       };
@@ -1882,25 +2040,96 @@ export const useAppStore = create<AppState>()(
     } catch (e) {}
   },
 
-  sendRoomMessage: (roomId, content) => {
-    if (!content.trim()) return;
+  sendRoomMessage: async (roomId, content, replyToId) => {
+    const cleanContent = content.trim();
+    if (!cleanContent) return;
     const user = get().currentUser;
+    const tempId = `rm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    if (replyToId) {
+      set((s) => ({ messageReplies: { ...s.messageReplies, [tempId]: replyToId } }));
+    }
+
+    const payloadContent = replyToId ? `${cleanContent}<!--reply_to:${replyToId}-->` : cleanContent;
+
     const newMsg: Message = {
-      id: `rm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: tempId,
       userId: user.id,
       userName: user.name,
       userAvatar: user.avatar,
-      content: content.trim(),
+      content: cleanContent,
       timestamp: new Date(),
       channelId: roomId,
+      reply_to_id: replyToId,
     };
+
+    // 1. Optimistic update
     set((state) => ({
       roomMessages: { ...state.roomMessages, [roomId]: [...(state.roomMessages[roomId] || []), newMsg] },
     }));
+
+    // 2. Broadcast via WebSocket
     const ws = get().roomWs;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify(newMsg)); } catch (e) {}
+      try {
+        ws.send(JSON.stringify({
+          ...newMsg,
+          content: payloadContent,
+        }));
+      } catch (e) {}
     }
+
+    // 3. Persist to database
+    try {
+      const res = await fetch(`${API_URL}/api/rooms/${roomId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: tempId,
+          userId: user.id,
+          userName: user.name,
+          content: payloadContent,
+          replyToId,
+        }),
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        if (saved && saved.id && saved.id !== tempId) {
+          set((state) => ({
+            roomMessages: {
+              ...state.roomMessages,
+              [roomId]: (state.roomMessages[roomId] || []).map(m => m.id === tempId ? { ...m, id: saved.id } : m),
+            },
+          }));
+        }
+      }
+    } catch (e) {}
+  },
+
+  deleteDiscussionRoom: async (serverId, roomId) => {
+    set((s) => ({
+      discussionRooms: s.discussionRooms.filter(r => r.id !== roomId),
+      activeRoomId: s.activeRoomId === roomId ? null : s.activeRoomId,
+    }));
+    try {
+      await Promise.any([
+        fetch(`${API_URL}/api/rooms/${roomId}`, { method: "DELETE" }),
+        fetch(`${API_URL}/api/servers/${serverId}/rooms/${roomId}`, { method: "DELETE" }),
+      ]);
+    } catch (e) {}
+  },
+
+  deleteVoiceRoom: async (serverId, roomId) => {
+    set((s) => ({
+      voiceRooms: s.voiceRooms.filter(r => r.id !== roomId),
+      activeRoomId: s.activeRoomId === roomId ? null : s.activeRoomId,
+    }));
+    try {
+      await Promise.any([
+        fetch(`${API_URL}/api/voice-rooms/${roomId}`, { method: "DELETE" }),
+        fetch(`${API_URL}/api/servers/${serverId}/voice-rooms/${roomId}`, { method: "DELETE" }),
+      ]);
+    } catch (e) {}
   },
 
   // Voice rooms
@@ -2034,6 +2263,7 @@ export const useAppStore = create<AppState>()(
         activeServerId: state.activeServerId,
         activeChannelId: state.activeChannelId,
         activeView: state.activeView,
+        activeRoomId: state.activeRoomId,
         bookmarkedMessages: state.bookmarkedMessages,
         joinedServerIds: state.joinedServerIds,
         activeThreadId: state.activeThreadId,

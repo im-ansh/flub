@@ -943,20 +943,60 @@ app.delete("/api/lectures/:lectureId", async (c) => {
 // --------------------------------------------------------
 
 app.get("/api/servers/:serverId/rooms", async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT * FROM discussion_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
-  return c.json(results);
+  try {
+    const { results } = await c.env.DB.prepare("SELECT * FROM discussion_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
+    return c.json(results || []);
+  } catch (e) {
+    return c.json([]);
+  }
 });
 
 app.post("/api/servers/:serverId/rooms", async (c) => {
+  const serverId = c.req.param("serverId");
   const body = await c.req.json();
-  const id = crypto.randomUUID();
-  await c.env.DB.prepare("INSERT INTO discussion_rooms (id, server_id, name, topic, max_capacity, creator_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, c.req.param("serverId"), body.name, body.topic || null, body.maxCapacity || 10, body.creatorId).run();
-  return c.json({ id, ...body }, 201);
+  const id = body.id || crypto.randomUUID();
+
+  try {
+    await c.env.DB.prepare("INSERT OR IGNORE INTO servers (id, name) VALUES (?, 'Flub Server')").bind(serverId).run();
+  } catch (e) {}
+
+  try {
+    await c.env.DB.prepare("INSERT INTO discussion_rooms (id, server_id, name, topic, max_capacity, creator_id) VALUES (?, ?, ?, ?, ?, ?)").bind(
+      id, serverId, body.name, body.topic || null, body.maxCapacity || 10, body.creatorId || "guest"
+    ).run();
+  } catch (e: any) {
+    try {
+      await c.env.DB.prepare("UPDATE discussion_rooms SET name = ?, topic = ?, max_capacity = ? WHERE id = ?").bind(
+        body.name, body.topic || null, body.maxCapacity || 10, id
+      ).run();
+    } catch (e2) {
+      return c.json({ error: String(e2) }, 500);
+    }
+  }
+
+  return c.json({ id, server_id: serverId, ...body }, 201);
+});
+
+app.delete("/api/rooms/:roomId", async (c) => {
+  const roomId = c.req.param("roomId");
+  try {
+    await c.env.DB.prepare("DELETE FROM discussion_rooms WHERE id = ?").bind(roomId).run();
+    await c.env.DB.prepare("DELETE FROM messages WHERE channel_id = ?").bind(roomId).run();
+  } catch (e) {}
+  return c.json({ success: true, id: roomId });
+});
+
+app.delete("/api/servers/:serverId/rooms/:roomId", async (c) => {
+  const roomId = c.req.param("roomId");
+  try {
+    await c.env.DB.prepare("DELETE FROM discussion_rooms WHERE id = ?").bind(roomId).run();
+    await c.env.DB.prepare("DELETE FROM messages WHERE channel_id = ?").bind(roomId).run();
+  } catch (e) {}
+  return c.json({ success: true, id: roomId });
 });
 
 app.get("/api/rooms/:roomId/messages", async (c) => {
   const roomId = c.req.param("roomId");
-  // we'll reuse the messages table but channel_id = roomId
   const { results: messages } = await c.env.DB.prepare(
     "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.channel_id = ? ORDER BY m.timestamp ASC LIMIT 100"
   ).bind(roomId).all();
@@ -989,10 +1029,13 @@ app.post("/api/rooms/:roomId/messages", async (c) => {
   const id = body.id || crypto.randomUUID();
   const userId = body.userId || "guest";
   const userName = body.userName || "User";
+  const replyToId = body.replyToId || body.reply_to_id || null;
 
   try {
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(userId, userName).run();
-    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content) VALUES (?, ?, ?, ?)").bind(id, roomId, userId, body.content).run();
+    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, reply_to_id) VALUES (?, ?, ?, ?, ?)").bind(
+      id, roomId, userId, body.content, replyToId
+    ).run();
     
     try {
       const doId = c.env.CHAT_ROOM.idFromName(roomId);
@@ -1005,12 +1048,13 @@ app.post("/api/rooms/:roomId/messages", async (c) => {
           userId,
           userName,
           content: body.content,
+          reply_to_id: replyToId,
           timestamp: new Date().toISOString()
         })
       })).catch(() => {});
     } catch (e) {}
 
-    return c.json({ id, channelId: roomId, userId, userName, content: body.content, timestamp: new Date() }, 201);
+    return c.json({ id, channelId: roomId, userId, userName, content: body.content, reply_to_id: replyToId, timestamp: new Date() }, 201);
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
@@ -1098,10 +1142,29 @@ app.delete("/api/tasks/:taskId", async (c) => {
 // --------------------------------------------------------
 
 app.get("/api/servers/:serverId/voice-rooms", async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT * FROM voice_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
-  // Mock participant parsing since Realtime Kit webhooks would normally update this
-  const rooms = results.map(r => ({ ...r, participants: [] }));
-  return c.json(rooms);
+  try {
+    const { results } = await c.env.DB.prepare("SELECT * FROM voice_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
+    const rooms = (results || []).map(r => ({ ...r, participants: [] }));
+    return c.json(rooms);
+  } catch (e) {
+    return c.json([]);
+  }
+});
+
+app.delete("/api/voice-rooms/:roomId", async (c) => {
+  const roomId = c.req.param("roomId");
+  try {
+    await c.env.DB.prepare("DELETE FROM voice_rooms WHERE id = ?").bind(roomId).run();
+  } catch (e) {}
+  return c.json({ success: true, id: roomId });
+});
+
+app.delete("/api/servers/:serverId/voice-rooms/:roomId", async (c) => {
+  const roomId = c.req.param("roomId");
+  try {
+    await c.env.DB.prepare("DELETE FROM voice_rooms WHERE id = ?").bind(roomId).run();
+  } catch (e) {}
+  return c.json({ success: true, id: roomId });
 });
 
 app.post("/api/servers/:serverId/voice-rooms", async (c) => {

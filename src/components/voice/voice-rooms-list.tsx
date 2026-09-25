@@ -1,14 +1,20 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Mic, Plus, Users } from "lucide-react";
-import { useState } from "react";
+import { Mic, Plus, Users, Trash2 } from "lucide-react";
+import { useState, useEffect } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "http://localhost:8788";
 
 export function VoiceRoomsList() {
-  const { activeServerId, voiceRooms, activeRoomId, connectVoiceRoomWebSocket, disconnectVoiceRoom, fetchVoiceRooms, setActiveRoomId } = useAppStore();
+  const { activeServerId, voiceRooms, activeRoomId, connectVoiceRoomWebSocket, disconnectVoiceRoom, fetchVoiceRooms, setActiveRoomId, currentUser, deleteVoiceRoom } = useAppStore();
   const [isCreating, setIsCreating] = useState(false);
+
+  useEffect(() => {
+    if (activeServerId) {
+      fetchVoiceRooms(activeServerId);
+    }
+  }, [activeServerId, fetchVoiceRooms]);
   const [newRoomName, setNewRoomName] = useState("");
 
   const handleCreateRoom = async (e: React.FormEvent) => {
@@ -73,9 +79,25 @@ export function VoiceRoomsList() {
                 <div className={`h-2 w-full ${isActive ? 'bg-emerald-500' : 'bg-muted group-hover:bg-muted-foreground/20'} transition-colors`} />
                 <div className="p-5">
                   <div className="flex justify-between items-start mb-4">
-                    <h3 className="font-semibold text-foreground truncate pr-4">{room.name}</h3>
-                    <div className="flex items-center gap-1.5 px-2 py-1 bg-muted/50 rounded text-xs font-medium text-muted-foreground">
-                      <Users className="w-3 h-3" /> {(room.participants?.length || 0)}
+                    <h3 className="font-semibold text-foreground truncate pr-2">{room.name}</h3>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1.5 px-2 py-1 bg-muted/50 rounded text-xs font-medium text-muted-foreground">
+                        <Users className="w-3 h-3" /> {(room.participants?.length || 0)}
+                      </div>
+                      {room.creatorId === currentUser.id && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm("Delete this stage?")) {
+                              deleteVoiceRoom(activeServerId, room.id);
+                            }
+                          }}
+                          className="p-1 hover:text-red-500 rounded text-muted-foreground transition-colors"
+                          title="Delete stage"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                   
