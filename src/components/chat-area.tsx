@@ -512,6 +512,7 @@ export function ChatArea() {
             </button>
 
             <input
+              id="chat-message-input"
               type="text"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
@@ -520,6 +521,15 @@ export function ChatArea() {
               disabled={uploading}
               autoFocus
             />
+
+            <div className="hidden sm:flex items-center gap-1.5 self-center mr-1">
+              <kbd 
+                className="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+                title="Press Tab anywhere to select this message bubble"
+              >
+                Tab
+              </kbd>
+            </div>
 
             <button
               type="submit"

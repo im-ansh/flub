@@ -310,14 +310,25 @@ export function RoomView({ onBack }: { onBack: () => void }) {
 
       {/* Input Form */}
       <div className="p-4 shrink-0 bg-background border-t border-border">
-        <form onSubmit={handleSend} className="flex gap-2 max-w-3xl">
-          <input
-            type="text"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder={`Message ${room.name}...`}
-            className="flex-1 bg-muted/50 border border-border rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-foreground/30 focus:ring-1 focus:ring-ring/20 transition-all"
-          />
+        <form onSubmit={handleSend} className="relative flex items-center gap-2 max-w-3xl">
+          <div className="relative flex-1 flex items-center">
+            <input
+              id="room-message-input"
+              type="text"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={`Message ${room.name}...`}
+              className="w-full bg-muted/50 border border-border rounded-xl px-4 py-2.5 pr-14 text-sm focus:outline-none focus:border-foreground/30 focus:ring-1 focus:ring-ring/20 transition-all"
+            />
+            <div className="absolute right-3 hidden sm:flex items-center">
+              <kbd 
+                className="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+                title="Press Tab anywhere to select this message bubble"
+              >
+                Tab
+              </kbd>
+            </div>
+          </div>
           <button
             type="submit"
             disabled={!message.trim()}

@@ -268,15 +268,22 @@ export function DMView() {
               </button>
           
           <input
+            id="dm-message-input"
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={`Message @${friendName}`}
             disabled={uploading}
-            className="w-full bg-muted/30 border border-border/50 rounded-full pl-14 pr-24 py-3.5 text-[15px] focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 transition-all placeholder:text-muted-foreground/50 disabled:opacity-50"
+            className="w-full bg-muted/30 border border-border/50 rounded-full pl-14 pr-28 py-3.5 text-[15px] focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 transition-all placeholder:text-muted-foreground/50 disabled:opacity-50"
           />
 
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            <kbd 
+              className="hidden sm:inline-flex text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+              title="Press Tab anywhere to select this message bubble"
+            >
+              Tab
+            </kbd>
             <button
               type="submit"
               disabled={(!message.trim() && pendingFiles.length === 0) || uploading}

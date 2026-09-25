@@ -195,15 +195,22 @@ export function ThreadSidebar() {
       <div className="p-3.5 bg-background/90 border-t border-border shrink-0">
         <form onSubmit={handleSend} className="relative flex items-center">
           <input 
+            id="thread-message-input"
             type="text" 
             value={replyContent}
             onChange={e => setReplyContent(e.target.value)}
             placeholder={`Reply to branch...`}
-            className="w-full bg-muted/60 border border-border rounded-xl pl-3.5 pr-20 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-500/60 focus:border-emerald-500/60 transition-all placeholder:text-muted-foreground"
+            className="w-full bg-muted/60 border border-border rounded-xl pl-3.5 pr-28 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-500/60 focus:border-emerald-500/60 transition-all placeholder:text-muted-foreground"
             autoFocus
           />
 
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            <kbd 
+              className="hidden sm:inline-flex text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+              title="Press Tab anywhere to select this message bubble"
+            >
+              Tab
+            </kbd>
             <button 
               type="submit" 
               disabled={!replyContent.trim() || isSending}

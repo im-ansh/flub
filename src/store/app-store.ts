@@ -354,6 +354,8 @@ interface AppState {
   leaveServer: (serverId: string) => Promise<boolean>;
   isJoinInviteModalOpen: boolean;
   setJoinInviteModalOpen: (open: boolean) => void;
+  isShortcutsModalOpen: boolean;
+  setShortcutsModalOpen: (open: boolean) => void;
 
   // Discussion rooms actions
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
@@ -539,6 +541,8 @@ export const useAppStore = create<AppState>()(
   discoverServers: [],
   isJoinInviteModalOpen: false,
   setJoinInviteModalOpen: (open: boolean) => set({ isJoinInviteModalOpen: open }),
+  isShortcutsModalOpen: false,
+  setShortcutsModalOpen: (open: boolean) => set({ isShortcutsModalOpen: open }),
   setEditingCourseId: (id: string | null) => set({ editingCourseId: id }),
   setActivePlayableId: (id: string | null) => set({ activePlayableId: id }),
 

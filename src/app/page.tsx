@@ -24,6 +24,8 @@ import { FollowedSidebar } from "@/components/followed-sidebar";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
 import { ChannelSettingsModal } from "@/components/modals/channel-settings-modal";
 import { JoinInviteModal } from "@/components/modals/join-invite-modal";
+import { ShortcutsModal } from "@/components/modals/shortcuts-modal";
+import { KeyboardShortcutsListener } from "@/components/keyboard-shortcuts-listener";
 import { BookmarksView } from "@/components/bookmarks-view";
 import { useAppStore } from "@/store/app-store";
 import { LandingPage } from "@/components/landing/landing-page";
@@ -81,6 +83,8 @@ function AppShell() {
       <ServerSettingsModal />
       <ChannelSettingsModal />
       <JoinInviteModal />
+      <ShortcutsModal />
+      <KeyboardShortcutsListener />
     </>
   );
 }

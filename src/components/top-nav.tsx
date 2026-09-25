@@ -1,13 +1,13 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Plus, Search, User, Settings, LogOut, Bookmark } from "lucide-react";
+import { Plus, Search, User, Settings, LogOut, Bookmark, Keyboard } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 
 export function TopNav() {
-  const { servers, activeServerId, setActiveServer, currentUser, setCreateServerModalOpen, setUserSettingsOpen, setActiveView } = useAppStore();
+  const { servers, activeServerId, setActiveServer, currentUser, setCreateServerModalOpen, setUserSettingsOpen, setActiveView, setShortcutsModalOpen } = useAppStore();
   const router = useRouter();
 
   const handleLogout = async () => {
@@ -42,17 +42,29 @@ export function TopNav() {
           >
               <Bookmark className="w-4 h-4" />
           </TooltipTrigger>
-          <TooltipContent>Bookmarks</TooltipContent>
+          <TooltipContent>Bookmarks (⌘B)</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger
+            onClick={() => setShortcutsModalOpen(true)}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          >
+              <Keyboard className="w-4 h-4" />
+          </TooltipTrigger>
+          <TooltipContent>Shortcuts (?)</TooltipContent>
         </Tooltip>
 
         {/* Search */}
-        <div className="hidden md:flex items-center h-8 bg-accent border border-border rounded-md px-2.5 w-48 focus-within:border-foreground focus-within:ring-1 focus-within:ring-ring transition-all">
+        <div className="hidden md:flex items-center h-8 bg-accent border border-border rounded-md px-2.5 w-52 focus-within:border-foreground focus-within:ring-1 focus-within:ring-ring transition-all">
           <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
           <input
+            id="global-search-input"
             type="text"
             placeholder="Search..."
             className="text-xs text-foreground bg-transparent flex-1 ml-2 focus:outline-none placeholder:text-muted-foreground"
           />
+          <kbd className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/80 select-none">⌘K</kbd>
         </div>
 
         {/* User */}
