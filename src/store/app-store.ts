@@ -214,6 +214,7 @@ interface AppState {
   messageReplies: Record<string, string>;
   deletedMessageIds: string[];
   editedMessages: Record<string, string>;
+  messageReactions: Record<string, Reaction[]>;
   replyDrafts: Record<string, { id: string; userName: string; content: string } | null>;
   setReplyDraft: (channelId: string, reply: { id: string; userName: string; content: string } | null) => void;
   kanbanTasks: KanbanTask[];
@@ -386,6 +387,7 @@ export const useAppStore = create<AppState>()(
   messageReplies: {},
   deletedMessageIds: [],
   editedMessages: {},
+  messageReactions: {},
   replyDrafts: {},
   setReplyDraft: (channelId, reply) => set((s) => ({
     replyDrafts: { ...s.replyDrafts, [channelId]: reply }
@@ -813,6 +815,7 @@ export const useAppStore = create<AppState>()(
         const msgs = await res.json();
         const currentReplies = get().messageReplies || {};
         const newReplies: Record<string, string> = { ...currentReplies };
+        const newReactionsMap: Record<string, Reaction[]> = { ...(get().messageReactions || {}) };
 
         const deletedIds = get().deletedMessageIds || [];
         const formatted: Message[] = (msgs || [])
@@ -840,6 +843,23 @@ export const useAppStore = create<AppState>()(
             newReplies[m.id] = replyId;
           }
 
+          // Restore persistent reactions if available, or merge with DB reactions
+          let dbReactions: Reaction[] = [];
+          if (m.reactions) {
+            dbReactions = typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions;
+          }
+          const localReactions = newReactionsMap[m.id];
+          let combinedReactions: Reaction[] = dbReactions;
+          if (localReactions && localReactions.length > 0) {
+            const reactionMap = new Map<string, Reaction>();
+            dbReactions.forEach(r => reactionMap.set(`${r.emoji}:${r.userId}`, r));
+            localReactions.forEach(r => reactionMap.set(`${r.emoji}:${r.userId}`, r));
+            combinedReactions = Array.from(reactionMap.values());
+          }
+          if (combinedReactions.length > 0) {
+            newReactionsMap[m.id] = combinedReactions;
+          }
+
           return {
             id: m.id,
             userId: m.user_id || m.userId || "user",
@@ -852,12 +872,12 @@ export const useAppStore = create<AppState>()(
             is_pinned: m.is_pinned === 1 || m.is_pinned === true,
             edited: isEdited,
             reply_to_id: replyId || undefined,
-            reactions: m.reactions ? (typeof m.reactions === 'string' ? JSON.parse(m.reactions) : m.reactions) : [],
+            reactions: combinedReactions,
           };
         });
 
-        // Persist discovered replies to state so they are saved
-        set({ messageReplies: newReplies });
+        // Persist discovered replies and reactions to state so they are saved
+        set({ messageReplies: newReplies, messageReactions: newReactionsMap });
 
         const currentMsgs = get().messages[channelId] || [];
         // Preserve optimistic messages sent within the last 5 seconds that haven't appeared in DB yet
@@ -953,22 +973,31 @@ export const useAppStore = create<AppState>()(
           
           if (msg.type === "REACTION_ADD" || msg.type === "REACTION_REMOVE") {
             const channelId = msg.channelId;
+            const messageId = msg.messageId;
             set((s) => {
-              const msgs = s.messages[channelId] || [];
-              const updated = msgs.map(m => {
-                if (m.id === msg.messageId) {
-                  const reactions = m.reactions || [];
-                  if (msg.type === "REACTION_ADD") {
-                    if (!reactions.find(r => r.userId === msg.userId && r.emoji === msg.emoji)) {
-                      return { ...m, reactions: [...reactions, { emoji: msg.emoji, userId: msg.userId, userName: msg.userName }] };
-                    }
-                  } else {
-                    return { ...m, reactions: reactions.filter(r => !(r.userId === msg.userId && r.emoji === msg.emoji)) };
-                  }
+              const currentMap = s.messageReactions || {};
+              const currentList = currentMap[messageId] || [];
+              let updatedList: Reaction[];
+              if (msg.type === "REACTION_ADD") {
+                if (!currentList.find(r => r.userId === msg.userId && r.emoji === msg.emoji)) {
+                  updatedList = [...currentList, { emoji: msg.emoji, userId: msg.userId, userName: msg.userName || "User" }];
+                } else {
+                  updatedList = currentList;
                 }
-                return m;
-              });
-              return { messages: { ...s.messages, [channelId]: updated } };
+              } else {
+                updatedList = currentList.filter(r => !(r.userId === msg.userId && r.emoji === msg.emoji));
+              }
+
+              const msgs = s.messages[channelId] || [];
+              const updatedMsgs = msgs.map(m => m.id === messageId ? { ...m, reactions: updatedList } : m);
+              const roomMsgs = s.roomMessages[channelId] || [];
+              const updatedRoomMsgs = roomMsgs.map(m => m.id === messageId ? { ...m, reactions: updatedList } : m);
+
+              return {
+                messageReactions: { ...currentMap, [messageId]: updatedList },
+                messages: { ...s.messages, [channelId]: updatedMsgs },
+                roomMessages: { ...s.roomMessages, [channelId]: updatedRoomMsgs },
+              };
             });
             return;
           }
@@ -1056,23 +1085,56 @@ export const useAppStore = create<AppState>()(
 
 
   fetchKanbanTasks: async (serverId) => {
+    if (!serverId) return;
     try {
       const res = await fetch(`${API_URL}/api/servers/${serverId}/tasks`);
       if (res.ok) {
-        const tasks = await res.json();
-        set({ kanbanTasks: tasks });
+        const remoteTasks: KanbanTask[] = await res.json();
+        if (Array.isArray(remoteTasks)) {
+          set((state) => {
+            const otherTasks = state.kanbanTasks.filter(t => t.server_id !== serverId);
+            const remoteIds = new Set(remoteTasks.map(t => t.id));
+            const pendingCurrent = state.kanbanTasks.filter(
+              t => t.server_id === serverId && !remoteIds.has(t.id) && t.id.startsWith("task-")
+            );
+            return {
+              kanbanTasks: [...remoteTasks, ...pendingCurrent, ...otherTasks]
+            };
+          });
+        }
       }
     } catch (e) {}
   },
   createKanbanTask: async (serverId, title, description) => {
+    const tempId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const newTask: KanbanTask = {
+      id: tempId,
+      server_id: serverId,
+      title,
+      description: description || "",
+      status: "todo",
+      created_at: new Date().toISOString(),
+    };
+
+    // 1. Optimistic update: instantly display on the Kanban board
+    set((state) => ({
+      kanbanTasks: [newTask, ...state.kanbanTasks]
+    }));
+
+    // 2. Persist to remote database
     try {
       const res = await fetch(`${API_URL}/api/servers/${serverId}/tasks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, status: "todo" })
+        body: JSON.stringify({ id: tempId, title, description: description || "", status: "todo" })
       });
       if (res.ok) {
-        get().fetchKanbanTasks(serverId);
+        const saved = await res.json();
+        if (saved && saved.id && saved.id !== tempId) {
+          set((state) => ({
+            kanbanTasks: state.kanbanTasks.map(t => t.id === tempId ? { ...t, id: saved.id } : t)
+          }));
+        }
       }
     } catch (e) {}
   },
@@ -1250,44 +1312,81 @@ export const useAppStore = create<AppState>()(
 
   toggleReaction: async (channelId, messageId, emoji) => {
     const user = get().currentUser;
-    const msgs = get().messages[channelId] || [];
-    const msg = msgs.find(m => m.id === messageId);
-    if (!msg) return;
+    const uid = user?.id || "user";
+    const uname = user?.name || "User";
 
-    const reactions = msg.reactions || [];
-    const existing = reactions.find(r => r.userId === user.id && r.emoji === emoji);
-    const isAdding = !existing;
-
-    // Optimistic update
-    set((state) => ({
-      messages: {
-        ...state.messages,
-        [channelId]: msgs.map(m => {
-          if (m.id === messageId) {
-            const newReactions = isAdding 
-              ? [...reactions, { emoji, userId: user.id, userName: user.name }] 
-              : reactions.filter(r => !(r.userId === user.id && r.emoji === emoji));
-            return { ...m, reactions: newReactions };
-          }
-          return m;
-        })
+    // 1. Find existing reactions
+    let currentReactions: Reaction[] = [];
+    const stored = get().messageReactions?.[messageId];
+    if (stored) {
+      currentReactions = [...stored];
+    } else {
+      const chMsgs = get().messages[channelId] || [];
+      const rmMsgs = get().roomMessages[channelId] || [];
+      const target = chMsgs.find(m => m.id === messageId) || rmMsgs.find(m => m.id === messageId);
+      if (target && target.reactions) {
+        currentReactions = [...target.reactions];
       }
-    }));
+    }
 
+    const existingIdx = currentReactions.findIndex(r => r.userId === uid && r.emoji === emoji);
+    const isAdding = existingIdx === -1;
+
+    let updatedReactions: Reaction[];
+    if (isAdding) {
+      updatedReactions = [...currentReactions, { emoji, userId: uid, userName: uname }];
+    } else {
+      updatedReactions = currentReactions.filter((_, idx) => idx !== existingIdx);
+    }
+
+    // 2. Optimistic store update
+    set((state) => {
+      const currentMap = state.messageReactions || {};
+      const chMsgs = state.messages[channelId] || [];
+      const rmMsgs = state.roomMessages[channelId] || [];
+      return {
+        messageReactions: { ...currentMap, [messageId]: updatedReactions },
+        messages: {
+          ...state.messages,
+          [channelId]: chMsgs.map(m => m.id === messageId ? { ...m, reactions: updatedReactions } : m),
+        },
+        roomMessages: {
+          ...state.roomMessages,
+          [channelId]: rmMsgs.map(m => m.id === messageId ? { ...m, reactions: updatedReactions } : m),
+        },
+      };
+    });
+
+    // 3. Broadcast reaction via WebSocket
+    const ws = get().ws;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(JSON.stringify({
+          type: isAdding ? "REACTION_ADD" : "REACTION_REMOVE",
+          channelId,
+          messageId,
+          userId: uid,
+          userName: uname,
+          emoji,
+        }));
+      } catch (e) {}
+    }
+
+    // 4. Send API requests (both channel and direct routes with fallback)
     try {
-      if (isAdding) {
-        await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}/reactions`, {
-          method: "POST",
+      const payload = { userId: uid, userName: uname, emoji, channelId };
+      await Promise.any([
+        fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}/reactions`, {
+          method: isAdding ? "POST" : "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: user.id, userName: user.name, emoji })
-        });
-      } else {
-        await fetch(`${API_URL}/api/channels/${channelId}/messages/${messageId}/reactions`, {
-          method: "DELETE",
+          body: JSON.stringify(payload),
+        }),
+        fetch(`${API_URL}/api/messages/${messageId}/reactions`, {
+          method: isAdding ? "POST" : "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: user.id, emoji })
-        });
-      }
+          body: JSON.stringify(payload),
+        }),
+      ]);
     } catch (e) {}
   },
 
@@ -1740,23 +1839,32 @@ export const useAppStore = create<AppState>()(
           }
           
           if (msg.type === "REACTION_ADD" || msg.type === "REACTION_REMOVE") {
-            const channelId = msg.channelId;
+            const chId = msg.channelId || roomId;
+            const messageId = msg.messageId;
             set((s) => {
-              const msgs = s.messages[channelId] || [];
-              const updated = msgs.map(m => {
-                if (m.id === msg.messageId) {
-                  const reactions = m.reactions || [];
-                  if (msg.type === "REACTION_ADD") {
-                    if (!reactions.find(r => r.userId === msg.userId && r.emoji === msg.emoji)) {
-                      return { ...m, reactions: [...reactions, { emoji: msg.emoji, userId: msg.userId, userName: msg.userName }] };
-                    }
-                  } else {
-                    return { ...m, reactions: reactions.filter(r => !(r.userId === msg.userId && r.emoji === msg.emoji)) };
-                  }
+              const currentMap = s.messageReactions || {};
+              const currentList = currentMap[messageId] || [];
+              let updatedList: Reaction[];
+              if (msg.type === "REACTION_ADD") {
+                if (!currentList.find(r => r.userId === msg.userId && r.emoji === msg.emoji)) {
+                  updatedList = [...currentList, { emoji: msg.emoji, userId: msg.userId, userName: msg.userName || "User" }];
+                } else {
+                  updatedList = currentList;
                 }
-                return m;
-              });
-              return { messages: { ...s.messages, [channelId]: updated } };
+              } else {
+                updatedList = currentList.filter(r => !(r.userId === msg.userId && r.emoji === msg.emoji));
+              }
+
+              const msgs = s.messages[chId] || [];
+              const updatedMsgs = msgs.map(m => m.id === messageId ? { ...m, reactions: updatedList } : m);
+              const roomMsgs = s.roomMessages[chId] || [];
+              const updatedRoomMsgs = roomMsgs.map(m => m.id === messageId ? { ...m, reactions: updatedList } : m);
+
+              return {
+                messageReactions: { ...currentMap, [messageId]: updatedList },
+                messages: { ...s.messages, [chId]: updatedMsgs },
+                roomMessages: { ...s.roomMessages, [chId]: updatedRoomMsgs },
+              };
             });
             return;
           }
@@ -1932,6 +2040,8 @@ export const useAppStore = create<AppState>()(
         messageReplies: state.messageReplies,
         deletedMessageIds: state.deletedMessageIds,
         editedMessages: state.editedMessages,
+        messageReactions: state.messageReactions,
+        kanbanTasks: state.kanbanTasks,
         replyDrafts: state.replyDrafts,
       }),
     }

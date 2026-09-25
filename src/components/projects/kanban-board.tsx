@@ -70,7 +70,7 @@ export function KanbanBoard() {
       <ScrollArea className="flex-1">
         <div className="p-6 h-full min-h-[calc(100vh-3.5rem)] flex items-start gap-6 overflow-x-auto">
           {COLUMNS.map(col => {
-            const columnTasks = kanbanTasks.filter(t => t.status === col.id);
+            const columnTasks = kanbanTasks.filter(t => (!t.server_id || t.server_id === activeServerId) && t.status === col.id);
             return (
               <div 
                 key={col.id} 
