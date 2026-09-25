@@ -1,12 +1,42 @@
 "use client";
 
-import { useAppStore } from "@/store/app-store";
-import { Search, UserPlus, UserMinus, MessageSquare, Compass, X, Loader2, UserCheck, Lock, Clock, Check, Users } from "lucide-react";
+import { useAppStore, type Server } from "@/store/app-store";
+import { 
+  Search, 
+  UserPlus, 
+  UserMinus, 
+  MessageSquare, 
+  Compass, 
+  X, 
+  Loader2, 
+  UserCheck, 
+  Lock, 
+  Clock, 
+  Check, 
+  Users, 
+  Plus, 
+  Link2, 
+  ArrowRight, 
+  Sparkles, 
+  Layers, 
+  LogOut, 
+  GraduationCap, 
+  Hash, 
+  ShieldCheck 
+} from "lucide-react";
 import { useState, useEffect } from "react";
 
 export function DiscoverView() {
   const { 
     currentUser, 
+    servers,
+    discoverServers,
+    fetchDiscoverServers,
+    joinServer,
+    leaveServer,
+    setActiveServer,
+    setCreateServerModalOpen,
+    setJoinInviteModalOpen,
     discoverUsers, 
     followers, 
     following, 
@@ -23,315 +53,451 @@ export function DiscoverView() {
     setProfilePanelUserId,
     setUserSettingsOpen
   } = useAppStore();
-  
+
+  const [activeTab, setActiveTab] = useState<"flubs" | "people">("flubs");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
-  const [searchedQuery, setSearchedQuery] = useState("");
   const [showRequests, setShowRequests] = useState(false);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
 
   useEffect(() => {
+    fetchDiscoverServers();
     if (currentUser.id && currentUser.id !== "pending") {
       fetchFollowers(currentUser.id);
       fetchFollowing(currentUser.id);
       fetchFollowRequests(currentUser.id);
     }
-    // Load users live
-    fetchDiscoverUsers(searchQuery.trim());
+    fetchDiscoverUsers("");
 
-    // Live realtime sync: poll every 4 seconds so newly registered Supabase users appear automatically
     const interval = setInterval(() => {
-      fetchDiscoverUsers(searchQuery.trim());
+      fetchDiscoverServers();
       if (currentUser.id && currentUser.id !== "pending") {
         fetchFollowRequests(currentUser.id);
       }
     }, 30000);
 
-    const handleFocus = () => {
-      fetchDiscoverUsers(searchQuery.trim());
-      if (currentUser.id && currentUser.id !== "pending") {
-        fetchFollowRequests(currentUser.id);
-      }
-    };
-    window.addEventListener("focus", handleFocus);
+    return () => clearInterval(interval);
+  }, [currentUser.id, fetchDiscoverServers, fetchDiscoverUsers, fetchFollowRequests, fetchFollowers, fetchFollowing]);
 
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("focus", handleFocus);
-    };
-  }, [currentUser.id, searchQuery, fetchFollowers, fetchFollowing, fetchDiscoverUsers, fetchFollowRequests]);
-
-  const handleSearch = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const query = searchQuery.trim();
-    setIsSearching(true);
-    setSearchedQuery(query);
-    try {
-      await fetchDiscoverUsers(query);
-      const currentList = useAppStore.getState().discoverUsers;
-      if (currentList.length === 1) {
-        setProfilePanelUserId(currentList[0].id);
-      }
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  const handleClear = () => {
-    setSearchQuery("");
-    setSearchedQuery("");
-    fetchDiscoverUsers("");
-  };
-
-  const users = discoverUsers;
-
-  const getFollowingRecord = (targetId: string) => {
-    return following.find(f => f.id === targetId);
-  };
-
-  const handleMessage = async (targetId: string, e?: React.MouseEvent) => {
+  const handleJoin = async (serverId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    setJoiningId(serverId);
     try {
-      await openDM(targetId);
-    } catch (err: any) {
-      alert(err.message || "Cannot message this user due to privacy settings.");
+      await joinServer(serverId);
+    } finally {
+      setJoiningId(null);
     }
   };
+
+  const handleLeave = async (serverId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!confirm("Are you sure you want to leave this Flub?")) return;
+    setLeavingId(serverId);
+    try {
+      await leaveServer(serverId);
+    } finally {
+      setLeavingId(null);
+    }
+  };
+
+  const filteredFlubs = discoverServers.filter((s) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return s.name.toLowerCase().includes(q);
+  });
+
+  const filteredUsers = discoverUsers.filter((u) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return u.name.toLowerCase().includes(q) || (u.institution && u.institution.toLowerCase().includes(q));
+  });
 
   return (
-    <div className="flex-1 bg-background flex flex-col min-w-0">
-      {/* Header */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-4 shrink-0 shadow-sm z-10">
-        <div className="flex items-center gap-3 text-foreground font-semibold">
-          <Compass className="w-5 h-5 text-muted-foreground" />
-          <span>Discover Users</span>
-        </div>
-        {followRequests && followRequests.length > 0 && (
-          <button 
-            onClick={() => setShowRequests(!showRequests)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity"
-          >
-            <Clock className="w-4 h-4" />
-            {followRequests.length} Pending Request{followRequests.length !== 1 ? 's' : ''}
-          </button>
-        )}
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-5xl mx-auto p-8">
-          
-          {showRequests && followRequests && followRequests.length > 0 && (
-            <div className="mb-8 border border-border rounded-xl bg-card overflow-hidden">
-              <div className="px-4 py-3 bg-muted/50 border-b border-border flex items-center justify-between">
-                <h3 className="font-semibold text-sm">Follow Requests</h3>
-                <button onClick={() => setShowRequests(false)} className="text-muted-foreground hover:text-foreground">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="divide-y divide-border">
-                {followRequests.map((req: any) => (
-                  <div key={req.follower_id} className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-bold text-foreground overflow-hidden">
-                        {req.follower_avatar ? <img src={req.follower_avatar} alt="Avatar" className="w-full h-full object-cover" /> : req.follower_name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">{req.follower_name}</p>
-                        <p className="text-xs text-muted-foreground">wants to follow you</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button 
-                        onClick={() => rejectFollowRequest(currentUser.id, req.follower_id)}
-                        className="p-2 rounded-md bg-muted text-foreground hover:bg-red-500/10 hover:text-red-500 transition-colors"
-                        title="Decline"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                      <button 
-                        onClick={() => acceptFollowRequest(currentUser.id, req.follower_id)}
-                        className="px-4 py-2 rounded-md bg-foreground text-background text-xs font-bold flex items-center gap-2 hover:opacity-90 transition-opacity"
-                      >
-                        <Check className="w-4 h-4" /> Accept
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">Network Directory</h1>
-            <p className="text-muted-foreground text-sm">Search the ecosystem. Find peers and build your network.</p>
+    <div className="flex-1 bg-background flex flex-col min-w-0 h-full overflow-hidden select-none">
+      
+      {/* Top Header Bar */}
+      <div className="h-14 border-b border-border flex items-center justify-between px-6 shrink-0 bg-card/60 backdrop-blur z-10">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+            <Compass className="w-5 h-5 text-emerald-400" />
+            <span>Marketplace & Discovery</span>
           </div>
 
-          {/* Search Form */}
-          <form onSubmit={handleSearch} className="flex gap-2 mb-8">
-            <div className="relative group flex-1">
-              <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground transition-colors" />
-              <input 
-                type="text" 
-                placeholder="Search network..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-transparent border-b-2 border-border focus:border-foreground py-3 pl-10 pr-10 text-sm font-medium transition-colors outline-none placeholder:text-muted-foreground"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 p-2 rounded-full text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+          {/* Primary View Toggle Tabs */}
+          <div className="flex items-center bg-muted/60 p-0.5 rounded-xl border border-border/80 ml-2">
+            <button
+              onClick={() => setActiveTab("flubs")}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                activeTab === "flubs"
+                  ? "bg-foreground text-background shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Explore Flubs ({discoverServers.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("people")}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                activeTab === "people"
+                  ? "bg-foreground text-background shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>People & Friends</span>
+              {followRequests && followRequests.length > 0 && (
+                <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
               )}
-            </div>
-          </form>
+            </button>
+          </div>
+        </div>
 
-          {/* Active search indicator */}
-          {searchedQuery && (
-            <div className="flex items-center justify-between mb-4 px-1">
-              <p className="text-xs text-muted-foreground">
-                Showing results for &ldquo;<span className="font-semibold text-foreground">{searchedQuery}</span>&rdquo; ({users.length} found)
-              </p>
-              <button 
-                onClick={handleClear}
-                className="text-xs text-muted-foreground hover:text-foreground underline"
+        {/* Action Buttons on Right */}
+        <div className="flex items-center gap-2">
+          {activeTab === "flubs" ? (
+            <>
+              <button
+                onClick={() => setJoinInviteModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-semibold text-foreground transition-colors"
               >
-                Clear search
+                <Link2 className="w-3.5 h-3.5 text-sky-400" />
+                <span>Join with Invite</span>
               </button>
-            </div>
+              <button
+                onClick={() => setCreateServerModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition-all shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create Flub</span>
+              </button>
+            </>
+          ) : (
+            followRequests && followRequests.length > 0 && (
+              <button 
+                onClick={() => setShowRequests(!showRequests)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>{followRequests.length} Pending Request{followRequests.length !== 1 ? 's' : ''}</span>
+              </button>
+            )
           )}
+        </div>
+      </div>
 
-          {/* Users List (Notion Style) */}
-          <div className="flex flex-col gap-1">
-            {users.map(user => {
-              const isMe = user.id === currentUser.id;
-              const followingRecord = getFollowingRecord(user.id);
-              const isFollowing = !!followingRecord && followingRecord.follow_status === 'accepted';
-              const isRequested = !!followingRecord && followingRecord.follow_status === 'pending';
-              const isPrivate = user.public_profile === false || user.public_profile === 0;
+      {/* Main Scrollable Content */}
+      <div className="flex-1 overflow-y-auto scrollbar-thin">
+        
+        {/* ======================================================== */}
+        {/* TAB 1: FLUBS MARKETPLACE                                */}
+        {/* ======================================================== */}
+        {activeTab === "flubs" && (
+          <div className="max-w-6xl mx-auto p-6 md:p-8 space-y-8">
+            
+            {/* Hero Section */}
+            <div className="relative rounded-2xl overflow-hidden border border-border bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 p-8 md:p-10 shadow-xl">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(14,165,233,0.15),transparent_50%)] pointer-events-none" />
+              <div className="relative z-10 max-w-2xl space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold uppercase tracking-wider">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Community Marketplace
+                </span>
+                <h1 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
+                  Discover and Join Flubs
+                </h1>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Explore spaces for builders, learners, study groups, and creators. In Flub, you choose which communities you want to join.
+                </p>
 
-              return (
-                <div 
-                  key={user.id} 
-                  onClick={() => setProfilePanelUserId(user.id)}
-                  className="group flex items-center justify-between p-3 rounded-lg hover:bg-muted/40 border border-transparent hover:border-border transition-all cursor-pointer"
-                >
-                  <div className="flex items-center gap-4 flex-1 min-w-0">
-                    <div className="w-10 h-10 rounded-md bg-muted flex items-center justify-center font-bold text-foreground shrink-0 overflow-hidden border border-border">
-                      {user.avatar ? <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" /> : user.name.charAt(0).toUpperCase()}
-                    </div>
-                    
-                    <div className="flex flex-col min-w-0 pr-4 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-sm text-foreground truncate">
-                          {user.name}
-                        </h3>
-                        {isPrivate && (
-                          <span title="Private Profile"><Lock className="w-3 h-3 text-muted-foreground shrink-0" /></span>
-                        )}
-                        {isMe && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider bg-foreground/10 text-foreground px-1.5 py-0.5 rounded-sm">
-                            You
-                          </span>
-                        )}
-                        <span className="text-xs text-muted-foreground truncate">
-                          @{user.name.toLowerCase().replace(/\s+/g, '')}
-                        </span>
-                        {user.institution && (
-                          <>
-                            <span className="w-1 h-1 rounded-full bg-border shrink-0" />
-                            <span className="text-xs font-medium text-foreground/80 truncate">
-                              {user.institution}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-3 mt-1">
-                        <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-medium bg-muted/50 px-1.5 py-0.5 rounded-sm border border-border/50">
-                          <Users className="w-3 h-3" />
-                          <span>{user.followers_count || 0} followers</span>
-                        </div>
-                        {user.bio && (
-                          <p className="text-xs text-muted-foreground truncate flex-1">
-                            {user.bio}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                    {isMe ? (
+                {/* Search Bar */}
+                <div className="pt-2 flex items-center gap-3">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search flubs by name or keyword..."
+                      className="w-full bg-background/80 backdrop-blur border border-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all placeholder:text-muted-foreground"
+                    />
+                    {searchQuery && (
                       <button 
-                        onClick={() => setUserSettingsOpen(true)} 
-                        className="px-4 py-1.5 rounded-md text-xs font-medium border border-border hover:bg-muted text-foreground transition-colors"
+                        onClick={() => setSearchQuery("")} 
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       >
-                        Edit Profile
+                        <X className="w-3.5 h-3.5" />
                       </button>
-                    ) : (
-                      <>
-                        {isFollowing ? (
-                          <button 
-                            onClick={() => unfollowUser(currentUser.id, user.id)} 
-                            className="px-4 py-1.5 rounded-md text-xs font-medium border border-border hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 text-foreground transition-colors flex items-center gap-1.5"
-                          >
-                            <UserCheck className="w-3.5 h-3.5" /> Following
-                          </button>
-                        ) : isRequested ? (
-                          <button 
-                            onClick={() => unfollowUser(currentUser.id, user.id)} 
-                            className="px-4 py-1.5 rounded-md text-xs font-medium border border-border bg-muted/50 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 text-muted-foreground hover:text-red-500 transition-colors flex items-center gap-1.5"
-                            title="Click to cancel request"
-                          >
-                            <Clock className="w-3.5 h-3.5" /> Requested
-                          </button>
-                        ) : (
-                          <button 
-                            onClick={() => followUser(currentUser.id, user.id)} 
-                            className="px-4 py-1.5 rounded-md text-xs font-medium bg-foreground hover:opacity-90 text-background transition-colors flex items-center gap-1.5"
-                          >
-                            <UserPlus className="w-3.5 h-3.5" /> Follow
-                          </button>
-                        )}
-                        <button 
-                          onClick={(e) => handleMessage(user.id, e)} 
-                          title="Direct Message" 
-                          className="p-1.5 rounded-md border border-border hover:bg-muted text-foreground transition-colors"
-                        >
-                          <MessageSquare className="w-4 h-4" />
-                        </button>
-                      </>
                     )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            </div>
 
-          {users.length === 0 && (
-            <div className="text-center py-20 border border-dashed border-border rounded-xl bg-card/30 mt-8">
-              <Compass className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-              <h3 className="text-sm font-semibold text-foreground">No users found</h3>
-              <p className="text-muted-foreground text-xs mt-1">
-                {searchedQuery 
-                  ? `No user found matching "${searchedQuery}".`
-                  : "No users registered yet."}
-              </p>
-              {searchedQuery && (
-                <button 
-                  onClick={handleClear}
-                  className="mt-4 px-4 py-1.5 border border-border text-foreground text-xs font-medium rounded-md hover:bg-muted transition-colors"
+            {/* Quick Joined Status Indicator */}
+            {servers.length === 0 && (
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between gap-3 text-amber-300 text-xs font-medium">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>You have not joined any Flubs yet! Browse the marketplace below to join your first community, or join with an invite code.</span>
+                </div>
+                <button
+                  onClick={() => setJoinInviteModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold shrink-0 transition-colors"
                 >
-                  Clear search
+                  Enter Invite Code
                 </button>
+              </div>
+            )}
+
+            {/* Communities Grid */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                  Featured Communities ({filteredFlubs.length})
+                </h2>
+              </div>
+
+              {filteredFlubs.length === 0 ? (
+                <div className="py-16 text-center border border-dashed border-border rounded-2xl p-8 bg-card/40">
+                  <Compass className="w-10 h-10 text-muted-foreground/30 mx-auto mb-2" />
+                  <h3 className="text-sm font-semibold text-foreground mb-1">No Flubs Found</h3>
+                  <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
+                    {searchQuery ? `No communities matched "${searchQuery}". Try a different search.` : "Be the first to create a public Flub!"}
+                  </p>
+                  <button
+                    onClick={() => setCreateServerModalOpen(true)}
+                    className="px-4 py-2 bg-foreground text-background rounded-xl text-xs font-bold"
+                  >
+                    Create a Flub
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {filteredFlubs.map((flub) => {
+                    const isJoined = servers.some((s) => s.id === flub.id);
+                    const isJoining = joiningId === flub.id;
+                    const isLeaving = leavingId === flub.id;
+
+                    return (
+                      <div
+                        key={flub.id}
+                        className="rounded-2xl border border-border bg-card/90 hover:border-zinc-700/80 transition-all flex flex-col overflow-hidden shadow-sm hover:shadow-lg group"
+                      >
+                        {/* Flub Banner */}
+                        <div className="h-28 bg-gradient-to-r from-sky-900/40 via-indigo-900/30 to-purple-900/40 relative border-b border-border/60">
+                          {flub.banner ? (
+                            <img src={flub.banner} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center opacity-30 text-4xl font-black text-white/20 select-none">
+                              {flub.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+
+                          {/* Member count pill */}
+                          <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] font-bold text-zinc-300 border border-white/10 flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            <span>{flub.memberCount || 1} members</span>
+                          </div>
+                        </div>
+
+                        {/* Flub Details & Icon */}
+                        <div className="p-4 pt-0 flex-1 flex flex-col relative">
+                          {/* Flub Avatar overlapping banner */}
+                          <div className="-mt-7 mb-3 relative flex items-center justify-between">
+                            <div className="w-14 h-14 rounded-2xl bg-zinc-950 border-2 border-background shadow-md overflow-hidden flex items-center justify-center text-foreground font-black text-lg">
+                              {flub.icon ? (
+                                <img src={flub.icon} alt={flub.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <span>{flub.name.slice(0, 2).toUpperCase()}</span>
+                              )}
+                            </div>
+
+                            {isJoined && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                                <Check className="w-3 h-3" /> Joined
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="font-bold text-sm text-foreground group-hover:text-sky-400 transition-colors truncate">
+                            {flub.name}
+                          </h3>
+
+                          {/* Stats row */}
+                          <div className="flex items-center gap-3 text-[11px] text-muted-foreground mt-1 mb-4">
+                            <span className="flex items-center gap-1">
+                              <Hash className="w-3 h-3 text-zinc-400" />
+                              <span>{(flub as any).channelCount || 1} channels</span>
+                            </span>
+                            <span>•</span>
+                            <span className="flex items-center gap-1">
+                              <GraduationCap className="w-3 h-3 text-sky-400" />
+                              <span>{(flub as any).courseCount || 0} courses</span>
+                            </span>
+                          </div>
+
+                          <div className="mt-auto pt-3 border-t border-border/60 flex items-center gap-2">
+                            {isJoined ? (
+                              <>
+                                <button
+                                  onClick={() => setActiveServer(flub.id)}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-foreground text-background text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5 shadow-sm"
+                                >
+                                  <span>Enter Flub</span>
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={(e) => handleLeave(flub.id, e)}
+                                  disabled={isLeaving}
+                                  className="p-2 rounded-xl border border-border text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                                  title="Leave Flub"
+                                >
+                                  {isLeaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                onClick={(e) => handleJoin(flub.id, e)}
+                                disabled={isJoining}
+                                className="w-full py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+                              >
+                                {isJoining ? (
+                                  <>
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    <span>Joining...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>Join Flub</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          )}
+          </div>
+        )}
 
-        </div>
+        {/* ======================================================== */}
+        {/* TAB 2: PEOPLE & FRIENDS                                 */}
+        {/* ======================================================== */}
+        {activeTab === "people" && (
+          <div className="max-w-5xl mx-auto p-6 md:p-8 space-y-6">
+            
+            {/* Follow Requests Drawer */}
+            {showRequests && followRequests && followRequests.length > 0 && (
+              <div className="mb-6 border border-border rounded-xl bg-card overflow-hidden shadow-lg">
+                <div className="px-4 py-3 bg-muted/50 border-b border-border flex items-center justify-between">
+                  <h3 className="font-semibold text-sm">Follow Requests</h3>
+                  <button onClick={() => setShowRequests(false)} className="text-muted-foreground hover:text-foreground">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="divide-y divide-border">
+                  {followRequests.map((req: any) => (
+                    <div key={req.follower_id} className="flex items-center justify-between p-4 hover:bg-muted/30 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center font-bold text-foreground overflow-hidden">
+                          {req.follower_avatar ? <img src={req.follower_avatar} alt="Avatar" className="w-full h-full object-cover" /> : req.follower_name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{req.follower_name}</p>
+                          <p className="text-xs text-muted-foreground">wants to follow you</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button 
+                          onClick={() => rejectFollowRequest(currentUser.id, req.follower_id)}
+                          className="p-2 rounded-md bg-muted text-foreground hover:bg-red-500/10 hover:text-red-500 transition-colors"
+                          title="Decline"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                        <button 
+                          onClick={() => acceptFollowRequest(currentUser.id, req.follower_id)}
+                          className="px-4 py-2 rounded-md bg-foreground text-background text-xs font-bold flex items-center gap-2 hover:opacity-90 transition-opacity"
+                        >
+                          <Check className="w-4 h-4" /> Accept
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* People List */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {filteredUsers.map((u) => {
+                const isFollowing = following.some((f) => f.id === u.id);
+                return (
+                  <div
+                    key={u.id}
+                    onClick={() => setProfilePanelUserId(u.id)}
+                    className="p-4 rounded-xl border border-border bg-card/80 hover:border-zinc-700 transition-all cursor-pointer flex flex-col justify-between group shadow-sm"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-11 h-11 rounded-full bg-muted overflow-hidden flex items-center justify-center text-foreground font-bold shrink-0">
+                        {u.avatar ? <img src={u.avatar} alt="" className="w-full h-full object-cover" /> : u.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-semibold text-sm text-foreground truncate group-hover:text-sky-400 transition-colors">
+                          {u.name}
+                        </h4>
+                        <p className="text-xs text-muted-foreground truncate">{u.institution || "Flub Member"}</p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isFollowing) unfollowUser(currentUser.id, u.id);
+                          else followUser(currentUser.id, u.id);
+                        }}
+                        className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                          isFollowing
+                            ? "bg-muted text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+                            : "bg-foreground text-background hover:opacity-90"
+                        }`}
+                      >
+                        {isFollowing ? (
+                          <>
+                            <UserCheck className="w-3.5 h-3.5" /> Following
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="w-3.5 h-3.5" /> Follow
+                          </>
+                        )}
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDM(u.id);
+                        }}
+                        className="p-1.5 rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        title="Direct Message"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );

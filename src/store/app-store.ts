@@ -165,6 +165,17 @@ export interface CourseTest {
   questions: TestQuestion[];
 }
 
+export interface CoursePlayable {
+  id: string;
+  courseId: string;
+  lectureId?: string | null;
+  title: string;
+  description?: string;
+  code: string;
+  language: "html" | "javascript" | "python";
+  createdAt?: string;
+}
+
 export interface DiscussionRoom {
   id: string;
   serverId: string;
@@ -235,7 +246,7 @@ interface AppState {
   voiceRooms: VoiceRoom[];
 
   // Actions
-  fetchServers: () => Promise<void>;
+  fetchServers: (userId?: string) => Promise<void>;
   fetchMembers: (serverId: string) => Promise<void>;
   fetchRoles: (serverId: string) => Promise<void>;
   fetchChannels: (serverId: string) => Promise<void>;
@@ -316,6 +327,25 @@ interface AppState {
   setActiveCourseId: (id: string | null) => void;
   fetchLectures: (courseId: string) => Promise<void>;
   setActiveLectureId: (id: string | null) => void;
+  playables: CoursePlayable[];
+  activePlayableId: string | null;
+  fetchPlayables: (courseId: string) => Promise<void>;
+  setActivePlayableId: (id: string | null) => void;
+  createPlayable: (courseId: string, data: Partial<CoursePlayable>) => Promise<void>;
+  updatePlayable: (courseId: string, playableId: string, updates: Partial<CoursePlayable>) => Promise<void>;
+  deletePlayable: (courseId: string, playableId: string) => Promise<void>;
+  deleteCourse: (courseId: string) => Promise<void>;
+  updateCourse: (courseId: string, updates: { title?: string; description?: string }) => Promise<void>;
+  editingCourseId: string | null;
+  setEditingCourseId: (id: string | null) => void;
+
+  // Server membership & Marketplace
+  discoverServers: Server[];
+  fetchDiscoverServers: () => Promise<void>;
+  joinServer: (serverId: string) => Promise<boolean>;
+  leaveServer: (serverId: string) => Promise<boolean>;
+  isJoinInviteModalOpen: boolean;
+  setJoinInviteModalOpen: (open: boolean) => void;
 
   // Discussion rooms actions
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
@@ -483,6 +513,14 @@ export const useAppStore = create<AppState>()(
   activeCourseId: null,
   lectures: [],
   activeLectureId: null,
+  playables: [],
+  activePlayableId: null,
+  editingCourseId: null,
+  discoverServers: [],
+  isJoinInviteModalOpen: false,
+  setJoinInviteModalOpen: (open: boolean) => set({ isJoinInviteModalOpen: open }),
+  setEditingCourseId: (id: string | null) => set({ editingCourseId: id }),
+  setActivePlayableId: (id: string | null) => set({ activePlayableId: id }),
 
   discussionRooms: [],
   activeRoomId: null,
@@ -494,9 +532,14 @@ export const useAppStore = create<AppState>()(
   voiceRoomParticipants: [],
   localPeerId: null,
 
-  fetchServers: async () => {
+  fetchServers: async (userId?: string) => {
     try {
-      const res = await fetch(`${API_URL}/api/servers`);
+      const uid = userId || get().currentUser?.id;
+      if (!uid || uid === "pending") {
+        set({ servers: [] });
+        return;
+      }
+      const res = await fetch(`${API_URL}/api/users/${uid}/servers`);
       if (res.ok) {
         const data = await res.json();
         const mapped: Server[] = (data || []).map((s: any) => {
@@ -505,6 +548,7 @@ export const useAppStore = create<AppState>()(
             id: s.id,
             name: s.name,
             icon: s.icon || null,
+            banner: s.banner || null,
             categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
             channels: [],
             members: [],
@@ -517,6 +561,79 @@ export const useAppStore = create<AppState>()(
     } catch (err) {
       console.warn("fetchServers error:", err);
     }
+  },
+
+  fetchDiscoverServers: async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/discover`);
+      if (res.ok) {
+        const data = await res.json();
+        const mapped: Server[] = (data || []).map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          icon: s.icon || null,
+          banner: s.banner || null,
+          categories: [],
+          channels: [],
+          members: [],
+          memberCount: s.member_count || 0,
+          roles: [],
+          channelCount: s.channel_count || 0,
+          courseCount: s.course_count || 0,
+        }));
+        set({ discoverServers: mapped });
+      }
+    } catch (err) {}
+  },
+
+  joinServer: async (serverId: string) => {
+    const user = get().currentUser;
+    if (!user || !user.id || user.id === "pending") return false;
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          userName: user.name,
+          userAvatar: user.avatar,
+        })
+      });
+      if (res.ok) {
+        await get().fetchServers(user.id);
+        get().setActiveServer(serverId);
+        get().fetchDiscoverServers();
+        return true;
+      }
+    } catch (e) {
+      console.error("joinServer error:", e);
+    }
+    return false;
+  },
+
+  leaveServer: async (serverId: string) => {
+    const user = get().currentUser;
+    if (!user || !user.id || user.id === "pending") return false;
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/leave`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id })
+      });
+      if (res.ok) {
+        set((state) => ({
+          servers: state.servers.filter(s => s.id !== serverId),
+          activeServerId: state.activeServerId === serverId ? null : state.activeServerId,
+          activeChannelId: state.activeServerId === serverId ? null : state.activeChannelId,
+          activeView: state.activeServerId === serverId ? "discover" : state.activeView,
+        }));
+        get().fetchDiscoverServers();
+        return true;
+      }
+    } catch (e) {
+      console.error("leaveServer error:", e);
+    }
+    return false;
   },
 
   fetchMembers: async (serverId) => {
@@ -1215,6 +1332,89 @@ export const useAppStore = create<AppState>()(
   },
 
   setActiveLectureId: (id) => set({ activeLectureId: id }),
+
+  deleteCourse: async (courseId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/courses/${courseId}`, { method: "DELETE" });
+      if (res.ok) {
+        set((state) => ({
+          courses: state.courses.filter(c => c.id !== courseId),
+          activeCourseId: state.activeCourseId === courseId ? null : state.activeCourseId,
+          activeLectureId: null,
+          editingCourseId: null,
+        }));
+      }
+    } catch (e) {
+      console.error("deleteCourse error:", e);
+    }
+  },
+
+  updateCourse: async (courseId: string, updates: { title?: string; description?: string }) => {
+    try {
+      const res = await fetch(`${API_URL}/api/courses/${courseId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (res.ok) {
+        set((state) => ({
+          courses: state.courses.map(c => c.id === courseId ? { ...c, ...updates } : c),
+        }));
+      }
+    } catch (e) {}
+  },
+
+  fetchPlayables: async (courseId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/courses/${courseId}/playables`);
+      if (res.ok) {
+        const data = await res.json();
+        set({ playables: data || [] });
+      }
+    } catch (e) {
+      set({ playables: [] });
+    }
+  },
+
+  createPlayable: async (courseId: string, data: Partial<CoursePlayable>) => {
+    try {
+      const res = await fetch(`${API_URL}/api/courses/${courseId}/playables`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (res.ok) {
+        get().fetchPlayables(courseId);
+      }
+    } catch (e) {}
+  },
+
+  updatePlayable: async (courseId: string, playableId: string, updates: Partial<CoursePlayable>) => {
+    try {
+      const res = await fetch(`${API_URL}/api/courses/${courseId}/playables/${playableId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (res.ok) {
+        get().fetchPlayables(courseId);
+      }
+    } catch (e) {}
+  },
+
+  deletePlayable: async (courseId: string, playableId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/courses/${courseId}/playables/${playableId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        set((state) => ({
+          playables: state.playables.filter(p => p.id !== playableId),
+          activePlayableId: state.activePlayableId === playableId ? null : state.activePlayableId,
+        }));
+      }
+    } catch (e) {}
+  },
 
   // Discussion rooms
   fetchDiscussionRooms: async (serverId) => {

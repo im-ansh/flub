@@ -23,6 +23,7 @@ import { UserProfilePanel } from "@/components/user-profile-panel";
 import { FollowedSidebar } from "@/components/followed-sidebar";
 import { ServerSettingsModal } from "@/components/modals/server-settings-modal";
 import { ChannelSettingsModal } from "@/components/modals/channel-settings-modal";
+import { JoinInviteModal } from "@/components/modals/join-invite-modal";
 import { BookmarksView } from "@/components/bookmarks-view";
 import { useAppStore } from "@/store/app-store";
 import { LandingPage } from "@/components/landing/landing-page";
@@ -79,6 +80,7 @@ function AppShell() {
       <UserSettingsModal />
       <ServerSettingsModal />
       <ChannelSettingsModal />
+      <JoinInviteModal />
     </>
   );
 }
@@ -155,12 +157,16 @@ export default function Home() {
       } finally {
         useAppStore.getState().fetchBookmarks();
         useAppStore.getState().fetchReadReceipts();
-        useAppStore.getState().fetchServers().then(() => {
+        useAppStore.getState().fetchDiscoverServers();
+        useAppStore.getState().fetchServers(session.user.id).then(() => {
           const state = useAppStore.getState();
-          if (!state.activeServerId && state.servers.length > 0) {
-            state.setActiveServer(state.servers[0].id);
-          } else if (state.activeServerId) {
+          if (state.activeServerId && state.servers.some(s => s.id === state.activeServerId)) {
             state.setActiveServer(state.activeServerId);
+          } else if (state.servers.length > 0) {
+            state.setActiveServer(state.servers[0].id);
+          } else {
+            state.setActiveServer(null);
+            state.setActiveView("discover");
           }
         });
         setAuthState("authed");

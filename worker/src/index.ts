@@ -60,6 +60,84 @@ app.get("/api/servers", async (c) => {
   return c.json(results);
 });
 
+app.get("/api/users/:userId/servers", async (c) => {
+  const userId = c.req.param("userId");
+  if (!userId || userId === "pending") return c.json([]);
+  const { results } = await c.env.DB.prepare(`
+    SELECT s.*, s.banner, 
+      (SELECT COUNT(*) FROM server_members WHERE server_id = s.id) as member_count
+    FROM servers s 
+    JOIN server_members sm ON s.id = sm.server_id 
+    WHERE sm.user_id = ? 
+    ORDER BY sm.joined_at ASC
+  `).bind(userId).all();
+  return c.json(results || []);
+});
+
+app.get("/api/servers/discover", async (c) => {
+  const { results } = await c.env.DB.prepare(`
+    SELECT s.*, s.banner, 
+      COUNT(DISTINCT sm.user_id) as member_count,
+      COUNT(DISTINCT c.id) as channel_count,
+      COUNT(DISTINCT cr.id) as course_count
+    FROM servers s 
+    LEFT JOIN server_members sm ON s.id = sm.server_id 
+    LEFT JOIN channels c ON s.id = c.server_id 
+    LEFT JOIN courses cr ON s.id = cr.server_id 
+    GROUP BY s.id 
+    ORDER BY member_count DESC, s.created_at DESC
+  `).all();
+  return c.json(results || []);
+});
+
+app.get("/api/servers/:serverId/invite", async (c) => {
+  const serverId = c.req.param("serverId");
+  const server = await c.env.DB.prepare(`
+    SELECT s.*, 
+      COUNT(DISTINCT sm.user_id) as member_count,
+      COUNT(DISTINCT c.id) as channel_count
+    FROM servers s
+    LEFT JOIN server_members sm ON s.id = sm.server_id
+    LEFT JOIN channels c ON s.id = c.server_id
+    WHERE s.id = ?
+    GROUP BY s.id
+  `).bind(serverId).first();
+  if (!server) return c.json({ error: "Server not found" }, 404);
+  return c.json(server);
+});
+
+app.post("/api/servers/:serverId/join", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const userId = body.userId;
+  const userName = body.userName || "User";
+  const userAvatar = body.userAvatar || null;
+
+  if (!userId || userId === "pending") {
+    return c.json({ error: "Invalid user" }, 400);
+  }
+
+  const server = await c.env.DB.prepare("SELECT * FROM servers WHERE id = ?").bind(serverId).first();
+  if (!server) {
+    return c.json({ error: "Server not found" }, 404);
+  }
+
+  await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(userId, userName, userAvatar).run();
+  await c.env.DB.prepare("INSERT OR IGNORE INTO server_members (server_id, user_id, role) VALUES (?, ?, ?1)").bind(serverId, userId, "Member").run();
+
+  return c.json({ success: true, server });
+});
+
+app.post("/api/servers/:serverId/leave", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const userId = body.userId;
+  if (!userId) return c.json({ error: "User required" }, 400);
+
+  await c.env.DB.prepare("DELETE FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).run();
+  return c.json({ success: true });
+});
+
 app.patch("/api/servers/:serverId", async (c) => {
   const serverId = c.req.param("serverId");
   const body = await c.req.json();
@@ -246,8 +324,9 @@ app.post("/api/channels/:channelId/messages", async (c) => {
   const userName = body.userName || "User";
 
   try {
+    const replyToId = body.replyToId || body.reply_to_id || null;
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(userId, userName, body.userAvatar || null).run();
-    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments) VALUES (?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null).run();
+    await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, attachments, reply_to_id) VALUES (?, ?, ?, ?, ?, ?)").bind(id, channelId, userId, body.content, body.attachments || null, replyToId).run();
     
     // Broadcast message via Durable Object WebSocket
     try {
@@ -263,12 +342,13 @@ app.post("/api/channels/:channelId/messages", async (c) => {
           userAvatar: body.userAvatar || null,
           content: body.content,
           attachments: body.attachments ? JSON.parse(body.attachments) : null,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
+          reply_to_id: replyToId,
         })
       })).catch(() => {});
     } catch (e) {}
 
-    return c.json({ id, channelId, userId, userName, content: body.content, attachments: body.attachments ? JSON.parse(body.attachments) : null, timestamp: new Date() }, 201);
+    return c.json({ id, channelId, userId, userName, userAvatar: body.userAvatar || null, content: body.content, attachments: body.attachments ? JSON.parse(body.attachments) : null, timestamp: new Date(), reply_to_id: replyToId }, 201);
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
@@ -310,7 +390,7 @@ app.delete("/api/channels/:channelId/messages/:messageId", async (c) => {
     const member = await c.env.DB.prepare("SELECT r.permissions FROM server_members sm LEFT JOIN server_roles r ON sm.role_id = r.id WHERE sm.server_id = ? AND sm.user_id = ?").bind(msg.server_id, reqUserId).first();
     if (member && member.permissions) {
       try {
-        const perms = JSON.parse(member.permissions);
+        const perms = JSON.parse((member as any).permissions);
         if (perms.MANAGE_MESSAGES) canDelete = true;
       } catch(e) {}
     }
@@ -416,7 +496,7 @@ app.post("/api/messages/:messageId/pin", async (c) => {
 
   if (isPinned) {
     const countRow = await c.env.DB.prepare("SELECT COUNT(*) as count FROM messages WHERE channel_id = ? AND is_pinned = 1").bind(msg.channel_id).first();
-    if (countRow && countRow.count >= 4) {
+    if (countRow && (countRow as any).count >= 4) {
       return c.json({ error: "Maximum of 4 pinned messages allowed per channel" }, 400);
     }
   }
@@ -424,7 +504,7 @@ app.post("/api/messages/:messageId/pin", async (c) => {
   await c.env.DB.prepare("UPDATE messages SET is_pinned = ? WHERE id = ?").bind(isPinned ? 1 : 0, messageId).run();
 
   try {
-    const doId = c.env.CHAT_ROOM.idFromName(msg.channel_id);
+    const doId = c.env.CHAT_ROOM.idFromName((msg as any).channel_id);
     const stub = c.env.CHAT_ROOM.get(doId);
     stub.fetch(new Request("http://internal/broadcast", {
       method: "POST",
@@ -446,7 +526,7 @@ app.get("/api/utils/link-preview", async (c) => {
     });
     const html = await res.text();
     
-    const getMeta = (property) => {
+    const getMeta = (property: string) => {
       const regex = new RegExp(`<meta(?:\\s+[^>]*?)?(?:property|name)=["\']${property}["\'](?:\\s+[^>]*?)?content=["\']([^"\']+)["\']`, "i");
       const match = html.match(regex);
       if (match) return match[1];
@@ -658,6 +738,99 @@ app.post("/api/lectures/:lectureId/tests", async (c) => {
     }
   }
   return c.json({ id: testId, ...body }, 201);
+});
+
+// Course update & deletion
+app.delete("/api/courses/:courseId", async (c) => {
+  const courseId = c.req.param("courseId");
+  await c.env.DB.prepare("DELETE FROM courses WHERE id = ?").bind(courseId).run();
+  return c.json({ success: true });
+});
+
+app.patch("/api/courses/:courseId", async (c) => {
+  const courseId = c.req.param("courseId");
+  const body = await c.req.json();
+  const updates = [];
+  const params = [];
+  if (body.title !== undefined) { updates.push("title = ?"); params.push(body.title); }
+  if (body.description !== undefined) { updates.push("description = ?"); params.push(body.description); }
+  if (updates.length > 0) {
+    params.push(courseId);
+    await c.env.DB.prepare(`UPDATE courses SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  }
+  return c.json({ success: true });
+});
+
+// Playables
+app.get("/api/courses/:courseId/playables", async (c) => {
+  const courseId = c.req.param("courseId");
+  try {
+    const { results } = await c.env.DB.prepare("SELECT * FROM course_playables WHERE course_id = ? ORDER BY created_at ASC").bind(courseId).all();
+    return c.json(results || []);
+  } catch (e) {
+    return c.json([]);
+  }
+});
+
+app.post("/api/courses/:courseId/playables", async (c) => {
+  const courseId = c.req.param("courseId");
+  const body = await c.req.json();
+  const id = body.id || crypto.randomUUID();
+  try {
+    await c.env.DB.prepare("INSERT INTO course_playables (id, course_id, lecture_id, title, description, code, language) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(
+      id, courseId, body.lectureId || null, body.title, body.description || "", body.code || "", body.language || "html"
+    ).run();
+    return c.json({ id, ...body }, 201);
+  } catch (err) {
+    return c.json({ error: String(err) }, 500);
+  }
+});
+
+app.patch("/api/courses/:courseId/playables/:playableId", async (c) => {
+  const { courseId, playableId } = c.req.param();
+  const body = await c.req.json();
+  const updates = [];
+  const params = [];
+  if (body.title !== undefined) { updates.push("title = ?"); params.push(body.title); }
+  if (body.description !== undefined) { updates.push("description = ?"); params.push(body.description); }
+  if (body.code !== undefined) { updates.push("code = ?"); params.push(body.code); }
+  if (body.language !== undefined) { updates.push("language = ?"); params.push(body.language); }
+  if (body.lectureId !== undefined) { updates.push("lecture_id = ?"); params.push(body.lectureId); }
+  if (updates.length > 0) {
+    params.push(playableId);
+    params.push(courseId);
+    await c.env.DB.prepare(`UPDATE course_playables SET ${updates.join(", ")} WHERE id = ? AND course_id = ?`).bind(...params).run();
+  }
+  return c.json({ success: true });
+});
+
+app.delete("/api/courses/:courseId/playables/:playableId", async (c) => {
+  const { courseId, playableId } = c.req.param();
+  await c.env.DB.prepare("DELETE FROM course_playables WHERE id = ? AND course_id = ?").bind(playableId, courseId).run();
+  return c.json({ success: true });
+});
+
+// Lecture update & delete
+app.patch("/api/lectures/:lectureId", async (c) => {
+  const lectureId = c.req.param("lectureId");
+  const body = await c.req.json();
+  const updates = [];
+  const params = [];
+  if (body.title !== undefined) { updates.push("title = ?"); params.push(body.title); }
+  if (body.description !== undefined) { updates.push("description = ?"); params.push(body.description); }
+  if (body.videoUrl !== undefined) { updates.push("video_url = ?"); params.push(body.videoUrl); }
+  if (body.sortOrder !== undefined) { updates.push("sort_order = ?"); params.push(body.sortOrder); }
+  if (updates.length > 0) {
+    params.push(lectureId);
+    await c.env.DB.prepare(`UPDATE course_lectures SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  }
+  return c.json({ success: true });
+});
+
+app.delete("/api/lectures/:lectureId", async (c) => {
+  const lectureId = c.req.param("lectureId");
+  await c.env.DB.prepare("DELETE FROM course_lectures WHERE id = ?").bind(lectureId).run();
+  return c.json({ success: true });
 });
 
 // --------------------------------------------------------

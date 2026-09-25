@@ -4,81 +4,166 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/app-store";
-import { Users, CheckCircle, ArrowRight } from "lucide-react";
+import { Users, CheckCircle, ArrowRight, Loader2, Sparkles, Hash } from "lucide-react";
+
+const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
+  ? process.env.NEXT_PUBLIC_API_URL
+  : "http://localhost:8788";
 
 export default function JoinFlubPage() {
   const params = useParams();
   const router = useRouter();
   const flubId = params.flubId as string;
-  const { servers, setActiveServer, fetchServers } = useAppStore();
+  const { servers, joinServer, setActiveServer, currentUser } = useAppStore();
+  
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
+  const [serverInfo, setServerInfo] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
-        router.push("/login");
+        router.push(`/login?redirect=/join/${flubId}`);
       } else {
-        setLoading(false);
+        // Fetch public invite info for this flub
+        fetch(`${API_URL}/api/servers/${flubId}/invite`)
+          .then((r) => {
+            if (!r.ok) throw new Error("Invite invalid or Flub not found.");
+            return r.json();
+          })
+          .then((data) => {
+            setServerInfo(data);
+            setLoading(false);
+          })
+          .catch((err) => {
+            setError(err.message || "Failed to load invite.");
+            setLoading(false);
+          });
       }
     });
-  }, [router]);
+  }, [flubId, router]);
 
-  const targetFlub = servers.find((s) => s.id === flubId);
+  const isAlreadyMember = servers.some((s) => s.id === flubId);
 
   const handleJoin = async () => {
     setJoining(true);
-    if (servers.length === 0) {
-      await fetchServers();
+    try {
+      if (!isAlreadyMember) {
+        await joinServer(flubId);
+      } else {
+        setActiveServer(flubId);
+      }
+      router.push("/");
+    } catch (err: any) {
+      setError(err?.message || "Failed to join Flub.");
+      setJoining(false);
     }
-    setActiveServer(flubId);
-    router.push("/");
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-50 flex items-center justify-center">
-        <div className="text-xs font-bold text-zinc-400">Loading invite...</div>
+      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-4">
+        <Loader2 className="w-8 h-8 text-sky-400 animate-spin mb-3" />
+        <div className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Loading invite...</div>
+      </div>
+    );
+  }
+
+  if (error || !serverInfo) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-800 p-8 text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 mx-auto flex items-center justify-center font-bold">
+            !
+          </div>
+          <h2 className="text-lg font-bold text-zinc-100">Invalid Invite</h2>
+          <p className="text-xs text-zinc-400">
+            {error || "This invite link is invalid or may have expired."}
+          </p>
+          <button
+            onClick={() => router.push("/")}
+            className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 text-zinc-200 hover:bg-zinc-700 text-xs font-bold"
+          >
+            Back to Home
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-4 select-none">
-      <div className="w-full max-w-sm rounded-2xl bg-white border-2 border-black p-8 shadow-[0_8px_0_0_#000] text-center">
-        <div className="w-16 h-16 rounded-2xl bg-black text-white flex items-center justify-center mx-auto mb-4 border-2 border-black shadow-[0_3px_0_0_#27272a]">
-          <span className="font-black text-2xl">
-            {targetFlub?.name ? targetFlub.name.charAt(0).toUpperCase() : "F"}
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 p-4 select-none">
+      <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-8 shadow-2xl text-center relative overflow-hidden">
+        
+        {/* Subtle background glow */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(14,165,233,0.12),transparent_70%)] pointer-events-none" />
+
+        {/* Server Icon */}
+        <div className="relative z-10 w-20 h-20 rounded-2xl bg-zinc-950 border-2 border-zinc-800 text-foreground flex items-center justify-center mx-auto mb-4 overflow-hidden shadow-lg">
+          {serverInfo.icon ? (
+            <img src={serverInfo.icon} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <span className="font-black text-2xl text-sky-400">
+              {serverInfo.name ? serverInfo.name.slice(0, 2).toUpperCase() : "FL"}
+            </span>
+          )}
+        </div>
+
+        <span className="relative z-10 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-sky-400 bg-sky-500/10 px-2.5 py-1 rounded-full border border-sky-500/20 mb-2">
+          <Sparkles className="w-3 h-3" /> Community Invitation
+        </span>
+
+        <h2 className="relative z-10 text-xl font-extrabold text-zinc-100 tracking-tight mt-1 mb-2">
+          {serverInfo.name}
+        </h2>
+
+        {/* Stats */}
+        <div className="relative z-10 flex items-center justify-center gap-4 text-xs text-zinc-400 mb-6">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>{serverInfo.member_count || 1} members</span>
+          </span>
+          <span>•</span>
+          <span className="flex items-center gap-1">
+            <Hash className="w-3.5 h-3.5 text-zinc-500" />
+            <span>{serverInfo.channel_count || 1} channels</span>
           </span>
         </div>
 
-        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-          Community Invite
-        </span>
-
-        <h2 className="text-xl font-black text-black tracking-tight mt-1 mb-2">
-          {targetFlub?.name || "You are invited to Flub"}
-        </h2>
-
-        <p className="text-xs text-zinc-500 mb-6">
-          A friend invited you to join this community. Accept the invite to enter the chat room and start talking!
+        <p className="relative z-10 text-xs text-zinc-400 mb-6 leading-relaxed">
+          You have been invited to join <strong className="text-zinc-200">{serverInfo.name}</strong>. Accept the invite to enter the chat rooms, share ideas, and explore courses!
         </p>
 
-        <div className="space-y-3">
+        <div className="relative z-10 space-y-2.5">
           <button
             onClick={handleJoin}
             disabled={joining}
-            className="btn-3d-primary w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <span>{joining ? "Joining Flub..." : "Accept Invite & Join"}</span>
-            <ArrowRight className="w-4 h-4" />
+            {joining ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Joining Flub...</span>
+              </>
+            ) : isAlreadyMember ? (
+              <>
+                <span>You're Already a Member • Enter Flub</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            ) : (
+              <>
+                <span>Accept Invite & Join</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </button>
 
           <button
             onClick={() => router.push("/")}
-            className="btn-3d-secondary w-full py-2.5 px-4 rounded-xl text-xs font-bold"
+            className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
           >
-            Cancel
+            No thanks, return home
           </button>
         </div>
       </div>

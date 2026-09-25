@@ -147,6 +147,17 @@ export function ChatArea() {
     return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   };
 
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`message-${msgId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("bg-sky-500/20", "ring-1", "ring-sky-500/40");
+      setTimeout(() => {
+        el.classList.remove("bg-sky-500/20", "ring-1", "ring-sky-500/40");
+      }, 1800);
+    }
+  };
+
   const handleInvite = () => {
     if (!activeServerId) return;
     navigator.clipboard.writeText(window.location.origin + "/join/" + activeServerId);
@@ -210,9 +221,11 @@ export function ChatArea() {
             <Separator className="my-3" />
 
             {channelMessages.map((msg, idx) => {
+              const repliedMsg = msg.reply_to_id ? channelMessages.find(m => m.id === msg.reply_to_id) : null;
               const isConsecutive =
                 idx > 0 &&
                 channelMessages[idx - 1].userId === msg.userId &&
+                !msg.reply_to_id &&
                 new Date(msg.timestamp).getTime() - new Date(channelMessages[idx - 1].timestamp).getTime() < 300000;
               const isMe = msg.userId === currentUser.id;
 
@@ -220,29 +233,57 @@ export function ChatArea() {
                 <div
                   key={msg.id}
                   id={`message-${msg.id}`}
-                  className={`flex group px-4 py-0.5 transition-colors hover:bg-muted/50 ${
-                    isConsecutive ? "mt-[2px]" : "mt-4"
+                  className={`flex flex-col group px-4 py-0.5 transition-all duration-200 rounded-md hover:bg-muted/40 ${
+                    msg.reply_to_id ? "mt-3.5" : (isConsecutive ? "mt-[2px]" : "mt-3.5")
                   }`}
                 >
-                  {!isConsecutive ? (
-                    <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden shadow-sm">
-                      {msg.userAvatar ? <img src={msg.userAvatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : msg.userName.charAt(0).toUpperCase()}
-                    </div>
-                  ) : (
-                    <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100 mt-1">
-                      <span className="text-[10px] text-muted-foreground" suppressHydrationWarning>
-                        {formatDate(msg.timestamp)}
+                  {/* Discord-style Tagged Reply Header */}
+                  {msg.reply_to_id && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1 select-none ml-4 pl-3 relative">
+                      <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-3.5 border-l-2 border-t-2 border-zinc-600/70 rounded-tl-[6px] pointer-events-none" />
+                      <div className="w-4 h-4 rounded-full overflow-hidden bg-muted flex items-center justify-center shrink-0">
+                        {repliedMsg?.userAvatar ? (
+                          <img src={repliedMsg.userAvatar} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-[8px] font-bold">{(repliedMsg?.userName || "?")[0].toUpperCase()}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => scrollToMessage(msg.reply_to_id!)}
+                        className="font-semibold text-sky-400 hover:text-sky-300 hover:underline shrink-0 text-xs flex items-center gap-1"
+                      >
+                        @{repliedMsg?.userName || "someone"}
+                      </button>
+                      <span
+                        onClick={() => scrollToMessage(msg.reply_to_id!)}
+                        className="text-zinc-400 hover:text-zinc-200 cursor-pointer truncate max-w-lg text-[11px]"
+                      >
+                        {repliedMsg ? repliedMsg.content : "Original message unavailable"}
                       </span>
                     </div>
                   )}
 
-                  <div className="flex-1 min-w-0 relative">
-                    {/* Hover Actions */}
-                    <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
-                      <button onClick={() => setReactionMessageId(reactionMessageId === msg.id ? null : msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3 h-3"/></button>
-                      <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
-                      {/* <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Inline Reply"><Reply className="w-3 h-3"/></button> */}
-                      <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-blue-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
+                  <div className="flex w-full">
+                    {!isConsecutive ? (
+                      <div onClick={() => setProfilePanelUserId(msg.userId)} className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden shadow-sm">
+                        {msg.userAvatar ? <img src={msg.userAvatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : msg.userName.charAt(0).toUpperCase()}
+                      </div>
+                    ) : (
+                      <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100 mt-1">
+                        <span className="text-[10px] text-muted-foreground" suppressHydrationWarning>
+                          {formatDate(msg.timestamp)}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0 relative">
+                      {/* Hover Actions */}
+                      <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
+                        <button onClick={() => setReactionMessageId(reactionMessageId === msg.id ? null : msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3 h-3"/></button>
+                        <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
+                        <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
+                        <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-blue-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
                       {(() => {
                         const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
                         const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
@@ -261,15 +302,7 @@ export function ChatArea() {
                       })()}
                     </div>
 
-                    {msg.reply_to_id && (
-                      <div className="flex items-center gap-2 mb-1 text-[11px] text-muted-foreground">
-                        <Reply className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
-                          Replying to <span className="font-semibold">{channelMessages.find(m => m.id === msg.reply_to_id)?.userName || "someone"}</span>:{" "}
-                          {channelMessages.find(m => m.id === msg.reply_to_id)?.content}
-                        </span>
-                      </div>
-                    )}
+
 
                     {!isConsecutive && (
                       <div className="flex items-baseline gap-2 mb-0.5">
@@ -330,17 +363,35 @@ export function ChatArea() {
                         })()}
                       </>
                     )}
-                                        {(() => {
-                      const replyCount = channelMessages.filter(m => m.reply_to_id === msg.id).length;
+                    {(() => {
+                      const replies = channelMessages.filter(m => m.reply_to_id === msg.id);
+                      const replyCount = replies.length;
                       if (replyCount > 0) {
+                        const uniqueAvatars = Array.from(new Set(replies.map(r => r.userAvatar).filter(Boolean)));
                         return (
-                          <div className="mt-1 flex items-center gap-2">
-                            <button onClick={() => setActiveThreadId(msg.id)} className="text-[11px] font-medium text-blue-500 hover:underline flex items-center gap-1">
-                              {replyCount} {replyCount === 1 ? "reply" : "replies"}
+                          <div className="mt-2 flex items-center gap-2 group/branch">
+                            <div className="w-5 h-4 border-l-2 border-b-2 border-zinc-600/50 rounded-bl-[8px] -mt-2 ml-1 shrink-0" />
+                            <button 
+                              onClick={() => setActiveThreadId(msg.id)} 
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/90 border border-zinc-700/70 text-xs text-zinc-200 transition-all shadow-sm group-hover/branch:border-sky-500/50 group-hover/branch:shadow-md"
+                            >
+                              {uniqueAvatars.length > 0 && (
+                                <div className="flex -space-x-1.5 overflow-hidden">
+                                  {uniqueAvatars.slice(0, 3).map((av, idx) => (
+                                    <img key={idx} src={av} alt="" className="w-4 h-4 rounded-full ring-1 ring-zinc-900 object-cover" />
+                                  ))}
+                                </div>
+                              )}
+                              <span className="font-semibold text-sky-400">
+                                {replyCount} {replyCount === 1 ? "reply" : "replies"}
+                              </span>
+                              <span className="text-[10px] text-zinc-400">
+                                Last reply {formatDate(replies[replies.length - 1]?.timestamp || Date.now())}
+                              </span>
+                              <span className="text-[10px] text-sky-400/90 font-bold ml-1">View thread →</span>
                             </button>
-                            <span className="text-[10px] text-muted-foreground">Last reply {formatDate(channelMessages.filter(m => m.reply_to_id === msg.id).pop()?.timestamp || Date.now())}</span>
                           </div>
-                        )
+                        );
                       }
                       return null;
                     })()}
@@ -388,6 +439,7 @@ export function ChatArea() {
                         ))}
                       </div>
                     )}
+                  </div>
                   </div>
                 </div>
               );
