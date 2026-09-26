@@ -13,6 +13,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
     sendRoomMessage, 
     fetchRoomMessages,
     connectRoomWebSocket, 
+    disconnectRoomWebSocket,
     currentUser, 
     toggleBookmark, 
     bookmarkedMessages,
@@ -40,9 +41,10 @@ export function RoomView({ onBack }: { onBack: () => void }) {
       window.addEventListener("focus", onFocus);
       return () => {
         window.removeEventListener("focus", onFocus);
+        disconnectRoomWebSocket();
       };
     }
-  }, [activeRoomId, connectRoomWebSocket, fetchRoomMessages]);
+  }, [activeRoomId, connectRoomWebSocket, fetchRoomMessages, disconnectRoomWebSocket]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -97,10 +99,16 @@ export function RoomView({ onBack }: { onBack: () => void }) {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-            <Users className="w-3.5 h-3.5" />
-            <span>{room.currentCount}/{room.maxCapacity}</span>
-          </div>
+          {(() => {
+            const currentCount = Math.max(1, typeof room.currentCount === "number" ? room.currentCount : ((room as any).current_count || 1));
+            const maxCapacity = room.maxCapacity || (room as any).max_capacity || 10;
+            return (
+              <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                <Users className="w-3.5 h-3.5" />
+                <span>{currentCount}/{maxCapacity}</span>
+              </div>
+            );
+          })()}
           {isRoomCreator && (
             <button
               onClick={handleDeleteRoom}

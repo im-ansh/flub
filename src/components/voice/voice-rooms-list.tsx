@@ -11,10 +11,14 @@ export function VoiceRoomsList() {
   const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
-    if (activeServerId) {
+    if (activeServerId && !activeRoomId) {
       fetchVoiceRooms(activeServerId);
+      const interval = setInterval(() => {
+        fetchVoiceRooms(activeServerId);
+      }, 3000);
+      return () => clearInterval(interval);
     }
-  }, [activeServerId, fetchVoiceRooms]);
+  }, [activeServerId, activeRoomId, fetchVoiceRooms]);
   const [newRoomName, setNewRoomName] = useState("");
 
   const handleCreateRoom = async (e: React.FormEvent) => {
@@ -82,7 +86,7 @@ export function VoiceRoomsList() {
                     <h3 className="font-semibold text-foreground truncate pr-2">{room.name}</h3>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <div className="flex items-center gap-1.5 px-2 py-1 bg-muted/50 rounded text-xs font-medium text-muted-foreground">
-                        <Users className="w-3 h-3" /> {(room.participants?.length || 0)}
+                        <Users className="w-3 h-3" /> {((room.participants && room.participants.length > 0) ? room.participants.length : (typeof (room as any).currentCount === "number" ? (room as any).currentCount : ((room as any).current_count || 0)))}
                       </div>
                       {room.creatorId === currentUser.id && (
                         <button

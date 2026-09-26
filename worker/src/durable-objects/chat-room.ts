@@ -1,4 +1,4 @@
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject } from "cloudflare:workers";
 
 export class ChatRoom extends DurableObject {
   sessions: Map<WebSocket, any>;
@@ -6,6 +6,38 @@ export class ChatRoom extends DurableObject {
   constructor(ctx: DurableObjectState, env: any) {
     super(ctx, env);
     this.sessions = new Map();
+  }
+
+  private getActiveCount(): number {
+    try {
+      if (typeof (this.ctx as any).getWebSockets === "function") {
+        const sockets = (this.ctx as any).getWebSockets();
+        if (sockets && sockets.length > 0) {
+          const openSockets = sockets.filter((s: WebSocket) => s.readyState === 1);
+          return Math.max(openSockets.length, this.sessions.size);
+        }
+      }
+    } catch (e) {}
+    let openCount = 0;
+    for (const [ws] of this.sessions) {
+      if (ws.readyState === 1) openCount++;
+    }
+    return openCount;
+  }
+
+  private getMeta(ws: WebSocket): any {
+    let meta = this.sessions.get(ws);
+    if (!meta) {
+      try {
+        if (typeof (ws as any).deserializeAttachment === "function") {
+          meta = (ws as any).deserializeAttachment();
+          if (meta) {
+            this.sessions.set(ws, meta);
+          }
+        }
+      } catch (e) {}
+    }
+    return meta;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -19,27 +51,57 @@ export class ChatRoom extends DurableObject {
       }
     }
 
-    const upgradeHeader = request.headers.get('Upgrade');
-    if (!upgradeHeader || upgradeHeader !== 'websocket') {
-      return new Response('Expected Upgrade: websocket', { status: 426 });
+    if (request.url.includes("/count")) {
+      return new Response(JSON.stringify({ count: this.getActiveCount() }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    const upgradeHeader = request.headers.get("Upgrade");
+    if (!upgradeHeader || upgradeHeader !== "websocket") {
+      return new Response("Expected Upgrade: websocket", { status: 426 });
     }
 
     const url = new URL(request.url);
-    const userId = url.searchParams.get('userId') || 'anonymous';
-    const userName = url.searchParams.get('userName') || 'User';
-    const peerId = url.searchParams.get('peerId') || crypto.randomUUID();
+    const userId = url.searchParams.get("userId") || "anonymous";
+    const userName = url.searchParams.get("userName") || "User";
+    const peerId = url.searchParams.get("peerId") || crypto.randomUUID();
 
     const [client, server] = Object.values(new WebSocketPair());
 
     this.ctx.acceptWebSocket(server);
-    this.sessions.set(server, { userId, userName, peerId });
+    const meta = { userId, userName, peerId };
+    this.sessions.set(server, meta);
+    try {
+      if (typeof (server as any).serializeAttachment === "function") {
+        (server as any).serializeAttachment(meta);
+      }
+    } catch (e) {}
 
-    // Send existing participants to the new user
-    const existingParticipants = Array.from(this.sessions.values()).filter(p => p.peerId !== peerId);
-    server.send(JSON.stringify({ type: 'room-state', participants: existingParticipants }));
+    const currentCount = this.getActiveCount();
 
-    // Broadcast that a new peer joined
-    this.broadcast(JSON.stringify({ type: 'peer-joined', userId, userName, peerId }), server);
+    // Send existing participants and real-time current count to the new user
+    let allSockets: WebSocket[] = [];
+    try {
+      if (typeof (this.ctx as any).getWebSockets === "function") {
+        allSockets = (this.ctx as any).getWebSockets();
+      }
+    } catch (e) {}
+    if (!allSockets || allSockets.length === 0) {
+      allSockets = Array.from(this.sessions.keys());
+    }
+
+    const existingParticipants = [];
+    for (const s of allSockets) {
+      const m = this.getMeta(s);
+      if (m && m.peerId !== peerId) {
+        existingParticipants.push(m);
+      }
+    }
+    server.send(JSON.stringify({ type: "room-state", participants: existingParticipants, currentCount }));
+
+    // Broadcast that a new peer joined with updated currentCount
+    this.broadcast(JSON.stringify({ type: "peer-joined", userId, userName, peerId, currentCount }), server);
 
     return new Response(null, {
       status: 101,
@@ -48,16 +110,31 @@ export class ChatRoom extends DurableObject {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
-    if (typeof message !== 'string') return;
+    if (typeof message !== "string") return;
     
     try {
       const data = JSON.parse(message);
       
-      // If it's a targeted WebRTC message, send only to target
+      // If it is a targeted WebRTC message, send only to target
       if (data.targetUserId) {
-        for (const [sessionWs, meta] of this.sessions) {
-          if (meta.userId === data.targetUserId && sessionWs !== ws) {
-            sessionWs.send(message);
+        let sockets: WebSocket[] = [];
+        try {
+          if (typeof (this.ctx as any).getWebSockets === "function") {
+            sockets = (this.ctx as any).getWebSockets();
+          }
+        } catch (e) {}
+        if (!sockets || sockets.length === 0) {
+          sockets = Array.from(this.sessions.keys());
+        }
+
+        for (const sessionWs of sockets) {
+          const meta = this.getMeta(sessionWs);
+          if (meta && meta.userId === data.targetUserId && sessionWs !== ws) {
+            try {
+              if (sessionWs.readyState === 1) {
+                sessionWs.send(message);
+              }
+            } catch (err) {}
           }
         }
       } else {
@@ -79,20 +156,36 @@ export class ChatRoom extends DurableObject {
   }
 
   private handleLeave(ws: WebSocket) {
-    const meta = this.sessions.get(ws);
-    if (meta) {
-      this.broadcast(JSON.stringify({ type: 'peer-left', peerId: meta.peerId, userId: meta.userId }));
-    }
+    const meta = this.getMeta(ws);
     this.sessions.delete(ws);
+    const currentCount = this.getActiveCount();
+    if (meta) {
+      this.broadcast(JSON.stringify({ type: "peer-left", peerId: meta.peerId, userId: meta.userId, currentCount }));
+    } else {
+      this.broadcast(JSON.stringify({ type: "peer-left", currentCount }));
+    }
   }
 
   private broadcast(message: string | ArrayBuffer, excludeWs?: WebSocket) {
-    for (const [sessionWs] of this.sessions) {
-      if (sessionWs !== excludeWs) {
+    let sockets: WebSocket[] = [];
+    try {
+      if (typeof (this.ctx as any).getWebSockets === "function") {
+        sockets = (this.ctx as any).getWebSockets();
+      }
+    } catch (e) {}
+    if (!sockets || sockets.length === 0) {
+      sockets = Array.from(this.sessions.keys());
+    }
+
+    for (const ws of sockets) {
+      if (ws !== excludeWs) {
         try {
-          sessionWs.send(message);
+          if (ws.readyState === 1) {
+            ws.send(message);
+          }
         } catch (err) {
-          this.sessions.delete(sessionWs);
+          try { ws.close(); } catch (e) {}
+          this.sessions.delete(ws);
         }
       }
     }

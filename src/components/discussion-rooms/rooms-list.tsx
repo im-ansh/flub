@@ -12,10 +12,14 @@ export function RoomsList() {
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
-    if (activeServerId) {
+    if (activeServerId && !activeRoomId) {
       fetchDiscussionRooms(activeServerId);
+      const interval = setInterval(() => {
+        fetchDiscussionRooms(activeServerId);
+      }, 3000);
+      return () => clearInterval(interval);
     }
-  }, [activeServerId, fetchDiscussionRooms]);
+  }, [activeServerId, activeRoomId, fetchDiscussionRooms]);
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
   const [capacity, setCapacity] = useState(10);
@@ -66,15 +70,17 @@ export function RoomsList() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {discussionRooms.map((room) => {
-              const isFull = room.currentCount >= room.maxCapacity;
+              const currentCount = typeof room.currentCount === "number" ? room.currentCount : ((room as any).current_count || 0);
+              const maxCapacity = room.maxCapacity || (room as any).max_capacity || 10;
+              const isFull = currentCount >= maxCapacity;
               return (
                 <div key={room.id} className="p-4 rounded-lg border border-border bg-card flex flex-col h-full">
                   <div className="flex items-start justify-between mb-2">
                     <h3 className="text-sm font-semibold text-foreground truncate pr-2">{room.name}</h3>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+                      <div className={`flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${isFull ? "bg-red-500/10 text-red-400 border border-red-500/20" : "bg-muted text-muted-foreground"}`}>
                         <Users className="w-2.5 h-2.5" />
-                        {room.currentCount}/{room.maxCapacity}
+                        {currentCount}/{maxCapacity}
                       </div>
                       {room.creatorId === currentUser.id && (
                         <button

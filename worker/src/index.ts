@@ -951,7 +951,36 @@ app.delete("/api/lectures/:lectureId", async (c) => {
 app.get("/api/servers/:serverId/rooms", async (c) => {
   try {
     const { results } = await c.env.DB.prepare("SELECT * FROM discussion_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
-    return c.json(results || []);
+    
+    const roomsWithCount = await Promise.all((results || []).map(async (r: any) => {
+      let activeCount = 0;
+      try {
+        const doId = c.env.CHAT_ROOM.idFromName(r.id);
+        const stub = c.env.CHAT_ROOM.get(doId);
+        const countRes = await stub.fetch(new Request("http://internal/count"));
+        if (countRes.ok) {
+          const data: any = await countRes.json();
+          activeCount = typeof data?.count === "number" ? data.count : 0;
+        }
+      } catch (e) {}
+
+      return {
+        id: r.id,
+        serverId: r.server_id,
+        server_id: r.server_id,
+        name: r.name,
+        topic: r.topic || "",
+        maxCapacity: r.max_capacity || 10,
+        max_capacity: r.max_capacity || 10,
+        currentCount: activeCount,
+        current_count: activeCount,
+        creatorId: r.creator_id,
+        creator_id: r.creator_id,
+        created_at: r.created_at
+      };
+    }));
+
+    return c.json(roomsWithCount);
   } catch (e) {
     return c.json([]);
   }
@@ -1150,8 +1179,30 @@ app.delete("/api/tasks/:taskId", async (c) => {
 app.get("/api/servers/:serverId/voice-rooms", async (c) => {
   try {
     const { results } = await c.env.DB.prepare("SELECT * FROM voice_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
-    const rooms = (results || []).map(r => ({ ...r, participants: [] }));
-    return c.json(rooms);
+    
+    const roomsWithCount = await Promise.all((results || []).map(async (r: any) => {
+      let activeCount = 0;
+      try {
+        const doId = c.env.CHAT_ROOM.idFromName(r.id);
+        const stub = c.env.CHAT_ROOM.get(doId);
+        const countRes = await stub.fetch(new Request("http://internal/count"));
+        if (countRes.ok) {
+          const data: any = await countRes.json();
+          activeCount = typeof data?.count === "number" ? data.count : 0;
+        }
+      } catch (e) {}
+
+      return {
+        ...r,
+        serverId: r.server_id,
+        server_id: r.server_id,
+        currentCount: activeCount,
+        current_count: activeCount,
+        participants: new Array(activeCount).fill("participant")
+      };
+    }));
+
+    return c.json(roomsWithCount);
   } catch (e) {
     return c.json([]);
   }

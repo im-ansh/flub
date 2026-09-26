@@ -361,6 +361,7 @@ interface AppState {
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
   setActiveRoomId: (id: string | null) => void;
   connectRoomWebSocket: (roomId: string) => void;
+  disconnectRoomWebSocket: () => void;
   fetchRoomMessages: (roomId: string) => Promise<void>;
   sendRoomMessage: (roomId: string, content: string, replyToId?: string) => Promise<void>;
   deleteDiscussionRoom: (serverId: string, roomId: string) => Promise<void>;
@@ -922,6 +923,7 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+
           if (msg.type === "MESSAGE_EDIT") {
             const chId = msg.channelId;
             const mId = msg.messageId;
@@ -1840,16 +1842,40 @@ export const useAppStore = create<AppState>()(
       const res = await fetch(`${API_URL}/api/servers/${serverId}/rooms`);
       if (res.ok) {
         const data = await res.json();
-        set({ discussionRooms: data || [] });
+        const mapped = (data || []).map((r: any) => ({
+          id: r.id,
+          serverId: r.serverId || r.server_id,
+          name: r.name,
+          topic: r.topic || "",
+          maxCapacity: r.maxCapacity || r.max_capacity || 10,
+          currentCount: typeof r.currentCount === "number" ? r.currentCount : (typeof r.current_count === "number" ? r.current_count : 0),
+          creatorId: r.creatorId || r.creator_id || "guest",
+        }));
+        set({ discussionRooms: mapped });
       }
     } catch (err) { set({ discussionRooms: [] }); }
   },
 
   setActiveRoomId: (id) => {
-    set({ activeRoomId: id });
+    const prevRoomId = get().activeRoomId;
+    if (prevRoomId && prevRoomId !== id) {
+      get().disconnectRoomWebSocket();
+    }
+    set((state) => ({
+      activeRoomId: id,
+      discussionRooms: id 
+        ? state.discussionRooms.map(r => r.id === id ? { ...r, currentCount: Math.max(1, r.currentCount || 1) } : r)
+        : state.discussionRooms
+    }));
     if (id) {
       get().fetchRoomMessages(id);
       get().connectRoomWebSocket(id);
+    } else {
+      get().disconnectRoomWebSocket();
+      const serverId = get().activeServerId;
+      if (serverId) {
+        get().fetchDiscussionRooms(serverId);
+      }
     }
   },
 
@@ -1935,15 +1961,49 @@ export const useAppStore = create<AppState>()(
     } catch (e) {}
   },
 
+  disconnectRoomWebSocket: () => {
+    const ws = get().roomWs;
+    if (ws) {
+      try { ws.close(); } catch (e) {}
+    }
+    set({ roomWs: null });
+  },
+
   connectRoomWebSocket: (roomId) => {
     const state = get();
     if (state.roomWs) { try { state.roomWs.close(); } catch (e) {} }
     try {
+      const user = state.currentUser;
+      const peerId = Math.random().toString(36).slice(2, 12);
       const wsUrl = API_URL.replace("http://", "ws://").replace("https://", "wss://");
-      const ws = new WebSocket(`${wsUrl}/ws/room/${roomId}`);
+      const ws = new WebSocket(`${wsUrl}/ws/room/${roomId}?userId=${encodeURIComponent(user.id)}&userName=${encodeURIComponent(user.name)}&peerId=${peerId}`);
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+
+          if (msg.type === "room-state") {
+            const count = typeof msg.currentCount === "number" ? msg.currentCount : (msg.participants ? msg.participants.length + 1 : 1);
+            set((s) => ({
+              discussionRooms: s.discussionRooms.map(r => r.id === roomId ? { ...r, currentCount: count } : r)
+            }));
+            return;
+          }
+
+          if (msg.type === "peer-joined") {
+            const count = typeof msg.currentCount === "number" ? msg.currentCount : undefined;
+            set((s) => ({
+              discussionRooms: s.discussionRooms.map(r => r.id === roomId ? { ...r, currentCount: count !== undefined ? count : ((r.currentCount || 0) + 1) } : r)
+            }));
+            return;
+          }
+
+          if (msg.type === "peer-left") {
+            const count = typeof msg.currentCount === "number" ? msg.currentCount : undefined;
+            set((s) => ({
+              discussionRooms: s.discussionRooms.map(r => r.id === roomId ? { ...r, currentCount: count !== undefined ? Math.max(1, count) : Math.max(1, ((r.currentCount || 1) - 1)) } : r)
+            }));
+            return;
+          }
 
           if (msg.type === "MESSAGE_EDIT") {
             const chId = msg.channelId || roomId;
@@ -2161,14 +2221,26 @@ export const useAppStore = create<AppState>()(
       try {
         const msg = JSON.parse(event.data);
         if (msg.type === 'room-state') {
-          set({ voiceRoomParticipants: msg.participants || [] });
+          const count = typeof msg.currentCount === "number" ? msg.currentCount : (msg.participants ? msg.participants.length + 1 : 1);
+          set((s) => ({
+            voiceRoomParticipants: msg.participants || [],
+            voiceRooms: s.voiceRooms.map(r => r.id === roomId ? { ...r, participants: new Array(count).fill("participant") } : r)
+          }));
         } else if (msg.type === 'peer-joined') {
           const current = get().voiceRoomParticipants;
-          if (!current.find(p => p.peerId === msg.peerId)) {
-            set({ voiceRoomParticipants: [...current, msg] });
-          }
+          const nextParticipants = current.find(p => p.peerId === msg.peerId) ? current : [...current, msg];
+          const count = typeof msg.currentCount === "number" ? msg.currentCount : nextParticipants.length + 1;
+          set((s) => ({
+            voiceRoomParticipants: nextParticipants,
+            voiceRooms: s.voiceRooms.map(r => r.id === roomId ? { ...r, participants: new Array(count).fill("participant") } : r)
+          }));
         } else if (msg.type === 'peer-left') {
-          set({ voiceRoomParticipants: get().voiceRoomParticipants.filter(p => p.peerId !== msg.peerId) });
+          const nextParticipants = get().voiceRoomParticipants.filter(p => p.peerId !== msg.peerId);
+          const count = typeof msg.currentCount === "number" ? msg.currentCount : Math.max(0, nextParticipants.length);
+          set((s) => ({
+            voiceRoomParticipants: nextParticipants,
+            voiceRooms: s.voiceRooms.map(r => r.id === roomId ? { ...r, participants: new Array(count).fill("participant") } : r)
+          }));
         } else if (['offer', 'answer', 'ice-candidate'].includes(msg.type)) {
           window.dispatchEvent(new CustomEvent('voice-signaling', { detail: msg }));
         }
