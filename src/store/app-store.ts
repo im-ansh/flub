@@ -73,6 +73,7 @@ export interface Server {
   name: string;
   icon: string | null;
   banner?: string | null;
+  description?: string | null;
   categories: Category[];
   channels: Channel[];
   members: Member[];
@@ -385,6 +386,12 @@ interface AppState {
   isShortcutsModalOpen: boolean;
   setShortcutsModalOpen: (open: boolean) => void;
 
+  // Theme
+  theme: "dark" | "light" | "system";
+  setTheme: (theme: "dark" | "light" | "system") => void;
+  accentColor: "mint" | "lavender" | "sky" | "peach" | "amber";
+  setAccentColor: (accent: "mint" | "lavender" | "sky" | "peach" | "amber") => void;
+
   // Mobile Navigation
   isMobileNavOpen: boolean;
   setMobileNavOpen: (open: boolean) => void;
@@ -588,6 +595,32 @@ export const useAppStore = create<AppState>()(
   setJoinInviteModalOpen: (open: boolean) => set({ isJoinInviteModalOpen: open }),
   isShortcutsModalOpen: false,
   setShortcutsModalOpen: (open: boolean) => set({ isShortcutsModalOpen: open }),
+
+  theme: (typeof window !== "undefined" ? (localStorage.getItem("flub-theme") as any) || "dark" : "dark"),
+  accentColor: (typeof window !== "undefined" ? (localStorage.getItem("flub-accent") as any) || "mint" : "mint"),
+  setAccentColor: (accent: "mint" | "lavender" | "sky" | "peach" | "amber") => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("flub-accent", accent);
+      document.documentElement.setAttribute("data-accent", accent);
+    }
+    set({ accentColor: accent });
+  },
+  setTheme: (theme: "dark" | "light" | "system") => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("flub-theme", theme);
+      const isLight = theme === "light" || (theme === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
+      if (isLight) {
+        document.documentElement.classList.remove("dark");
+        document.documentElement.classList.add("light");
+        document.documentElement.setAttribute("data-theme", "light");
+      } else {
+        document.documentElement.classList.remove("light");
+        document.documentElement.classList.add("dark");
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    }
+    set({ theme });
+  },
 
   isMobileNavOpen: false,
   setMobileNavOpen: (open: boolean) => set({ isMobileNavOpen: open }),

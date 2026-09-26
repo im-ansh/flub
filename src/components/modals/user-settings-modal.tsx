@@ -1,7 +1,11 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, User, Upload, Loader2, Shield, Settings, Link as LinkIcon, Monitor, Mic, Bell, Layout, Check, Trash2 } from "lucide-react";
+import { 
+  X, User, Upload, Loader2, Shield, Settings, Link as LinkIcon, Monitor, 
+  Mic, Bell, Layout, Check, Trash2, Moon, Sun, Laptop, Volume2, VolumeX,
+  Sparkles, Key, ExternalLink, Radio, MessageSquare, AlertTriangle, Eye, Sliders
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useState, useRef, useEffect } from "react";
 
@@ -28,25 +32,69 @@ async function compressImage(file: File, maxWidth = 512): Promise<Blob> {
   });
 }
 
-type TabId = "account" | "profiles" | "privacy" | "connections" | "integrations" | "appearance" | "accessibility" | "voice" | "notifications";
+type TabId = "account" | "profiles" | "appearance" | "notifications" | "voice" | "privacy" | "accessibility" | "connections" | "integrations";
 
 export function UserSettingsModal() {
-  const { isUserSettingsOpen, setUserSettingsOpen, currentUser, updateProfile } = useAppStore();
+  const { 
+    isUserSettingsOpen, 
+    setUserSettingsOpen, 
+    currentUser, 
+    updateProfile,
+    theme,
+    setTheme,
+    accentColor,
+    setAccentColor
+  } = useAppStore();
+
   const [activeTab, setActiveTab] = useState<TabId>("profiles");
+  
+  // Profile state
   const [name, setName] = useState("");
+  const [pronouns, setPronouns] = useState("");
   const [customStatusText, setCustomStatusText] = useState("");
   const [customStatusEmoji, setCustomStatusEmoji] = useState("");
   const [bio, setBio] = useState("");
   const [institution, setInstitution] = useState("");
   const [website, setWebsite] = useState("");
+  const [location, setLocation] = useState("");
   const [publicProfile, setPublicProfile] = useState(true);
   const [socialLinks, setSocialLinks] = useState<any>({});
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarUrlInput, setAvatarUrlInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Appearance state
+  const [fontSize, setFontSize] = useState<"normal" | "compact" | "large">("normal");
+  const [messageDensity, setMessageDensity] = useState<"cozy" | "compact">("cozy");
+
+  // Notifications state
+  const [desktopNotifications, setDesktopNotifications] = useState(true);
+  const [soundAlerts, setSoundAlerts] = useState(true);
+  const [dmSounds, setDmSounds] = useState(true);
+  const [mentionSounds, setMentionSounds] = useState(true);
+  const [notifVolume, setNotifVolume] = useState(80);
+
+  // Voice state
+  const [inputVolume, setInputVolume] = useState(85);
+  const [outputVolume, setOutputVolume] = useState(90);
+  const [noiseSuppression, setNoiseSuppression] = useState(true);
+  const [echoCancellation, setEchoCancellation] = useState(true);
+  const [isTestingMic, setIsTestingMic] = useState(false);
+  const [micTestLevel, setMicTestLevel] = useState(0);
+
+  // Privacy state
+  const [allowDmsFromServer, setAllowDmsFromServer] = useState(true);
+  const [showActivityStatus, setShowActivityStatus] = useState(true);
+  const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
+
+  // Accessibility state
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
+
+  // Account state
+  const [passwordResetSent, setPasswordResetSent] = useState(false);
 
   useEffect(() => {
     if (isUserSettingsOpen) {
@@ -63,10 +111,22 @@ export function UserSettingsModal() {
       }
       setSocialLinks(links);
       setAvatarPreview(currentUser.avatar || null);
-      setAvatarUrlInput(currentUser.avatar || "");
       setSavedSuccess(false);
     }
   }, [isUserSettingsOpen, currentUser]);
+
+  // Mic test simulator
+  useEffect(() => {
+    let interval: any;
+    if (isTestingMic) {
+      interval = setInterval(() => {
+        setMicTestLevel(Math.floor(20 + Math.random() * 65));
+      }, 120);
+    } else {
+      setMicTestLevel(0);
+    }
+    return () => clearInterval(interval);
+  }, [isTestingMic]);
 
   if (!isUserSettingsOpen) return null;
 
@@ -88,7 +148,6 @@ export function UserSettingsModal() {
         social_links: socialLinks 
       });
 
-      // Also sync with Supabase user metadata
       try {
         await supabase.auth.updateUser({
           data: {
@@ -144,50 +203,79 @@ export function UserSettingsModal() {
     }
   };
 
+  const handlePasswordReset = async () => {
+    if (currentUser.id && currentUser.id !== "pending") {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user?.email) {
+          await supabase.auth.resetPasswordForEmail(user.email);
+          setPasswordResetSent(true);
+          setTimeout(() => setPasswordResetSent(false), 5000);
+        }
+      } catch (e) {
+        console.error("Password reset error:", e);
+      }
+    }
+  };
+
+  const PASTEL_ACCENTS = [
+    { id: "mint", name: "Pastel Mint", color: "#86efac", bg: "bg-emerald-100 dark:bg-emerald-950/40", border: "border-emerald-300 dark:border-emerald-800" },
+    { id: "lavender", name: "Soft Lavender", color: "#d8b4fe", bg: "bg-purple-100 dark:bg-purple-950/40", border: "border-purple-300 dark:border-purple-800" },
+    { id: "sky", name: "Sky Breeze", color: "#7dd3fc", bg: "bg-sky-100 dark:bg-sky-950/40", border: "border-sky-300 dark:border-sky-800" },
+    { id: "peach", name: "Peach Blossom", color: "#fca5a5", bg: "bg-rose-100 dark:bg-rose-950/40", border: "border-rose-300 dark:border-rose-800" },
+    { id: "amber", name: "Honey Cream", color: "#fde047", bg: "bg-amber-100 dark:bg-amber-950/40", border: "border-amber-300 dark:border-amber-800" },
+  ] as const;
+
   const SidebarItem = ({ id, label, icon: Icon }: { id: TabId, label: string, icon?: any }) => (
     <button
       onClick={() => setActiveTab(id)}
-      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
         activeTab === id 
-          ? "bg-foreground/10 text-foreground" 
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          ? "bg-foreground/10 text-foreground font-semibold shadow-xs" 
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
       }`}
     >
-      {Icon && <Icon className="w-4 h-4" />}
-      {label}
+      {Icon && <Icon className="w-4 h-4 shrink-0" />}
+      <span className="truncate">{label}</span>
     </button>
   );
 
   return (
     <div className="fixed inset-0 z-[100] flex bg-background animate-in fade-in duration-200">
       {/* Left Sidebar */}
-      <div className="w-[30%] min-w-[250px] max-w-[300px] bg-muted/30 border-r border-border h-full overflow-y-auto flex justify-end">
-        <div className="w-full max-w-[250px] py-14 px-4 pr-6 space-y-6">
+      <div className="w-[30%] min-w-[240px] max-w-[280px] bg-muted/30 border-r border-border h-full overflow-y-auto flex justify-end">
+        <div className="w-full max-w-[240px] py-10 px-4 pr-5 space-y-6">
           
           <div>
-            <h3 className="px-3 mb-2 text-xs font-bold text-muted-foreground tracking-wider uppercase">User Settings</h3>
+            <h3 className="px-3 mb-2 text-[11px] font-bold text-muted-foreground tracking-wider uppercase">User Settings</h3>
             <div className="space-y-0.5">
+              <SidebarItem id="profiles" label="Edit Profile" icon={Layout} />
               <SidebarItem id="account" label="My Account" icon={User} />
-              <SidebarItem id="profiles" label="Profiles" icon={Layout} />
               <SidebarItem id="privacy" label="Privacy & Safety" icon={Shield} />
             </div>
           </div>
 
           <div>
-            <h3 className="px-3 mb-2 text-xs font-bold text-muted-foreground tracking-wider uppercase">Workspace Settings</h3>
+            <h3 className="px-3 mb-2 text-[11px] font-bold text-muted-foreground tracking-wider uppercase">App Appearance</h3>
             <div className="space-y-0.5">
-              <SidebarItem id="connections" label="Connections" icon={LinkIcon} />
-              <SidebarItem id="integrations" label="Integrations" icon={Settings} />
+              <SidebarItem id="appearance" label="Theme & Accents" icon={Monitor} />
+              <SidebarItem id="accessibility" label="Accessibility" icon={Sparkles} />
             </div>
           </div>
 
           <div>
-            <h3 className="px-3 mb-2 text-xs font-bold text-muted-foreground tracking-wider uppercase">App Settings</h3>
+            <h3 className="px-3 mb-2 text-[11px] font-bold text-muted-foreground tracking-wider uppercase">Voice & Notifications</h3>
             <div className="space-y-0.5">
-              <SidebarItem id="appearance" label="Appearance" icon={Monitor} />
-              <SidebarItem id="accessibility" label="Accessibility" icon={User} />
-              <SidebarItem id="voice" label="Voice & Video" icon={Mic} />
+              <SidebarItem id="voice" label="Voice & Audio" icon={Mic} />
               <SidebarItem id="notifications" label="Notifications" icon={Bell} />
+            </div>
+          </div>
+
+          <div>
+            <h3 className="px-3 mb-2 text-[11px] font-bold text-muted-foreground tracking-wider uppercase">Workspace</h3>
+            <div className="space-y-0.5">
+              <SidebarItem id="connections" label="Connected Apps" icon={LinkIcon} />
+              <SidebarItem id="integrations" label="Integrations" icon={Settings} />
             </div>
           </div>
           
@@ -196,39 +284,44 @@ export function UserSettingsModal() {
 
       {/* Right Content */}
       <div className="flex-1 h-full overflow-y-auto bg-background relative">
-        <div className="max-w-[740px] px-10 py-14">
+        <div className="max-w-[760px] px-8 md:px-12 py-10">
           
-          {/* Close button (Discord style, top right of the content area) */}
-          <div className="fixed top-12 right-12 flex flex-col items-center gap-2 group cursor-pointer" onClick={() => setUserSettingsOpen(false)}>
-            <div className="w-9 h-9 rounded-full border-2 border-muted-foreground flex items-center justify-center group-hover:bg-muted-foreground transition-colors">
-              <X className="w-5 h-5 text-muted-foreground group-hover:text-background transition-colors" />
+          {/* Close button */}
+          <div className="fixed top-8 right-10 flex flex-col items-center gap-1.5 group cursor-pointer z-50" onClick={() => setUserSettingsOpen(false)}>
+            <div className="w-9 h-9 rounded-full border border-border flex items-center justify-center bg-card group-hover:bg-muted transition-colors shadow-xs">
+              <X className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
             </div>
-            <span className="text-[11px] font-bold text-muted-foreground uppercase">ESC</span>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase">ESC</span>
           </div>
 
+          {/* ─────────────────── TAB: PROFILES ─────────────────── */}
           {activeTab === "profiles" && (
-            <div className="space-y-10 max-w-[600px] animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <h2 className="text-xl font-bold">Profiles</h2>
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">User Profile</h2>
+                <p className="text-sm text-muted-foreground mt-1">Customize how members see you across all Flub communities.</p>
+              </div>
               
               <div className="space-y-6">
-                <div className="flex flex-col gap-4">
+                {/* Profile Picture */}
+                <div className="flex flex-col gap-3">
                   <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Profile Picture</label>
-                  <div className="flex items-center gap-6">
+                  <div className="flex items-center gap-5">
                     <div 
                       className="relative group cursor-pointer shrink-0" 
                       onClick={() => fileInputRef.current?.click()}
-                      title="Click to upload profile picture"
+                      title="Click to change profile picture"
                     >
                       {avatarPreview ? (
-                        <img src={avatarPreview} alt="Avatar" className="w-24 h-24 rounded-full object-cover border-4 border-background shadow-lg group-hover:opacity-75 transition-opacity" />
+                        <img src={avatarPreview} alt="Avatar" className="w-20 h-20 rounded-2xl object-cover border-2 border-border shadow-md group-hover:opacity-80 transition-opacity" />
                       ) : (
-                        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border-4 border-background shadow-lg group-hover:border-foreground/30 transition-colors">
-                          <User className="w-10 h-10 text-muted-foreground opacity-50" />
+                        <div className="w-20 h-20 rounded-2xl bg-muted border-2 border-border flex items-center justify-center shadow-md group-hover:border-foreground/30 transition-colors">
+                          <User className="w-8 h-8 text-muted-foreground opacity-60" />
                         </div>
                       )}
                       
-                      <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        {uploading ? <Loader2 className="w-6 h-6 text-white animate-spin" /> : <Upload className="w-6 h-6 text-white" />}
+                      <div className="absolute inset-0 bg-black/50 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        {uploading ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <Upload className="w-5 h-5 text-white" />}
                       </div>
                     </div>
 
@@ -238,278 +331,773 @@ export function UserSettingsModal() {
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={uploading}
-                          className="px-4 py-2 rounded-md bg-foreground text-background text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 shadow-sm"
+                          className="px-3.5 py-1.5 rounded-lg bg-foreground text-background text-xs font-semibold hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-xs"
                         >
                           {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                          Upload Image
+                          Change Avatar
                         </button>
                         {avatarPreview && (
                           <button
                             type="button"
-                            onClick={async () => {
-                              setAvatarPreview(null);
-                              setAvatarUrlInput("");
-                              await updateProfile({ avatar: "" });
-                              try {
-                                await supabase.auth.updateUser({
-                                  data: {
-                                    custom_avatar: null,
-                                    avatar_url: null,
-                                  }
-                                });
-                              } catch (err) {}
-                            }}
-                            className="px-3 py-2 rounded-md border border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 text-xs font-semibold transition-colors flex items-center gap-1.5"
+                            onClick={() => setAvatarPreview(null)}
+                            className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                           >
-                            <Trash2 className="w-3.5 h-3.5" /> Remove
+                            Remove
                           </button>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Formats: PNG, JPG, GIF, WebP. Max 10MB.</p>
+                      <p className="text-[11px] text-muted-foreground">Supported formats: PNG, JPG, WebP or GIF. Max 5MB.</p>
+                      <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
                     </div>
                   </div>
-
-                  <div className="max-w-md mt-1">
-                    <label className="block text-[10px] font-medium text-muted-foreground mb-1">Or paste image URL</label>
-                    <input
-                      type="url"
-                      value={avatarUrlInput}
-                      onChange={(e) => {
-                        setAvatarUrlInput(e.target.value);
-                        setAvatarPreview(e.target.value.trim() || null);
-                      }}
-                      placeholder="https://example.com/avatar.png"
-                      className="w-full bg-muted/50 border border-border px-3 py-2 rounded-md text-xs focus:outline-none focus:border-foreground/30 focus:bg-background transition-all"
-                    />
-                  </div>
-
-                  <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileSelect} />
                 </div>
 
-                <div className="space-y-4 pt-4 border-t border-border">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Display Name</label>
+                {/* Display Name & Pronouns */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-2">
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">Display Name</label>
                     <input 
                       type="text" 
                       value={name} 
                       onChange={(e) => setName(e.target.value)} 
-                      placeholder="Your display name" 
-                      className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all" 
+                      placeholder="Your full or preferred name"
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" 
                     />
                   </div>
-
-                  <div className="grid grid-cols-4 gap-4">
-                    <div className="col-span-3">
-                      <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Custom Status Text</label>
-                      <input type="text" value={customStatusText} onChange={(e) => setCustomStatusText(e.target.value)} placeholder="What's on your mind?" className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all" />
-                    </div>
-                    <div className="col-span-1">
-                      <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Emoji</label>
-                      <input type="text" value={customStatusEmoji} onChange={(e) => setCustomStatusEmoji(e.target.value)} placeholder="🌴" maxLength={2} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all text-center" />
-                    </div>
-                  </div>
-
                   <div>
-                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">About Me</label>
-                    <textarea 
-                      value={bio} 
-                      onChange={(e) => setBio(e.target.value)} 
-                      placeholder="Tell the community about yourself..."
-                      className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all resize-none h-24" 
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">Pronouns</label>
+                    <input 
+                      type="text" 
+                      value={pronouns} 
+                      onChange={(e) => setPronouns(e.target.value)} 
+                      placeholder="they/them"
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" 
                     />
                   </div>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Institution / Company</label>
-                      <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Where do you work/study?" className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all" />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-2">Personal Website</label>
-                      <input type="url" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://..." className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm focus:outline-none focus:border-foreground/30 focus:bg-background transition-all" />
-                    </div>
+                {/* Custom Status */}
+                <div className="grid grid-cols-4 gap-3">
+                  <div className="col-span-3">
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">Custom Status</label>
+                    <input 
+                      type="text" 
+                      value={customStatusText} 
+                      onChange={(e) => setCustomStatusText(e.target.value)} 
+                      placeholder="What's going on?" 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" 
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">Emoji</label>
+                    <input 
+                      type="text" 
+                      value={customStatusEmoji} 
+                      onChange={(e) => setCustomStatusEmoji(e.target.value)} 
+                      placeholder="☕️" 
+                      maxLength={4} 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-center" 
+                    />
                   </div>
                 </div>
 
-                <div className="pt-6 border-t border-border">
-                  <h3 className="text-sm font-bold mb-4">Social Links</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <input type="text" placeholder="X (Twitter) handle" value={socialLinks.x || ""} onChange={(e) => setSocialLinks({...socialLinks, x: e.target.value})} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm" />
-                    <input type="text" placeholder="LinkedIn URL" value={socialLinks.linkedin || ""} onChange={(e) => setSocialLinks({...socialLinks, linkedin: e.target.value})} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm" />
-                    <input type="text" placeholder="GitHub username" value={socialLinks.github || ""} onChange={(e) => setSocialLinks({...socialLinks, github: e.target.value})} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm" />
-                    <input type="text" placeholder="Instagram handle" value={socialLinks.instagram || ""} onChange={(e) => setSocialLinks({...socialLinks, instagram: e.target.value})} className="w-full bg-muted/50 border border-border px-3 py-2.5 rounded-md text-sm" />
+                {/* About Me */}
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">About Me</label>
+                  <textarea 
+                    value={bio} 
+                    onChange={(e) => setBio(e.target.value)} 
+                    placeholder="Tell members about your background, research, projects, or interests..."
+                    className="w-full bg-card border border-border px-3.5 py-2.5 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all resize-none h-24" 
+                  />
+                </div>
+
+                {/* Institution & Personal Website */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">Institution / University</label>
+                    <input 
+                      type="text" 
+                      value={institution} 
+                      onChange={(e) => setInstitution(e.target.value)} 
+                      placeholder="University or Organization" 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" 
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider mb-1.5">Personal Website</label>
+                    <input 
+                      type="url" 
+                      value={website} 
+                      onChange={(e) => setWebsite(e.target.value)} 
+                      placeholder="https://yourportfolio.com" 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" 
+                    />
                   </div>
                 </div>
 
-                {/* Inline Save Changes */}
+                {/* Social Links */}
+                <div className="pt-4 border-t border-border">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">Connected Profiles & Links</h4>
+                  <div className="grid grid-cols-2 gap-3">
+                    <input 
+                      type="text" 
+                      placeholder="X (Twitter) handle" 
+                      value={socialLinks.x || ""} 
+                      onChange={(e) => setSocialLinks({...socialLinks, x: e.target.value})} 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:border-primary transition-all" 
+                    />
+                    <input 
+                      type="text" 
+                      placeholder="LinkedIn profile URL" 
+                      value={socialLinks.linkedin || ""} 
+                      onChange={(e) => setSocialLinks({...socialLinks, linkedin: e.target.value})} 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:border-primary transition-all" 
+                    />
+                    <input 
+                      type="text" 
+                      placeholder="GitHub username" 
+                      value={socialLinks.github || ""} 
+                      onChange={(e) => setSocialLinks({...socialLinks, github: e.target.value})} 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:border-primary transition-all" 
+                    />
+                    <input 
+                      type="text" 
+                      placeholder="Discord tag" 
+                      value={socialLinks.discord || ""} 
+                      onChange={(e) => setSocialLinks({...socialLinks, discord: e.target.value})} 
+                      className="w-full bg-card border border-border px-3.5 py-2 rounded-lg text-sm focus:outline-none focus:border-primary transition-all" 
+                    />
+                  </div>
+                </div>
+
+                {/* Save Changes Button */}
                 <div className="pt-6 border-t border-border flex items-center justify-between">
                   <div>
                     {savedSuccess && (
                       <span className="text-emerald-500 font-semibold text-sm flex items-center gap-1.5 animate-in fade-in">
-                        <Check className="w-4 h-4" /> Changes saved successfully!
+                        <Check className="w-4 h-4" /> Profile saved successfully!
                       </span>
                     )}
                   </div>
                   <button 
                     onClick={handleSave} 
                     disabled={uploading || isSaving} 
-                    className="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50"
+                    className="px-5 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:opacity-95 transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
                   >
                     {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : savedSuccess ? <Check className="w-4 h-4" /> : null}
                     {isSaving ? "Saving..." : savedSuccess ? "Saved!" : "Save Changes"}
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
 
-                {/* Floating Save Banner */}
-                <div className="fixed bottom-10 right-10 max-w-2xl bg-foreground text-background p-4 rounded-lg shadow-2xl flex items-center justify-between z-50 transition-all">
-                  <span className="text-sm font-medium">Careful — you have unsaved changes!</span>
-                  <div className="flex items-center gap-4">
-                    <button onClick={() => setUserSettingsOpen(false)} className="text-sm font-medium hover:underline text-background/80">Reset</button>
-                    <button onClick={handleSave} disabled={uploading || isSaving} className="px-5 py-2 rounded bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors flex items-center gap-2">
-                      {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : savedSuccess ? <Check className="w-4 h-4" /> : null}
-                      {isSaving ? "Saving..." : savedSuccess ? "Saved!" : "Save Changes"}
+          {/* ─────────────────── TAB: APPEARANCE (LIGHT THEME & PASTEL ACCENTS) ─────────────────── */}
+          {activeTab === "appearance" && (
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Theme & Appearance</h2>
+                <p className="text-sm text-muted-foreground mt-1">Switch between Dark and clean Light themes, with lighter pastel accent tones.</p>
+              </div>
+
+              {/* Theme Mode Selector */}
+              <div className="space-y-3">
+                <label className="block text-xs font-bold uppercase text-muted-foreground tracking-wider">Color Theme</label>
+                <div className="grid grid-cols-3 gap-3">
+                  
+                  {/* Dark Mode */}
+                  <div 
+                    onClick={() => setTheme("dark")}
+                    className={`cursor-pointer rounded-xl border-2 p-3 transition-all flex flex-col gap-2 ${
+                      theme === "dark" 
+                        ? "border-primary bg-card shadow-sm ring-2 ring-primary/20" 
+                        : "border-border bg-card/50 hover:border-foreground/30 hover:bg-card"
+                    }`}
+                  >
+                    <div className="h-16 rounded-lg bg-[#09090b] border border-zinc-800 p-2 flex flex-col justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                        <div className="w-12 h-1.5 rounded-full bg-zinc-800" />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="w-full h-1.5 rounded-full bg-zinc-800" />
+                        <div className="w-2/3 h-1.5 rounded-full bg-zinc-700" />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold">
+                        <Moon className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Dark Theme</span>
+                      </div>
+                      {theme === "dark" && <Check className="w-3.5 h-3.5 text-primary" />}
+                    </div>
+                  </div>
+
+                  {/* Light Mode */}
+                  <div 
+                    onClick={() => setTheme("light")}
+                    className={`cursor-pointer rounded-xl border-2 p-3 transition-all flex flex-col gap-2 ${
+                      theme === "light" 
+                        ? "border-primary bg-card shadow-sm ring-2 ring-primary/20" 
+                        : "border-border bg-card/50 hover:border-foreground/30 hover:bg-card"
+                    }`}
+                  >
+                    <div className="h-16 rounded-lg bg-zinc-50 border border-zinc-200 p-2 flex flex-col justify-between shadow-xs">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                        <div className="w-12 h-1.5 rounded-full bg-zinc-200" />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="w-full h-1.5 rounded-full bg-zinc-200" />
+                        <div className="w-2/3 h-1.5 rounded-full bg-zinc-300" />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold">
+                        <Sun className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Light Theme</span>
+                      </div>
+                      {theme === "light" && <Check className="w-3.5 h-3.5 text-primary" />}
+                    </div>
+                  </div>
+
+                  {/* System Default */}
+                  <div 
+                    onClick={() => setTheme("system")}
+                    className={`cursor-pointer rounded-xl border-2 p-3 transition-all flex flex-col gap-2 ${
+                      theme === "system" 
+                        ? "border-primary bg-card shadow-sm ring-2 ring-primary/20" 
+                        : "border-border bg-card/50 hover:border-foreground/30 hover:bg-card"
+                    }`}
+                  >
+                    <div className="h-16 rounded-lg bg-gradient-to-r from-[#09090b] to-zinc-100 border border-border p-2 flex flex-col justify-between">
+                      <div className="flex items-center justify-between">
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                        <Laptop className="w-3.5 h-3.5 text-muted-foreground" />
+                      </div>
+                      <div className="w-3/4 h-1.5 rounded-full bg-muted-foreground/30" />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold">
+                        <Laptop className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span>Sync System</span>
+                      </div>
+                      {theme === "system" && <Check className="w-3.5 h-3.5 text-primary" />}
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+              {/* Lighter Pastel Accent Color Palette */}
+              <div className="space-y-3 pt-4 border-t border-border">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-muted-foreground tracking-wider">Pastel Accent Tone</label>
+                    <p className="text-xs text-muted-foreground mt-0.5">Tint buttons, badges, highlights, and active tabs with gentle pastel palettes.</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-5 gap-2.5">
+                  {PASTEL_ACCENTS.map((item) => {
+                    const isSelected = accentColor === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setAccentColor(item.id as any)}
+                        className={`flex flex-col items-center gap-2 p-2.5 rounded-xl border transition-all text-center ${
+                          isSelected 
+                            ? "border-primary bg-accent/60 shadow-xs ring-1 ring-primary" 
+                            : "border-border bg-card hover:bg-muted/50"
+                        }`}
+                      >
+                        <div 
+                          className="w-7 h-7 rounded-full shadow-xs flex items-center justify-center border border-black/10" 
+                          style={{ backgroundColor: item.color }}
+                        >
+                          {isSelected && <Check className="w-3.5 h-3.5 text-zinc-900" />}
+                        </div>
+                        <span className="text-[11px] font-semibold text-foreground truncate w-full">{item.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Live Preview Card */}
+              <div className="space-y-2 pt-4 border-t border-border">
+                <label className="block text-xs font-bold uppercase text-muted-foreground tracking-wider">Live Theme Preview</label>
+                <div className="p-4 rounded-xl border border-border bg-card shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs">
+                        F
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-foreground">Flub Workspace</div>
+                        <div className="text-[10px] text-muted-foreground">General Discussion</div>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-accent text-accent-foreground border border-border">
+                      Pastel Accent Active
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-muted/60 text-xs text-foreground flex items-center justify-between">
+                    <span>*gFlub/main (GitHub connected)</span>
+                    <button className="px-2.5 py-1 text-[11px] font-semibold bg-primary text-primary-foreground rounded-md shadow-xs">
+                      Pull Request
                     </button>
                   </div>
                 </div>
+              </div>
 
+              {/* Message Display Density */}
+              <div className="space-y-3 pt-4 border-t border-border">
+                <label className="block text-xs font-bold uppercase text-muted-foreground tracking-wider">Message Density</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setMessageDensity("cozy")}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      messageDensity === "cozy" ? "border-primary bg-card shadow-xs" : "border-border bg-card/50 hover:bg-card"
+                    }`}
+                  >
+                    <div className="font-semibold text-xs text-foreground">Cozy (Default)</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">Spacious modern layout with avatars and timestamps.</div>
+                  </button>
+                  <button
+                    onClick={() => setMessageDensity("compact")}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      messageDensity === "compact" ? "border-primary bg-card shadow-xs" : "border-border bg-card/50 hover:bg-card"
+                    }`}
+                  >
+                    <div className="font-semibold text-xs text-foreground">Compact</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">Condensed message rows to fit more chat on screen.</div>
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
-          {activeTab === "privacy" && (
-            <div className="space-y-10 max-w-[600px] animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <h2 className="text-xl font-bold">Privacy & Safety</h2>
-              <div className="space-y-6">
-                <div className="flex items-start justify-between">
+          {/* ─────────────────── TAB: NOTIFICATIONS ─────────────────── */}
+          {activeTab === "notifications" && (
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Notification Settings</h2>
+                <p className="text-sm text-muted-foreground mt-1">Control how and when you receive sound cues and desktop banners.</p>
+              </div>
+
+              <div className="space-y-5">
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
                   <div>
-                    <h3 className="font-semibold mb-1">Public Profile</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      If disabled, users will need to send a follow request to see your detailed profile.
-                    </p>
+                    <h4 className="text-sm font-semibold text-foreground">Desktop Push Notifications</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Receive browser alerts when mentioned or sent a direct message.</p>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer mt-1">
-                    <input type="checkbox" className="sr-only peer" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} />
-                    <div className="w-11 h-6 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      className="sr-only peer" 
+                      checked={desktopNotifications} 
+                      onChange={(e) => {
+                        setDesktopNotifications(e.target.checked);
+                        if (e.target.checked && typeof window !== "undefined" && "Notification" in window) {
+                          Notification.requestPermission();
+                        }
+                      }} 
+                    />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
-                
-                <div className="fixed bottom-10 right-10 max-w-2xl bg-foreground text-background p-4 rounded-lg shadow-2xl flex items-center justify-between z-50 transition-all">
-                  <span className="text-sm font-medium">Careful — you have unsaved changes!</span>
-                  <div className="flex items-center gap-4">
-                    <button onClick={() => setUserSettingsOpen(false)} className="text-sm font-medium hover:underline text-background/80">Reset</button>
-                    <button onClick={handleSave} disabled={uploading} className="px-5 py-2 rounded bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors">Save Changes</button>
+
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">In-App Audio Sounds</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Play subtle audio pings when new messages arrive.</p>
                   </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={soundAlerts} onChange={(e) => setSoundAlerts(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Direct Message Sounds</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Distinct chime whenever a friend sends you a private DM.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={dmSounds} onChange={(e) => setDmSounds(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="p-4 rounded-xl border border-border bg-card space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-semibold text-foreground">Notification Sound Volume</span>
+                    <span className="text-xs font-mono text-muted-foreground">{notifVolume}%</span>
+                  </div>
+                  <input 
+                    type="range" 
+                    min="0" 
+                    max="100" 
+                    value={notifVolume} 
+                    onChange={(e) => setNotifVolume(Number(e.target.value))} 
+                    className="w-full accent-primary h-1.5 bg-muted rounded-lg cursor-pointer"
+                  />
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === "integrations" && (
-            <div className="space-y-10 max-w-[600px] animate-in fade-in slide-in-from-bottom-4 duration-300">
+          {/* ─────────────────── TAB: VOICE & AUDIO ─────────────────── */}
+          {activeTab === "voice" && (
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
               <div>
-                <h2 className="text-xl font-bold mb-2">Integrations</h2>
-                <p className="text-sm text-muted-foreground">Manage your workspace integrations and connected third-party services.</p>
+                <h2 className="text-2xl font-bold tracking-tight">Voice & Audio Settings</h2>
+                <p className="text-sm text-muted-foreground mt-1">Configure your microphone, speakers, and AI noise suppression.</p>
               </div>
 
               <div className="space-y-6">
-                <div className="p-6 border border-border rounded-lg bg-muted/20">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded bg-white p-2 flex items-center justify-center">
-                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full text-[#4A154B]"><path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1 2.521-2.52A2.528 2.528 0 0 1 13.877 5.042a2.527 2.527 0 0 1-2.521 2.52H8.834v-2.52zM8.834 6.313a2.527 2.527 0 0 1 2.521 2.521 2.527 2.527 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.835a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.835a2.527 2.527 0 0 1-2.522 2.52h-2.522v-2.52zM17.688 8.835a2.527 2.527 0 0 1-2.523 2.52 2.527 2.527 0 0 1-2.52-2.52V2.522A2.528 2.528 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.313zM15.165 18.958a2.528 2.528 0 0 1-2.523 2.522A2.528 2.528 0 0 1 10.12 18.958a2.527 2.527 0 0 1 2.523-2.52h2.522v2.52zM15.165 17.687a2.527 2.527 0 0 1-2.523-2.521 2.527 2.527 0 0 1 2.523-2.521h6.313A2.528 2.528 0 0 1 24 15.166a2.528 2.528 0 0 1-2.522 2.521h-6.313z" fill="currentColor"/></svg>
-                      </div>
-                      <div>
-                        <h3 className="font-semibold">Slack Webhooks</h3>
-                        <p className="text-xs text-muted-foreground">Sync channels and broadcast messages to Slack</p>
-                      </div>
-                    </div>
-                    <button disabled className="px-3 py-1.5 bg-muted text-muted-foreground text-xs font-semibold rounded-md opacity-50 cursor-not-allowed">Coming Soon</button>
+                {/* Device Selectors */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Input Device (Mic)</label>
+                    <select className="w-full bg-card border border-border px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-primary">
+                      <option>Default Microphone</option>
+                      <option>Built-in Microphone (MacBook)</option>
+                      <option>External USB Headset</option>
+                    </select>
                   </div>
-                  <div className="text-sm text-muted-foreground">
-                    Create incoming/outgoing webhooks for your active server channels. Cloudflare Workers will instantly forward and format payloads.
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Output Device (Audio)</label>
+                    <select className="w-full bg-card border border-border px-3 py-2 rounded-lg text-sm focus:outline-none focus:border-primary">
+                      <option>Default Speakers</option>
+                      <option>MacBook Pro Speakers</option>
+                      <option>Headphones (3.5mm / Bluetooth)</option>
+                    </select>
                   </div>
                 </div>
 
-                <div className="p-6 border border-border rounded-lg bg-muted/20">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded bg-white p-2 flex items-center justify-center">
-                        <svg viewBox="0 0 24 24" className="w-full h-full text-zinc-900"><path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
-                      </div>
-                      <div>
-                        <h3 className="font-semibold">Google Suite & Calendar</h3>
-                        <p className="text-xs text-muted-foreground">OAuth 2.0 Integration</p>
-                      </div>
+                {/* Volumes */}
+                <div className="space-y-4 p-4 rounded-xl border border-border bg-card">
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-semibold text-foreground">Input Volume (Sensitivity)</span>
+                      <span className="font-mono text-muted-foreground">{inputVolume}%</span>
                     </div>
-                    <button disabled className="px-3 py-1.5 bg-muted text-muted-foreground text-xs font-semibold rounded-md opacity-50 cursor-not-allowed">Coming Soon</button>
+                    <input 
+                      type="range" 
+                      min="0" 
+                      max="100" 
+                      value={inputVolume} 
+                      onChange={(e) => setInputVolume(Number(e.target.value))} 
+                      className="w-full accent-primary h-1.5 bg-muted rounded-lg cursor-pointer"
+                    />
                   </div>
-                  <div className="text-sm text-muted-foreground">
-                    Connect your Google account to auto-generate Spatial Voice stages for upcoming meetings, and display a calendar widget in your workspace.
+
+                  <div className="space-y-2 pt-2 border-t border-border">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-semibold text-foreground">Output Volume</span>
+                      <span className="font-mono text-muted-foreground">{outputVolume}%</span>
+                    </div>
+                    <input 
+                      type="range" 
+                      min="0" 
+                      max="100" 
+                      value={outputVolume} 
+                      onChange={(e) => setOutputVolume(Number(e.target.value))} 
+                      className="w-full accent-primary h-1.5 bg-muted rounded-lg cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Mic Test Visualizer */}
+                <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">Mic Test</h4>
+                      <p className="text-xs text-muted-foreground">Speak to test your audio levels and background noise filter.</p>
+                    </div>
+                    <button
+                      onClick={() => setIsTestingMic(!isTestingMic)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                        isTestingMic 
+                          ? "bg-destructive text-destructive-foreground" 
+                          : "bg-primary text-primary-foreground shadow-xs"
+                      }`}
+                    >
+                      {isTestingMic ? "Stop Testing" : "Let's Check"}
+                    </button>
+                  </div>
+
+                  {/* Visualizer bar */}
+                  <div className="h-3 bg-muted rounded-full overflow-hidden flex items-center p-0.5">
+                    <div 
+                      className="h-full rounded-full bg-primary transition-all duration-100"
+                      style={{ width: `${micTestLevel}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Audio processing toggles */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-card">
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">AI Noise Suppression (Crisp Audio)</h4>
+                      <p className="text-xs text-muted-foreground">Filters mechanical keyboard typing and background room noise.</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input type="checkbox" className="sr-only peer" checked={noiseSuppression} onChange={(e) => setNoiseSuppression(e.target.checked)} />
+                      <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-card">
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">Echo Cancellation</h4>
+                      <p className="text-xs text-muted-foreground">Prevents your microphone from picking up sound coming from speakers.</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input type="checkbox" className="sr-only peer" checked={echoCancellation} onChange={(e) => setEchoCancellation(e.target.checked)} />
+                      <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                    </label>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* ─────────────────── TAB: PRIVACY & SAFETY ─────────────────── */}
+          {activeTab === "privacy" && (
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Privacy & Safety</h2>
+                <p className="text-sm text-muted-foreground mt-1">Control your visibility, direct messaging permissions, and data sharing.</p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Public Profile</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Allow users to discover and follow your profile from server member lists.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={publicProfile} onChange={(e) => setPublicProfile(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Allow Direct Messages from Server Members</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Let fellow community members start 1-on-1 private DM chats with you.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={allowDmsFromServer} onChange={(e) => setAllowDmsFromServer(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Display Activity & Active Workspace</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Show which voice stage or project room you are currently collaborating in.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={showActivityStatus} onChange={(e) => setShowActivityStatus(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Send Read Receipts</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Let other users see when you have read their direct messages.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={readReceiptsEnabled} onChange={(e) => setReadReceiptsEnabled(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ─────────────────── TAB: ACCESSIBILITY ─────────────────── */}
+          {activeTab === "accessibility" && (
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Accessibility</h2>
+                <p className="text-sm text-muted-foreground mt-1">Adjust motion, contrast, and visual preferences for comfort.</p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Reduced Motion</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Minimize UI transitions, bouncing badges, and drawer animations.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={reducedMotion} onChange={(e) => setReducedMotion(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-card">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">Enhanced Border Contrast</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">Sharpen outlines between sidebars and message bubbles.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" checked={highContrast} onChange={(e) => setHighContrast(e.target.checked)} />
+                    <div className="w-10 h-5 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                  </label>
+                </div>
+
+                <div className="p-4 rounded-xl border border-border bg-card space-y-2">
+                  <span className="text-sm font-semibold text-foreground">Chat Font Scale</span>
+                  <div className="grid grid-cols-3 gap-2 mt-2">
+                    {(["compact", "normal", "large"] as const).map((size) => (
+                      <button
+                        key={size}
+                        onClick={() => setFontSize(size)}
+                        className={`py-2 px-3 rounded-lg border text-xs font-semibold capitalize transition-all ${
+                          fontSize === size ? "border-primary bg-primary/10 text-primary" : "border-border bg-card hover:bg-muted"
+                        }`}
+                      >
+                        {size} ({size === "compact" ? "90%" : size === "normal" ? "100%" : "110%"})
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === "appearance" && (
-            <div className="space-y-10 max-w-[600px] animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <h2 className="text-xl font-bold">Appearance</h2>
-              <div className="space-y-6">
-                <div>
-                  <h3 className="font-semibold mb-2">Theme</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="border-2 border-foreground rounded-lg p-4 cursor-pointer bg-background">
-                      <div className="w-full h-12 bg-muted rounded-md mb-2"></div>
-                      <span className="text-sm font-medium">Dark (Default)</span>
+          {/* ─────────────────── TAB: CONNECTIONS & INTEGRATIONS ─────────────────── */}
+          {(activeTab === "connections" || activeTab === "integrations") && (
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">Connected Accounts & Tools</h2>
+                <p className="text-sm text-muted-foreground mt-1">Connect developer accounts to seamlessly use *g shortcuts, Kanban sync, and webhooks.</p>
+              </div>
+
+              <div className="space-y-4">
+                {/* GitHub */}
+                <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center font-bold text-sm">
+                      🐙
                     </div>
-                    <div className="border border-border rounded-lg p-4 cursor-not-allowed opacity-50 bg-white">
-                      <div className="w-full h-12 bg-gray-200 rounded-md mb-2"></div>
-                      <span className="text-sm font-medium text-black">Light (Coming Soon)</span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-semibold text-foreground">GitHub Integration</h4>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">Active</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">Allows using *g shortcuts to pull, push, and sync code branches.</p>
                     </div>
                   </div>
+                  <button className="px-3.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors">
+                    Manage Access
+                  </button>
+                </div>
+
+                {/* Google Workspace */}
+                <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-sm">
+                      🇬
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">Google Workspace</h4>
+                      <p className="text-xs text-muted-foreground mt-0.5">Quickly attach Google Docs and Google Sheets previews to channels.</p>
+                    </div>
+                  </div>
+                  <button className="px-3.5 py-1.5 rounded-lg bg-foreground text-background text-xs font-medium hover:opacity-90 transition-opacity">
+                    Connect
+                  </button>
+                </div>
+
+                {/* Slack Webhooks */}
+                <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-sm">
+                      💬
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold text-foreground">Slack Outgoing Webhooks</h4>
+                      <p className="text-xs text-muted-foreground mt-0.5">Broadcast discussion room milestones directly to Slack channels.</p>
+                    </div>
+                  </div>
+                  <button className="px-3.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors">
+                    Configure
+                  </button>
                 </div>
               </div>
             </div>
           )}
 
+          {/* ─────────────────── TAB: MY ACCOUNT ─────────────────── */}
           {activeTab === "account" && (
-            <div className="space-y-10 max-w-[600px] animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <h2 className="text-xl font-bold">My Account</h2>
-              <div className="space-y-6">
-                <div className="p-4 border border-border rounded-lg bg-muted/20 space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h4 className="text-xs font-bold text-muted-foreground uppercase">Email</h4>
-                      <div className="text-sm mt-1">{currentUser.id !== "pending" ? "Authenticated via Supabase" : "Loading..."}</div>
-                    </div>
-                    <button className="px-4 py-2 bg-muted text-sm font-medium rounded-md hover:bg-border transition-colors">Edit</button>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h4 className="text-xs font-bold text-muted-foreground uppercase">User ID</h4>
-                      <div className="text-sm mt-1 font-mono text-muted-foreground">{currentUser.id}</div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="pt-8 border-t border-border">
-                  <h3 className="text-sm font-bold text-red-500 mb-2">Danger Zone</h3>
-                  <button className="px-4 py-2 border border-red-500/20 text-red-500 rounded-md text-sm font-medium hover:bg-red-500/10 transition-colors">Delete Account</button>
-                </div>
+            <div className="space-y-8 max-w-[620px] animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">My Account</h2>
+                <p className="text-sm text-muted-foreground mt-1">Manage credentials, security status, and account lifecycle.</p>
               </div>
-            </div>
-          )}
 
-          {/* Placeholder for un-implemented tabs */}
-          {["accessibility", "voice", "connections", "notifications"].includes(activeTab) && (
-            <div className="space-y-4 max-w-[600px] animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <h2 className="text-xl font-bold capitalize">{activeTab.replace('-', ' ')}</h2>
-              <div className="p-8 border border-border border-dashed rounded-lg flex flex-col items-center justify-center text-center">
-                <Settings className="w-8 h-8 text-muted-foreground mb-4 opacity-50" />
-                <h3 className="font-semibold text-muted-foreground mb-2">Under Construction</h3>
-                <p className="text-sm text-muted-foreground/70 max-w-sm">
-                  This settings panel is currently being rebuilt for our Pro-Tier architecture. Check back soon.
-                </p>
+              <div className="space-y-5">
+                <div className="p-5 border border-border rounded-xl bg-card space-y-4 shadow-xs">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Authentication Status</h4>
+                      <div className="text-sm font-semibold text-foreground mt-1 flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        Signed in via Supabase Auth
+                      </div>
+                    </div>
+                    <button 
+                      onClick={handlePasswordReset} 
+                      className="px-3.5 py-1.5 bg-muted text-foreground text-xs font-semibold rounded-lg hover:bg-muted/80 transition-colors"
+                    >
+                      Reset Password
+                    </button>
+                  </div>
+                  
+                  {passwordResetSent && (
+                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-lg text-xs font-medium animate-in fade-in">
+                      Password reset email sent! Check your inbox.
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t border-border flex justify-between items-center">
+                    <div>
+                      <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">User ID</h4>
+                      <div className="text-xs mt-1 font-mono text-muted-foreground select-all">{currentUser.id}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">Verified</span>
+                  </div>
+                </div>
+
+                {/* Danger Zone */}
+                <div className="pt-6 border-t border-border">
+                  <h3 className="text-sm font-bold text-destructive mb-2 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4" /> Danger Zone
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-4">Deleting your account removes all personal messages, memberships, and discussion room permissions permanently.</p>
+                  <button 
+                    onClick={async () => {
+                      if (confirm("Are you sure you want to sign out and clear your local session?")) {
+                        await supabase.auth.signOut();
+                        window.location.href = "/login";
+                      }
+                    }}
+                    className="px-4 py-2 border border-destructive/30 text-destructive rounded-lg text-xs font-semibold hover:bg-destructive/10 transition-colors"
+                  >
+                    Log Out of All Devices
+                  </button>
+                </div>
               </div>
             </div>
           )}

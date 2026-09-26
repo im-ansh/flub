@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Plus, Search, User, Settings, LogOut, Bookmark, Keyboard, Menu, Download } from "lucide-react";
+import { Plus, Search, User, Settings, LogOut, Bookmark, Keyboard, Menu, Download, Sun, Moon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,9 @@ export function TopNav() {
     setActiveView, 
     setShortcutsModalOpen,
     isMobileNavOpen,
-    setMobileNavOpen
+    setMobileNavOpen,
+    theme,
+    setTheme
   } = useAppStore();
   const { isInstallable, installApp } = usePWA();
   const router = useRouter();
@@ -68,6 +70,17 @@ export function TopNav() {
             <span className="hidden sm:inline">Install App</span>
           </button>
         )}
+
+        <Tooltip>
+          <TooltipTrigger
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            aria-label="Toggle theme"
+          >
+            {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-400" />}
+          </TooltipTrigger>
+          <TooltipContent>{theme === "light" ? "Dark Mode" : "Light Mode"}</TooltipContent>
+        </Tooltip>
 
         <Tooltip>
           <TooltipTrigger

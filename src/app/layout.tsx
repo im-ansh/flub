@@ -51,6 +51,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="apple-touch-icon" href="/flub-icon.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("flub-theme")||"dark";var a=localStorage.getItem("flub-accent")||"mint";document.documentElement.setAttribute("data-accent",a);if(t==="light"||(t==="system"&&window.matchMedia("(prefers-color-scheme: light)").matches)){document.documentElement.classList.add("light");document.documentElement.setAttribute("data-theme","light");}else{document.documentElement.classList.add("dark");document.documentElement.setAttribute("data-theme","dark");}}catch(e){}})();`,
+          }}
+        />
       </head>
       <body className="bg-background text-foreground font-sans min-h-screen overscroll-none">
         <PostHogProvider>

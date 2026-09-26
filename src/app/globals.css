@@ -76,6 +76,70 @@
   --sidebar-ring: oklch(0.68 0.18 152);
 }
 
+
+/* ─── Light theme with Lighter Pastel Accents ─── */
+:root.light,
+.light,
+[data-theme="light"] {
+  --background: oklch(0.985 0.006 155);
+  --foreground: oklch(0.18 0.015 240);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.015 240);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.015 240);
+  
+  /* Lighter Pastel Emerald / Mint Accent */
+  --primary: oklch(0.65 0.13 155);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 155);
+  --secondary-foreground: oklch(0.22 0.02 155);
+  --muted: oklch(0.96 0.01 155);
+  --muted-foreground: oklch(0.48 0.02 240);
+  --accent: oklch(0.94 0.025 155);
+  --accent-foreground: oklch(0.18 0.02 155);
+  --destructive: oklch(0.62 0.18 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.91 0.012 155);
+  --input: oklch(0.93 0.01 155);
+  --ring: oklch(0.65 0.13 155);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.975 0.008 155);
+  --sidebar-foreground: oklch(0.24 0.015 240);
+  --sidebar-primary: oklch(0.65 0.13 155);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.94 0.02 155);
+  --sidebar-accent-foreground: oklch(0.18 0.02 155);
+  --sidebar-border: oklch(0.91 0.012 155);
+  --sidebar-ring: oklch(0.65 0.13 155);
+}
+
+/* ─── Pastel Accent Variations ─── */
+[data-accent="mint"] {
+  --primary: oklch(0.65 0.13 155);
+  --ring: oklch(0.65 0.13 155);
+  --sidebar-primary: oklch(0.65 0.13 155);
+}
+[data-accent="lavender"] {
+  --primary: oklch(0.65 0.14 295);
+  --ring: oklch(0.65 0.14 295);
+  --sidebar-primary: oklch(0.65 0.14 295);
+}
+[data-accent="sky"] {
+  --primary: oklch(0.64 0.13 235);
+  --ring: oklch(0.64 0.13 235);
+  --sidebar-primary: oklch(0.64 0.13 235);
+}
+[data-accent="peach"] {
+  --primary: oklch(0.66 0.14 30);
+  --ring: oklch(0.66 0.14 30);
+  --sidebar-primary: oklch(0.66 0.14 30);
+}
+[data-accent="amber"] {
+  --primary: oklch(0.68 0.14 85);
+  --ring: oklch(0.68 0.14 85);
+  --sidebar-primary: oklch(0.68 0.14 85);
+}
+
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground; }
@@ -181,3 +245,12 @@
 }
 .typing-dot:nth-child(2) { animation-delay: 0.2s; }
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+.light .glass, [data-theme="light"] .glass {
+  background: oklch(1 0 0 / 0.85);
+  border: 1px solid oklch(0.88 0.008 240 / 0.8);
+}
+
+.light .scrollbar-thin::-webkit-scrollbar-thumb, [data-theme="light"] .scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: oklch(0.78 0.008 240);
+}

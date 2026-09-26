@@ -34,7 +34,7 @@ export function ServersSidebar() {
   const isDiscoverActive = activeServerId === null && activeView === "discover";
 
   return (
-    <div className="w-[64px] bg-zinc-950 flex flex-col items-center py-2.5 gap-2 shrink-0 h-full overflow-y-auto [&::-webkit-scrollbar]:hidden border-r border-zinc-900 select-none">
+    <div className="w-[64px] bg-sidebar flex flex-col items-center py-2.5 gap-2 shrink-0 h-full overflow-y-auto [&::-webkit-scrollbar]:hidden border-r border-sidebar-border select-none">
       
       {/* Home / Direct Messages */}
       <Tooltip>
@@ -43,19 +43,19 @@ export function ServersSidebar() {
           onClick={handleOpenDMs}
         >
           <div className={cn(
-            "absolute left-0 w-1 bg-white rounded-r-full transition-all duration-200",
+            "absolute left-0 w-1 bg-foreground rounded-r-full transition-all duration-200",
             isDMsActive ? "h-8 scale-100" : "h-4 scale-0 group-hover:scale-100"
           )} />
           <div className={cn(
-            "h-11 w-11 flex items-center justify-center transition-all duration-200 cursor-pointer shadow-sm",
+            "h-11 w-11 flex items-center justify-center transition-all duration-200 cursor-pointer shadow-xs",
             isDMsActive
               ? "rounded-[14px] bg-emerald-500 text-white shadow-emerald-500/20"
-              : "rounded-[22px] bg-zinc-900 text-zinc-300 hover:rounded-[14px] hover:bg-emerald-500 hover:text-white"
+              : "rounded-[22px] bg-card border border-border/80 text-muted-foreground hover:rounded-[14px] hover:bg-emerald-500 hover:text-white hover:border-transparent transition-all"
           )}>
             <img src="/flub-icon.png" alt="Flub" className="h-6 w-6 object-contain" />
           </div>
         </TooltipTrigger>
-        <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold text-xs">
+        <TooltipContent side="right" className="font-semibold text-xs">
           Direct Messages & Friends
         </TooltipContent>
       </Tooltip>
@@ -67,24 +67,24 @@ export function ServersSidebar() {
           onClick={handleOpenDiscover}
         >
           <div className={cn(
-            "absolute left-0 w-1 bg-white rounded-r-full transition-all duration-200",
+            "absolute left-0 w-1 bg-foreground rounded-r-full transition-all duration-200",
             isDiscoverActive ? "h-8 scale-100" : "h-4 scale-0 group-hover:scale-100"
           )} />
           <div className={cn(
-            "h-11 w-11 flex items-center justify-center transition-all duration-200 cursor-pointer",
+            "h-11 w-11 flex items-center justify-center transition-all duration-200 cursor-pointer shadow-xs",
             isDiscoverActive
               ? "rounded-[14px] bg-emerald-500 text-white shadow-emerald-500/20 shadow-md"
-              : "rounded-[22px] bg-zinc-900 text-zinc-400 hover:rounded-[14px] hover:bg-emerald-500 hover:text-white"
+              : "rounded-[22px] bg-card border border-border/80 text-muted-foreground hover:rounded-[14px] hover:bg-emerald-500 hover:text-white hover:border-transparent transition-all"
           )}>
             <Compass className="h-5 w-5" />
           </div>
         </TooltipTrigger>
-        <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold text-xs">
+        <TooltipContent side="right" className="font-semibold text-xs">
           Flubs Marketplace & Communities
         </TooltipContent>
       </Tooltip>
 
-      <Separator className="w-8 mx-auto my-0.5 bg-zinc-800/80" />
+      <Separator className="w-8 mx-auto my-0.5 bg-border" />
 
       {/* Joined Server Icons */}
       <div className="flex flex-col items-center gap-2 w-full">
@@ -99,20 +99,20 @@ export function ServersSidebar() {
                 onClick={() => setActiveServer(server.id)}
               >
                 <div className={cn(
-                  "absolute left-0 w-1 bg-white rounded-r-full transition-all duration-200",
+                  "absolute left-0 w-1 bg-foreground rounded-r-full transition-all duration-200",
                   isSelected ? "h-8 scale-100" : (hasUnread ? "h-2 scale-100" : "h-4 scale-0 group-hover:scale-100")
                 )} />
                 <Avatar className={cn(
-                  "h-11 w-11 transition-all duration-200 shadow-sm",
-                  isSelected ? "rounded-[14px] ring-2 ring-emerald-500/50" : "rounded-[22px] hover:rounded-[14px]"
+                  "h-11 w-11 transition-all duration-200 shadow-xs",
+                  isSelected ? "rounded-[14px] ring-2 ring-emerald-500/60" : "rounded-[22px] hover:rounded-[14px]"
                 )}>
                   <AvatarImage src={server.icon || undefined} className="object-cover" />
-                  <AvatarFallback className="bg-zinc-900 text-zinc-300 font-bold text-xs border border-zinc-800">
+                  <AvatarFallback className="bg-card text-foreground font-bold text-xs border border-border">
                     {server.name.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
               </TooltipTrigger>
-              <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold text-xs">
+              <TooltipContent side="right" className="font-semibold text-xs">
                 {server.name}
               </TooltipContent>
             </Tooltip>
@@ -120,7 +120,7 @@ export function ServersSidebar() {
         })}
       </div>
 
-      <Separator className="w-8 mx-auto my-0.5 bg-zinc-800/80" />
+      <Separator className="w-8 mx-auto my-0.5 bg-border" />
 
       {/* Join via Invite Code Button */}
       <Tooltip>
@@ -129,13 +129,13 @@ export function ServersSidebar() {
           onClick={() => setJoinInviteModalOpen(true)}
         >
           <div className={cn(
-            "h-11 w-11 flex items-center justify-center rounded-[22px] bg-zinc-900 text-zinc-400 transition-all duration-200 border border-zinc-800/80",
+            "h-11 w-11 flex items-center justify-center rounded-[22px] bg-card text-muted-foreground transition-all duration-200 border border-border/80 shadow-xs",
             "hover:rounded-[14px] hover:bg-emerald-600 hover:text-white hover:border-transparent"
           )}>
             <Link2 className="h-4 w-4" />
           </div>
         </TooltipTrigger>
-        <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold text-xs">
+        <TooltipContent side="right" className="font-semibold text-xs">
           Join Flub via Invite
         </TooltipContent>
       </Tooltip>
@@ -147,13 +147,13 @@ export function ServersSidebar() {
           onClick={() => setCreateServerModalOpen(true)}
         >
           <div className={cn(
-            "h-11 w-11 flex items-center justify-center rounded-[22px] bg-zinc-900 text-emerald-400 transition-all duration-200 border border-zinc-800/80",
+            "h-11 w-11 flex items-center justify-center rounded-[22px] bg-card text-emerald-500 transition-all duration-200 border border-border/80 shadow-xs",
             "hover:rounded-[14px] hover:bg-emerald-600 hover:text-white hover:border-transparent"
           )}>
             <Plus className="h-5 w-5" />
           </div>
         </TooltipTrigger>
-        <TooltipContent side="right" className="bg-zinc-900 text-zinc-100 border-zinc-800 font-semibold text-xs">
+        <TooltipContent side="right" className="font-semibold text-xs">
           Create a New Flub
         </TooltipContent>
       </Tooltip>
