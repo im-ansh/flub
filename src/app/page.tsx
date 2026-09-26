@@ -29,6 +29,8 @@ import { KeyboardShortcutsListener } from "@/components/keyboard-shortcuts-liste
 import { BookmarksView } from "@/components/bookmarks-view";
 import { useAppStore } from "@/store/app-store";
 import { LandingPage } from "@/components/landing/landing-page";
+import { MobileDrawer } from "@/components/mobile-drawer";
+import { MobileBottomBar } from "@/components/mobile-bottom-bar";
 
 /* ─────────────────────────────── App Shell ─────────────────────────────── */
 function AppShell() {
@@ -48,11 +50,14 @@ function AppShell() {
 
   return (
     <>
+      <MobileDrawer />
       <div className="flex h-screen overflow-hidden bg-background">
-        <ServersSidebar />
+        <div className="hidden md:flex shrink-0">
+          <ServersSidebar />
+        </div>
         <div className="flex flex-col flex-1 overflow-hidden">
           <TopNav />
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex flex-1 overflow-hidden pb-14 md:pb-0">
             {activeView === "bookmarks" ? (
               <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
                 <BookmarksView />
@@ -63,27 +68,40 @@ function AppShell() {
                 {activeView === "dm" ? (
                   <div className="flex-1 flex min-w-0 h-full overflow-hidden">
                     <DMView />
-                    {activeThreadId && <ThreadSidebar />}
+                    {activeThreadId && (
+                      <div className="hidden md:flex shrink-0">
+                        <ThreadSidebar />
+                      </div>
+                    )}
                   </div>
                 ) : activeView === "projects" ? (
                   <KanbanBoard />
                 ) : (
                   <DiscoverView />
                 )}
-                <FollowedSidebar />
+                <div className="hidden md:flex shrink-0">
+                  <FollowedSidebar />
+                </div>
                 <UserProfilePanel />
               </main>
             ) : (
               <>
-                <ChannelSidebar />
-                <main className="flex-1 flex min-w-0 bg-background relative">
+                <div className="hidden md:flex shrink-0">
+                  <ChannelSidebar />
+                </div>
+                <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
                   {renderActiveView()}
-                  {(activeView === "chat" || activeView === "dm") && (activeThreadId ? <ThreadSidebar /> : <MembersSidebar />)}
+                  {(activeView === "chat" || activeView === "dm") && (
+                    <div className="hidden md:flex shrink-0">
+                      {activeThreadId ? <ThreadSidebar /> : <MembersSidebar />}
+                    </div>
+                  )}
                   <UserProfilePanel />
                 </main>
               </>
             )}
           </div>
+          <MobileBottomBar />
         </div>
       </div>
       <CreateServerModal />

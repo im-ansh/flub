@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { PostHogProvider } from "@/providers/posthog-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { PWAProvider } from "@/providers/pwa-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,9 +15,28 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#09090b",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "Flub — Community Platform",
-  description: "A professional community platform with courses, voice rooms, and real-time chat",
+  description: "A professional community platform with courses, voice rooms, real-time chat, and project kanban",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Flub",
+  },
+  icons: {
+    icon: "/flub-icon.png",
+    apple: "/flub-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -26,11 +46,19 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       suppressHydrationWarning
     >
-      <body className="bg-background text-foreground font-sans min-h-screen">
+      <head>
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <link rel="apple-touch-icon" href="/flub-icon.png" />
+      </head>
+      <body className="bg-background text-foreground font-sans min-h-screen overscroll-none">
         <PostHogProvider>
-          <TooltipProvider delay={200}>
-            {children}
-          </TooltipProvider>
+          <PWAProvider>
+            <TooltipProvider delay={200}>
+              {children}
+            </TooltipProvider>
+          </PWAProvider>
         </PostHogProvider>
       </body>
     </html>

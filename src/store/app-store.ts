@@ -385,6 +385,12 @@ interface AppState {
   isShortcutsModalOpen: boolean;
   setShortcutsModalOpen: (open: boolean) => void;
 
+  // Mobile Navigation
+  isMobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
+  isMobileMembersOpen: boolean;
+  setMobileMembersOpen: (open: boolean) => void;
+
   // GitHub Repositories
   githubRepos: GitHubRepository[];
   activeGitHubRepo: GitHubRepository | null;
@@ -582,6 +588,11 @@ export const useAppStore = create<AppState>()(
   setJoinInviteModalOpen: (open: boolean) => set({ isJoinInviteModalOpen: open }),
   isShortcutsModalOpen: false,
   setShortcutsModalOpen: (open: boolean) => set({ isShortcutsModalOpen: open }),
+
+  isMobileNavOpen: false,
+  setMobileNavOpen: (open: boolean) => set({ isMobileNavOpen: open }),
+  isMobileMembersOpen: false,
+  setMobileMembersOpen: (open: boolean) => set({ isMobileMembersOpen: open }),
   setEditingCourseId: (id: string | null) => set({ editingCourseId: id }),
   setActivePlayableId: (id: string | null) => set({ activePlayableId: id }),
 
@@ -1090,14 +1101,16 @@ export const useAppStore = create<AppState>()(
       set({ 
         activeServerId: null, 
         activeChannelId: null, 
-        activeView: options?.preserveView ? state.activeView : "discover" 
+        activeView: options?.preserveView ? state.activeView : "discover",
+        isMobileNavOpen: false
       });
       return;
     }
 
     set({ 
       activeServerId: id, 
-      activeView: currentView 
+      activeView: currentView,
+      isMobileNavOpen: false
     });
 
     const fetchAndSet = async () => {
@@ -1141,6 +1154,7 @@ export const useAppStore = create<AppState>()(
       activeView: "chat",
   activeThreadId: null,
   kanbanTasks: [],
+      isMobileNavOpen: false,
       servers: state.servers.map((s) =>
         s.id === state.activeServerId
           ? { ...s, channels: s.channels.map((ch) => ch.id === id ? { ...ch, unread: false } : ch) }
@@ -1153,7 +1167,7 @@ export const useAppStore = create<AppState>()(
 
   setActiveChannelId: (id) => { get().setActiveChannel(id); },
   setActiveDmId: (id) => set({ activeDmId: id }),
-  setActiveView: (view) => set({ activeView: view }),
+  setActiveView: (view) => set({ activeView: view, isMobileNavOpen: false }),
   setActiveThreadId: (id) => set({ activeThreadId: id }),
 
 
