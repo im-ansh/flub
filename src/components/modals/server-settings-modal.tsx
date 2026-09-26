@@ -92,6 +92,10 @@ export function ServerSettingsModal() {
   const [linearKeyError, setLinearKeyError] = useState<string | null>(null);
   const [linearSyncSuccess, setLinearSyncSuccess] = useState<string | null>(null);
   const [copiedLinearWebhook, setCopiedLinearWebhook] = useState(false);
+  const [copiedLinearCallback, setCopiedLinearCallback] = useState(false);
+  const [showLinearAdvancedUri, setShowLinearAdvancedUri] = useState(false);
+  const [customLinearRedirectUri, setCustomLinearRedirectUri] = useState("");
+  const LINEAR_CALLBACK_URL = `${API_URL}/api/linear/callback`;
   const [notionTokenInput, setNotionTokenInput] = useState("");
   const [isConnectingNotionToken, setIsConnectingNotionToken] = useState(false);
   const [notionTokenError, setNotionTokenError] = useState<string | null>(null);
@@ -760,28 +764,104 @@ export function ServerSettingsModal() {
 
                   {!linearIntegration?.connected ? (
                     <div className="space-y-4 pt-2">
-                      <div className="p-4 rounded-xl border border-border bg-card text-center space-y-3">
+                      <div className="p-4 rounded-xl border border-border bg-card text-center space-y-4">
                         <p className="text-xs text-muted-foreground max-w-md mx-auto">
                           Connect Linear to automatically synchronize tickets with your Flub Kanban board, report push/pull diagnostics, and create issues directly inside discussion rooms.
                         </p>
-                        <button
-                          onClick={() => {
-                            // Seamless Cloudflare Worker route for OAuth
-                            const authUrl = `${API_URL}/api/linear/authorize?serverId=${encodeURIComponent(
-                              activeServerId || "default"
-                            )}&returnTo=${encodeURIComponent(window.location.origin)}`;
-                            const width = 600, height = 700;
-                            const left = window.screen.width / 2 - width / 2;
-                            const top = window.screen.height / 2 - height / 2;
-                            window.open(authUrl, "Linear OAuth", `width=${width},height=${height},top=${top},left=${left}`);
-                          }}
-                          className="px-5 py-2.5 rounded-xl bg-[#5E6AD2] hover:bg-[#5E6AD2]/90 text-white font-semibold text-xs transition-all shadow-md inline-flex items-center gap-2"
-                        >
-                          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                            <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
-                          </svg>
-                          Authorize Linear Workspace (OAuth)
-                        </button>
+
+                        {/* Callback URI Guide Box */}
+                        <div className="max-w-lg mx-auto p-3.5 rounded-xl border border-[#5E6AD2]/30 bg-[#5E6AD2]/5 text-left space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-[#5E6AD2] flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Required Linear Callback URL
+                            </span>
+                            <a
+                              href="https://linear.app/settings/api"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                            >
+                              Linear App Settings <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            To avoid <code className="text-rose-400 font-mono text-[10px]">invalid redirect_uri</code> error, ensure this URL is added under <strong>Callback URLs</strong> in your Linear OAuth application:
+                          </p>
+                          <div className="flex items-center gap-2 bg-background/80 border border-border rounded-lg p-1.5 pl-2.5 font-mono text-[11px] text-foreground select-all">
+                            <span className="flex-1 truncate">{LINEAR_CALLBACK_URL}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(LINEAR_CALLBACK_URL);
+                                setCopiedLinearCallback(true);
+                                setTimeout(() => setCopiedLinearCallback(false), 2000);
+                              }}
+                              className="px-2.5 py-1 rounded bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] font-sans font-medium text-xs flex items-center gap-1 transition-colors shrink-0"
+                            >
+                              {copiedLinearCallback ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span className="text-emerald-400">Copied!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          {/* Optional Custom Callback Override */}
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setShowLinearAdvancedUri(!showLinearAdvancedUri)}
+                              className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                            >
+                              <ChevronRight className={`w-3 h-3 transition-transform ${showLinearAdvancedUri ? "rotate-90" : ""}`} />
+                              {showLinearAdvancedUri ? "Hide custom redirect URI" : "Have a different registered URI in Linear? Override here"}
+                            </button>
+                            {showLinearAdvancedUri && (
+                              <div className="mt-2 space-y-1">
+                                <input
+                                  type="text"
+                                  value={customLinearRedirectUri}
+                                  onChange={(e) => setCustomLinearRedirectUri(e.target.value)}
+                                  placeholder={LINEAR_CALLBACK_URL}
+                                  className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-background border border-border focus:outline-none focus:ring-1 focus:ring-[#5E6AD2] font-mono text-foreground placeholder:text-muted-foreground"
+                                />
+                                <p className="text-[10px] text-muted-foreground">
+                                  If your Linear App was created with another callback URL, specify it here to match.
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <button
+                            onClick={() => {
+                              let authUrl = `${API_URL}/api/linear/authorize?serverId=${encodeURIComponent(
+                                activeServerId || "default"
+                              )}&returnTo=${encodeURIComponent(window.location.origin)}`;
+                              if (customLinearRedirectUri.trim()) {
+                                authUrl += `&redirectUri=${encodeURIComponent(customLinearRedirectUri.trim())}`;
+                              }
+                              const width = 600, height = 700;
+                              const left = window.screen.width / 2 - width / 2;
+                              const top = window.screen.height / 2 - height / 2;
+                              window.open(authUrl, "Linear OAuth", `width=${width},height=${height},top=${top},left=${left}`);
+                            }}
+                            className="px-5 py-2.5 rounded-xl bg-[#5E6AD2] hover:bg-[#5E6AD2]/90 text-white font-semibold text-xs transition-all shadow-md inline-flex items-center gap-2"
+                          >
+                            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                              <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+                            </svg>
+                            Authorize Linear Workspace (OAuth)
+                          </button>
+                        </div>
                       </div>
 
                       {/* API Key Fallback */}
