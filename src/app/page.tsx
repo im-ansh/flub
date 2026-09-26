@@ -171,11 +171,43 @@ export default function Home() {
         useAppStore.getState().fetchBookmarks();
         useAppStore.getState().fetchReadReceipts();
         useAppStore.getState().fetchDiscoverServers();
+        useAppStore.getState().fetchDMs(session.user.id);
         useAppStore.getState().fetchServers(session.user.id).then(() => {
           const state = useAppStore.getState();
-          if (state.activeServerId && state.servers.some(s => s.id === state.activeServerId)) {
-            state.setActiveServer(state.activeServerId);
-          } else if (state.servers.length > 0) {
+          const savedView = state.activeView;
+          const savedServerId = state.activeServerId;
+          const savedChannelId = state.activeChannelId;
+          const savedDmId = state.activeDmId;
+
+          // 1. If user was on a standalone view without a server (DM, Discover, Bookmarks, Projects)
+          if (!savedServerId && (savedView === "dm" || savedView === "discover" || savedView === "bookmarks" || savedView === "projects")) {
+            state.setActiveView(savedView);
+            if (savedView === "dm" && savedDmId) {
+              state.setActiveDmId(savedDmId);
+            }
+            return;
+          }
+
+          // 2. If user was on a server that exists in their joined servers, restore server, view, and channel
+          if (savedServerId && state.servers.some(s => s.id === savedServerId)) {
+            state.setActiveServer(savedServerId, {
+              preserveView: true,
+              preserveChannel: true,
+              targetView: savedView,
+              targetChannelId: savedChannelId,
+            });
+            return;
+          }
+
+          // 3. If they had a standalone view preserved but savedServerId was dangling:
+          if (savedView === "dm" || savedView === "discover" || savedView === "bookmarks" || savedView === "projects") {
+            state.setActiveServer(null, { preserveView: true });
+            state.setActiveView(savedView);
+            return;
+          }
+
+          // 4. Default fallback for first-time or clean-slate users:
+          if (state.servers.length > 0) {
             state.setActiveServer(state.servers[0].id);
           } else {
             state.setActiveServer(null);

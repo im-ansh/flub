@@ -49,7 +49,9 @@ export function DMView() {
     toggleReaction,
     replyDrafts, 
     setReplyDraft,
-    setActiveThreadId
+    setActiveThreadId,
+    fetchDMs,
+    setActiveDmId
   } = useAppStore();
 
   const [message, setMessage] = useState("");
@@ -76,6 +78,18 @@ export function DMView() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [channelMessages.length]);
+
+  useEffect(() => {
+    if (currentUser.id && currentUser.id !== "pending" && dms.length === 0) {
+      fetchDMs(currentUser.id);
+    }
+  }, [currentUser.id, dms.length, fetchDMs]);
+
+  useEffect(() => {
+    if (!activeDmId && dms.length > 0) {
+      setActiveDmId(dms[0].id);
+    }
+  }, [activeDmId, dms, setActiveDmId]);
 
   // Realtime DM via WebSocket (no polling)
   useEffect(() => {

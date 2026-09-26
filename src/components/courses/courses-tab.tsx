@@ -9,7 +9,13 @@ import { CourseDetail } from "./course-detail";
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function CoursesTab() {
-  const { courses, activeCourseId, setActiveCourseId, activeServerId, currentUser } = useAppStore();
+  const { courses, activeCourseId, setActiveCourseId, activeServerId, currentUser, fetchCourses } = useAppStore();
+
+  useState(() => {
+    if (activeServerId && courses.length === 0) {
+      fetchCourses(activeServerId);
+    }
+  });
   const [showCreate, setShowCreate] = useState(false);
 
   if (activeCourseId) {

@@ -186,6 +186,13 @@ export interface DiscussionRoom {
   creatorId: string;
 }
 
+export interface SetActiveServerOptions {
+  preserveView?: boolean;
+  preserveChannel?: boolean;
+  targetView?: ViewTab;
+  targetChannelId?: string | null;
+}
+
 export interface VoiceRoom {
   id: string;
   serverId: string;
@@ -272,8 +279,8 @@ interface AppState {
   setCurrentUser: (user: Partial<Member>) => void;
   updateProfile: (updates: Partial<Member>) => Promise<void>;
 
-  setActiveServer: (id: string | null) => void;
-  setActiveServerId: (id: string | null) => void;
+  setActiveServer: (id: string | null, options?: SetActiveServerOptions) => void;
+  setActiveServerId: (id: string | null, options?: SetActiveServerOptions) => void;
   setActiveChannel: (id: string | null) => void;
   setActiveChannelId: (id: string | null) => void;
   setActiveDmId: (id: string | null) => void;
@@ -1041,35 +1048,58 @@ export const useAppStore = create<AppState>()(
     } catch (e) {}
   },
 
-  setActiveServer: (id) => {
+  setActiveServer: (id, options) => {
+    const state = get();
+    const currentView = options?.targetView || (options?.preserveView ? state.activeView : "chat");
+    const currentChannelId = options?.targetChannelId || (options?.preserveChannel ? state.activeChannelId : null);
+
     if (id === null) {
-      set({ activeServerId: null, activeChannelId: null, activeView: "discover" });
+      set({ 
+        activeServerId: null, 
+        activeChannelId: null, 
+        activeView: options?.preserveView ? state.activeView : "discover" 
+      });
       return;
     }
-    set({ activeServerId: id, activeView: "chat" });
+
+    set({ 
+      activeServerId: id, 
+      activeView: currentView 
+    });
+
     const fetchAndSet = async () => {
       await get().fetchChannels(id);
       const server = get().servers.find((s) => s.id === id);
       if (server) {
-        const firstText = server.channels.find((ch) => ch.type === "text") || server.channels[0];
-        if (firstText) {
-          set({ activeChannelId: firstText.id });
-          get().fetchMessages(firstText.id);
-          get().connectWebSocket(firstText.id);
+        let chosenChannel = currentChannelId ? server.channels.find((ch) => ch.id === currentChannelId) : null;
+        if (!chosenChannel) {
+          chosenChannel = server.channels.find((ch) => ch.type === "text") || server.channels[0];
+        }
+
+        if (chosenChannel) {
+          set({ activeChannelId: chosenChannel.id });
+          if (currentView === "chat") {
+            get().fetchMessages(chosenChannel.id);
+            get().connectWebSocket(chosenChannel.id);
+          }
         } else {
           set({ activeChannelId: null });
         }
       }
+
       get().fetchMembers(id);
       get().fetchRoles(id);
       get().fetchCourses(id);
       get().fetchDiscussionRooms(id);
       get().fetchVoiceRooms(id);
+      if (currentView === "projects") {
+        get().fetchKanbanTasks(id);
+      }
     };
     fetchAndSet();
   },
 
-  setActiveServerId: (id) => { get().setActiveServer(id); },
+  setActiveServerId: (id, options) => { get().setActiveServer(id, options); },
 
   setActiveChannel: (id) => {
     if (!id) return;
@@ -2351,6 +2381,8 @@ export const useAppStore = create<AppState>()(
         activeChannelId: state.activeChannelId,
         activeView: state.activeView,
         activeRoomId: state.activeRoomId,
+        activeDmId: state.activeDmId,
+        activeCourseId: state.activeCourseId,
         bookmarkedMessages: state.bookmarkedMessages,
         joinedServerIds: state.joinedServerIds,
         activeThreadId: state.activeThreadId,

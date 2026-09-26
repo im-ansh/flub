@@ -47,6 +47,7 @@ export function ChatArea() {
     currentUser, 
     setProfilePanelUserId, 
     fetchMessages, 
+    connectWebSocket,
     setActiveThreadId, 
     deleteMessage, 
     editMessage, 
@@ -91,8 +92,7 @@ export function ChatArea() {
     if (!activeChannelId) return;
 
     fetchMessages(activeChannelId);
-
-    // Removed interval polling, relying on WebSockets
+    connectWebSocket(activeChannelId);
 
     const handleFocus = () => {
       fetchMessages(activeChannelId);
@@ -103,7 +103,7 @@ export function ChatArea() {
       // clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
     };
-  }, [activeChannelId, fetchMessages]);
+  }, [activeChannelId, fetchMessages, connectWebSocket]);
 
   if (!activeChannel) {
     return (
