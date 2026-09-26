@@ -2098,6 +2098,7 @@ export const useAppStore = create<AppState>()(
                   ...s.roomMessages,
                   [roomId]: [...(s.roomMessages[roomId] || []), {
                     ...msg,
+                    userAvatar: msg.userAvatar || msg.user_avatar || "",
                     content: cleanContent,
                     reply_to_id: replyId,
                     reactions: msg.reactions || [],
@@ -2161,6 +2162,7 @@ export const useAppStore = create<AppState>()(
           id: tempId,
           userId: user.id,
           userName: user.name,
+          userAvatar: user.avatar,
           content: payloadContent,
           replyToId,
         }),

@@ -21,7 +21,9 @@ export function RoomView({ onBack }: { onBack: () => void }) {
     deleteMessage,
     toggleReaction,
     deleteDiscussionRoom,
-    activeServerId
+    activeServerId,
+    servers,
+    setProfilePanelUserId
   } = useAppStore();
 
   const room = discussionRooms.find((r) => r.id === activeRoomId);
@@ -52,6 +54,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
 
   if (!room) return null;
   const messages = roomMessages[room.id] || [];
+  const server = servers.find((s) => s.id === activeServerId);
   const isRoomCreator = room.creatorId === currentUser.id;
 
   const handleSend = async (e: React.FormEvent) => {
@@ -126,6 +129,8 @@ export function RoomView({ onBack }: { onBack: () => void }) {
         <div className="max-w-3xl space-y-3">
           {messages.map((msg, idx) => {
             const isMe = msg.userId === currentUser.id;
+            const member = server?.members?.find((m) => m.id === msg.userId);
+            const avatar = msg.userAvatar || member?.avatar || (isMe ? currentUser.avatar : "");
             const isConsecutive = 
               idx > 0 && 
               messages[idx - 1].userId === msg.userId && 
@@ -142,8 +147,22 @@ export function RoomView({ onBack }: { onBack: () => void }) {
                 }`}
               >
                 {!isConsecutive ? (
-                  <div className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 shadow-sm">
-                    {msg.userName?.charAt(0).toUpperCase()}
+                  <div 
+                    onClick={() => setProfilePanelUserId?.(msg.userId)}
+                    className="w-8 h-8 rounded-full bg-foreground text-background flex items-center justify-center font-medium text-xs shrink-0 mr-3 mt-0.5 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden shadow-sm"
+                    title={msg.userName}
+                  >
+                    {avatar ? (
+                      <img 
+                        src={avatar} 
+                        alt={msg.userName || "Avatar"} 
+                        loading="lazy" 
+                        decoding="async" 
+                        className="w-full h-full object-cover" 
+                      />
+                    ) : (
+                      (msg.userName || "U").charAt(0).toUpperCase()
+                    )}
                   </div>
                 ) : (
                   <div className="w-8 mr-3 shrink-0 flex items-center justify-center opacity-0 group-hover:opacity-100">
@@ -201,8 +220,13 @@ export function RoomView({ onBack }: { onBack: () => void }) {
                   {msg.reply_to_id && (() => {
                     const parent = messages.find(m => m.id === msg.reply_to_id);
                     if (!parent) return null;
+                    const parentMember = server?.members?.find(m => m.id === parent.userId);
+                    const parentAvatar = parent.userAvatar || parentMember?.avatar || (parent.userId === currentUser.id ? currentUser.avatar : "");
                     return (
                       <div className="flex items-center gap-2 mb-1 pl-1 text-[11px] text-muted-foreground border-l-2 border-emerald-500/40 ml-0.5">
+                        {parentAvatar && (
+                          <img src={parentAvatar} alt="" className="w-3.5 h-3.5 rounded-full object-cover inline-block shrink-0" />
+                        )}
                         <span className="font-semibold text-foreground/80">@{parent.userName}</span>
                         <span className="truncate max-w-xs opacity-75">{parent.content}</span>
                       </div>
@@ -307,6 +331,13 @@ export function RoomView({ onBack }: { onBack: () => void }) {
         <div className="px-5 py-2 bg-muted/40 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-2 truncate min-w-0">
             <Reply className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            {(() => {
+              const replyMember = server?.members?.find(m => m.id === replyingTo.userId);
+              const replyAvatar = replyingTo.userAvatar || replyMember?.avatar || (replyingTo.userId === currentUser.id ? currentUser.avatar : "");
+              return replyAvatar ? (
+                <img src={replyAvatar} alt="" className="w-4 h-4 rounded-full object-cover shrink-0" />
+              ) : null;
+            })()}
             <span>Replying to <strong className="text-foreground">@{replyingTo.userName}</strong>:</span>
             <span className="truncate max-w-sm italic opacity-80">{replyingTo.content}</span>
           </div>

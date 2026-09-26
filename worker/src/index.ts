@@ -1064,10 +1064,14 @@ app.post("/api/rooms/:roomId/messages", async (c) => {
   const id = body.id || crypto.randomUUID();
   const userId = body.userId || "guest";
   const userName = body.userName || "User";
+  const userAvatar = body.userAvatar || body.user_avatar || null;
   const replyToId = body.replyToId || body.reply_to_id || null;
 
   try {
-    await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(userId, userName).run();
+    await c.env.DB.prepare(
+      "INSERT INTO users (id, name, avatar) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = COALESCE(excluded.avatar, users.avatar)"
+    ).bind(userId, userName, userAvatar).run();
+
     await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, reply_to_id) VALUES (?, ?, ?, ?, ?)").bind(
       id, roomId, userId, body.content, replyToId
     ).run();
@@ -1082,6 +1086,7 @@ app.post("/api/rooms/:roomId/messages", async (c) => {
           channelId: roomId,
           userId,
           userName,
+          userAvatar,
           content: body.content,
           reply_to_id: replyToId,
           timestamp: new Date().toISOString()
@@ -1089,7 +1094,7 @@ app.post("/api/rooms/:roomId/messages", async (c) => {
       })).catch(() => {});
     } catch (e) {}
 
-    return c.json({ id, channelId: roomId, userId, userName, content: body.content, reply_to_id: replyToId, timestamp: new Date() }, 201);
+    return c.json({ id, channelId: roomId, userId, userName, userAvatar, content: body.content, reply_to_id: replyToId, timestamp: new Date() }, 201);
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
