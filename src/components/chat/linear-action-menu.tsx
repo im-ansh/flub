@@ -101,12 +101,10 @@ export function LinearActionMenu({
   }, [serverId, fetchLinearIntegration, fetchLinearIssues, fetchLinearLogs]);
 
   const handleStartOAuth = () => {
-    const redirectUri = window.location.origin + "/linear-callback";
-    const authUrl = `https://linear.app/oauth/authorize?client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(
-      redirectUri
-    )}&response_type=code&scope=read,write,issues:create,comments:create&state=${encodeURIComponent(
+    // Seamless Cloudflare Worker route for OAuth
+    const authUrl = `${API_URL}/api/linear/authorize?serverId=${encodeURIComponent(
       serverId
-    )}&actor=application`;
+    )}&returnTo=${encodeURIComponent(window.location.origin)}`;
 
     const width = 600;
     const height = 700;

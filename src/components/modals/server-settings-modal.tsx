@@ -79,6 +79,7 @@ export function ServerSettingsModal() {
   const [isConnectingLinearKey, setIsConnectingLinearKey] = useState(false);
   const [linearKeyError, setLinearKeyError] = useState<string | null>(null);
   const [linearSyncSuccess, setLinearSyncSuccess] = useState<string | null>(null);
+  const [copiedLinearWebhook, setCopiedLinearWebhook] = useState(false);
 
   useEffect(() => {
     if (activeServer) {
@@ -743,13 +744,10 @@ export function ServerSettingsModal() {
                         </p>
                         <button
                           onClick={() => {
-                            const clientId = "e76e4d00527176c63f9080c03587f434";
-                            const redirectUri = window.location.origin + "/linear-callback";
-                            const authUrl = `https://linear.app/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(
-                              redirectUri
-                            )}&response_type=code&scope=read,write,issues:create,comments:create&state=${encodeURIComponent(
+                            // Seamless Cloudflare Worker route for OAuth
+                            const authUrl = `${API_URL}/api/linear/authorize?serverId=${encodeURIComponent(
                               activeServerId || "default"
-                            )}&actor=application`;
+                            )}&returnTo=${encodeURIComponent(window.location.origin)}`;
                             const width = 600, height = 700;
                             const left = window.screen.width / 2 - width / 2;
                             const top = window.screen.height / 2 - height / 2;
@@ -900,6 +898,36 @@ export function ServerSettingsModal() {
                               </div>
                             ))
                           )}
+                        </div>
+                      </div>
+
+                      {/* Realtime Cloudflare Webhook Endpoint */}
+                      <div className="p-3 bg-muted/40 border border-border rounded-xl space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <div className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-[#5E6AD2]" />
+                            Cloudflare Realtime Webhook Route
+                          </div>
+                          <span className="text-[10px] text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                            Live Sync Active
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">
+                          Add this webhook in Linear (Settings &rarr; API &rarr; Webhooks) for instant zero-latency syncing when tickets are created, updated, or removed:
+                        </p>
+                        <div className="flex items-center justify-between gap-2 bg-card p-2 rounded-lg border border-border">
+                          <code className="text-[10px] font-mono text-muted-foreground truncate">{`${API_URL}/api/linear/webhook`}</code>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(`${API_URL}/api/linear/webhook`);
+                              setCopiedLinearWebhook(true);
+                              setTimeout(() => setCopiedLinearWebhook(false), 2000);
+                            }}
+                            className="text-xs text-[#5E6AD2] hover:text-[#5E6AD2]/80 flex items-center gap-1 shrink-0 font-medium"
+                          >
+                            {copiedLinearWebhook ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copiedLinearWebhook ? "Copied" : "Copy"}
+                          </button>
                         </div>
                       </div>
                     </div>

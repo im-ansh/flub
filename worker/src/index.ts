@@ -1980,6 +1980,319 @@ async function logLinearAction(db: any, serverId: string, action: string, status
   }
 }
 
+// 0. Direct Cloudflare Worker Route: Authorize Redirect
+app.get("/api/linear/authorize", async (c) => {
+  const serverId = c.req.query("serverId") || "default";
+  const returnTo = c.req.query("returnTo") || "";
+  const origin = new URL(c.req.url).origin;
+  const workerCallbackUri = `${origin}/api/linear/callback`;
+  const redirectUri = c.req.query("redirectUri") || workerCallbackUri;
+
+  const statePayload = JSON.stringify({ serverId, returnTo, redirectUri });
+  const state = encodeURIComponent(statePayload);
+
+  const authUrl = `https://linear.app/oauth/authorize?client_id=${LINEAR_CLIENT_ID}&redirect_uri=${encodeURIComponent(
+    redirectUri
+  )}&response_type=code&scope=read,write,issues:create,comments:create&state=${state}&actor=application`;
+
+  return c.redirect(authUrl, 302);
+});
+
+// 0.1 Direct Cloudflare Worker Route: OAuth Callback & HTML Bridge
+app.get("/api/linear/callback", async (c) => {
+  const code = c.req.query("code");
+  const rawState = c.req.query("state");
+  const error = c.req.query("error");
+  const errorDescription = c.req.query("error_description");
+
+  let serverId = "default";
+  let returnTo = "";
+  let expectedRedirectUri = `${new URL(c.req.url).origin}/api/linear/callback`;
+
+  if (rawState) {
+    try {
+      const decoded = decodeURIComponent(rawState);
+      const parsed = JSON.parse(decoded);
+      serverId = parsed.serverId || "default";
+      returnTo = parsed.returnTo || "";
+      if (parsed.redirectUri) expectedRedirectUri = parsed.redirectUri;
+    } catch (e) {
+      serverId = rawState;
+    }
+  }
+
+  // Handle OAuth error from Linear
+  if (error || !code) {
+    const errorMsg = errorDescription || error || "No authorization code returned from Linear";
+    await logLinearAction(c.env.DB, serverId, "oauth_callback", "error", "Linear OAuth rejected", errorMsg);
+
+    return c.html(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8"/>
+        <title>Linear Connection Failed &bull; Flub</title>
+        <style>
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0c0d12; color: #f4f4f5; display: flex; align-items: center; justify-content: center; height: 100vh; }
+          .card { background: rgba(24, 24, 27, 0.9); border: 1px solid rgba(244, 63, 94, 0.3); border-radius: 20px; padding: 36px; max-width: 420px; text-align: center; }
+          .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(244, 63, 94, 0.15); color: #fb7185; font-size: 11px; font-weight: 600; margin-bottom: 12px; }
+          h1 { font-size: 18px; margin: 0 0 10px; color: #fff; }
+          p { font-size: 13px; color: #a1a1aa; margin: 0 0 20px; line-height: 1.5; }
+          .btn { background: #27272a; color: #fff; border: 1px solid #3f3f46; border-radius: 10px; padding: 10px 20px; font-size: 12px; cursor: pointer; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="badge">Connection Failed</div>
+          <h1>Linear Authorization Error</h1>
+          <p>${errorMsg}</p>
+          <button class="btn" onclick="window.close()">Close Window</button>
+        </div>
+      </body>
+      </html>
+    `, 400);
+  }
+
+  try {
+    const tokenParams = new URLSearchParams();
+    tokenParams.append("grant_type", "authorization_code");
+    tokenParams.append("client_id", LINEAR_CLIENT_ID);
+    tokenParams.append("client_secret", LINEAR_CLIENT_SECRET);
+    tokenParams.append("redirect_uri", expectedRedirectUri);
+    tokenParams.append("code", code);
+
+    const tokenRes = await fetch("https://api.linear.app/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: tokenParams.toString()
+    });
+
+    const tokenData: any = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      const errMsg = tokenData.error_description || tokenData.error || "Token exchange failed";
+      await logLinearAction(c.env.DB, serverId, "oauth_callback", "error", "Failed to exchange token on Cloudflare Worker", errMsg);
+      throw new Error(errMsg);
+    }
+
+    const accessToken = tokenData.access_token;
+
+    // Fetch Viewer & Teams from Linear GraphQL
+    const profileQuery = `
+      query ViewerAndTeams {
+        viewer {
+          id
+          name
+          email
+          organization {
+            id
+            name
+            urlKey
+            logoUrl
+          }
+        }
+        teams {
+          nodes {
+            id
+            name
+            key
+            description
+            states {
+              nodes {
+                id
+                name
+                type
+                color
+                position
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    const profileData = await queryLinearGraphQL(accessToken, profileQuery);
+    const org = profileData?.viewer?.organization;
+    const teams = profileData?.teams?.nodes || [];
+    const primaryTeam = teams[0] || null;
+
+    const id = crypto.randomUUID();
+    const workspaceId = org?.id || null;
+    const workspaceName = org?.name || "Linear Workspace";
+    const workspaceKey = org?.urlKey || null;
+    const workspaceUrl = org?.urlKey ? `https://linear.app/${org.urlKey}` : "https://linear.app";
+    const teamId = primaryTeam?.id || null;
+    const teamName = primaryTeam?.name || null;
+    const teamKey = primaryTeam?.key || null;
+
+    // Save into D1 database
+    await c.env.DB.prepare(`
+      INSERT INTO linear_integrations (
+        id, server_id, access_token, workspace_id, workspace_name, workspace_key, workspace_url,
+        team_id, team_name, team_key, sync_status, created_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "synced", "oauth", CURRENT_TIMESTAMP)
+      ON CONFLICT(server_id) DO UPDATE SET
+        access_token = excluded.access_token,
+        workspace_id = excluded.workspace_id,
+        workspace_name = excluded.workspace_name,
+        workspace_key = excluded.workspace_key,
+        workspace_url = excluded.workspace_url,
+        team_id = excluded.team_id,
+        team_name = excluded.team_name,
+        team_key = excluded.team_key,
+        sync_status = "synced",
+        last_sync_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(
+      id, serverId, accessToken, workspaceId, workspaceName, workspaceKey, workspaceUrl,
+      teamId, teamName, teamKey
+    ).run();
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "connect",
+      "success",
+      `Connected via Cloudflare Worker route: ${workspaceName} (${teamKey ? `Team ${teamKey}` : "All Teams"})`
+    );
+
+    return c.html(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8"/>
+        <title>Linear Connected &bull; Flub</title>
+        <style>
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0c0d12; color: #f4f4f5; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+          .card { background: rgba(24, 24, 27, 0.85); border: 1px solid rgba(94, 106, 210, 0.3); border-radius: 20px; padding: 36px; max-width: 420px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.6); backdrop-filter: blur(16px); }
+          .logo-wrap { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 24px; }
+          .logo { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 22px; }
+          .flub { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+          .linear { background: rgba(94, 106, 210, 0.2); color: #5E6AD2; border: 1px solid rgba(94, 106, 210, 0.4); }
+          .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; font-weight: 600; margin-bottom: 12px; }
+          h1 { font-size: 19px; margin: 0 0 8px; font-weight: 700; color: #fff; }
+          p { font-size: 13px; color: #a1a1aa; line-height: 1.5; margin: 0 0 24px; }
+          .btn { background: #5E6AD2; color: #fff; border: none; border-radius: 10px; padding: 10px 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+          .btn:hover { background: #4f5bbd; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="logo-wrap">
+            <div class="logo flub">F</div>
+            <div style="width: 24px; height: 2px; background: rgba(255,255,255,0.15);"></div>
+            <div class="logo linear">
+              <svg style="width:24px;height:24px;fill:currentColor" viewBox="0 0 24 24">
+                <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z"/>
+                <path d="M12 4a8 8 0 1 0 8 8 8 8 0 0 0-8-8zm0 14a6 6 0 1 1 6-6 6 6 0 0 1-6 6z" opacity=".3"/>
+              </svg>
+            </div>
+          </div>
+          <div class="badge">&bull; Cloudflare Worker Route Connected</div>
+          <h1>Linear Workspace Connected!</h1>
+          <p>Connected to <strong>${workspaceName}</strong>.<br/>Synchronized teams and workflow states into Flub.</p>
+          <button class="btn" onclick="window.close()">Close Window</button>
+        </div>
+        <script>
+          if (window.opener) {
+            window.opener.postMessage({ type: "LINEAR_AUTH_SUCCESS", serverId: "${serverId}" }, "*");
+            setTimeout(function() { window.close(); }, 1200);
+          } else {
+            setTimeout(function() {
+              var ret = "${returnTo}";
+              window.location.href = ret ? ret : "/";
+            }, 1500);
+          }
+        </script>
+      </body>
+      </html>
+    `);
+  } catch (err: any) {
+    return c.html(`
+      <!DOCTYPE html>
+      <html>
+      <body style="background:#0c0d12;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">
+        <div style="background:#18181b;padding:30px;border-radius:16px;border:1px solid #e11d48;max-width:400px;text-align:center;">
+          <h2 style="color:#fb7185;margin-top:0;">Connection Handshake Error</h2>
+          <p style="color:#a1a1aa;font-size:13px;">${err.message}</p>
+          <button onclick="window.close()" style="background:#27272a;color:#fff;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;">Close</button>
+        </div>
+      </body>
+      </html>
+    `, 500);
+  }
+});
+
+// 0.2 Direct Cloudflare Worker Route: Webhooks Receiver
+app.post("/api/linear/webhook", async (c) => {
+  try {
+    const payload: any = await c.req.json();
+    const action = payload.action; // "create", "update", "remove"
+    const type = payload.type;     // "Issue", etc.
+    const data = payload.data;
+    const organizationId = payload.organizationId;
+
+    if (type !== "Issue" || !data) {
+      return c.json({ received: true, ignored: true });
+    }
+
+    // Find all servers connected to this Linear workspace
+    const { results: integrations } = await c.env.DB.prepare(`
+      SELECT server_id, team_id FROM linear_integrations 
+      WHERE workspace_id = ? OR team_id = ?
+    `).bind(organizationId || "", data.teamId || data.team?.id || "").all();
+
+    if (!integrations || integrations.length === 0) {
+      return c.json({ received: true, matchedServers: 0 });
+    }
+
+    // Helper map Linear state type to Kanban status
+    const stateType = data.state?.type;
+    let kanbanStatus: "todo" | "in_progress" | "review" | "done" = "todo";
+    if (stateType === "started") kanbanStatus = "in_progress";
+    else if (stateType === "completed" || stateType === "canceled") kanbanStatus = "done";
+    else kanbanStatus = "todo";
+
+    for (const integration of integrations) {
+      const serverId = (integration as any).server_id;
+
+      if (action === "create") {
+        const taskId = crypto.randomUUID();
+        await c.env.DB.prepare(`
+          INSERT INTO kanban_tasks (id, server_id, title, description, status, linear_issue_id, linear_identifier, linear_url, linear_priority)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          taskId, serverId, data.title, data.description || "", kanbanStatus,
+          data.id, data.identifier, data.url, data.priority || 0
+        ).run().catch(() => {});
+
+        await logLinearAction(c.env.DB, serverId, "webhook_sync", "success", `Webhook: Created Kanban card for ${data.identifier}`);
+      } else if (action === "update") {
+        await c.env.DB.prepare(`
+          UPDATE kanban_tasks 
+          SET title = ?, description = ?, status = ?, linear_identifier = ?, linear_url = ?, linear_priority = ? 
+          WHERE server_id = ? AND linear_issue_id = ?
+        `).bind(
+          data.title, data.description || "", kanbanStatus, data.identifier, data.url, data.priority || 0,
+          serverId, data.id
+        ).run().catch(() => {});
+
+        await logLinearAction(c.env.DB, serverId, "webhook_sync", "success", `Webhook: Updated Kanban card for ${data.identifier} (${kanbanStatus})`);
+      } else if (action === "remove") {
+        await c.env.DB.prepare(`
+          DELETE FROM kanban_tasks WHERE server_id = ? AND linear_issue_id = ?
+        `).bind(serverId, data.id).run().catch(() => {});
+
+        await logLinearAction(c.env.DB, serverId, "webhook_sync", "success", `Webhook: Removed task for ${data.identifier}`);
+      }
+    }
+
+    return c.json({ received: true, action, processedServers: integrations.length });
+  } catch (err: any) {
+    console.error("Linear webhook error:", err);
+    return c.json({ error: err.message }, 500);
+  }
+});
+
 // 1. Get Linear OAuth Authorization URL
 app.get("/api/linear/auth-url", async (c) => {
   const serverId = c.req.query("serverId") || "default";
