@@ -225,6 +225,73 @@ export interface VoiceRoom {
   creatorId?: string;
 }
 
+export interface LinearTeamState {
+  id: string;
+  name: string;
+  type: string; // "triage" | "backlog" | "unstarted" | "started" | "completed" | "canceled"
+  color: string;
+  position: number;
+}
+
+export interface LinearTeam {
+  id: string;
+  name: string;
+  key: string;
+  description?: string;
+  states?: { nodes: LinearTeamState[] };
+}
+
+export interface LinearIntegration {
+  id?: string;
+  serverId?: string;
+  connected: boolean;
+  workspaceId?: string;
+  workspaceName?: string;
+  workspaceKey?: string;
+  workspaceUrl?: string;
+  teamId?: string;
+  teamName?: string;
+  teamKey?: string;
+  syncStatus: "synced" | "syncing" | "error";
+  lastSyncError?: string | null;
+  lastSyncAt?: string | null;
+  teams?: LinearTeam[];
+  states?: LinearTeamState[];
+}
+
+export interface LinearIssue {
+  id: string;
+  identifier: string;
+  title: string;
+  description?: string;
+  priority: number;
+  priorityLabel?: string;
+  url: string;
+  state?: {
+    id: string;
+    name: string;
+    type: string;
+    color: string;
+  };
+  assignee?: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface LinearSyncLog {
+  id: string;
+  server_id: string;
+  action: string;
+  status: "success" | "error" | "warning";
+  message: string;
+  error_details?: string;
+  created_at: string;
+}
+
 export interface KanbanTask {
   id: string;
   server_id: string;
@@ -232,6 +299,10 @@ export interface KanbanTask {
   description: string;
   status: 'todo' | 'in_progress' | 'review' | 'done';
   created_at: string;
+  linear_issue_id?: string;
+  linear_identifier?: string;
+  linear_url?: string;
+  linear_priority?: number;
 }
 
 interface AppState {
@@ -412,6 +483,23 @@ interface AppState {
   updateGitHubRepo: (repoId: string, updates: Partial<GitHubRepository>) => Promise<boolean>;
   deleteGitHubRepo: (repoId: string) => Promise<boolean>;
   setActiveGitHubRepo: (repo: GitHubRepository | null) => void;
+
+  // Linear Integration
+  linearIntegration: LinearIntegration | null;
+  linearIssues: LinearIssue[];
+  linearSyncLogs: LinearSyncLog[];
+  isLinearSyncing: boolean;
+  fetchLinearIntegration: (serverId: string) => Promise<void>;
+  connectLinearOAuth: (serverId: string, code: string, redirectUri: string) => Promise<boolean>;
+  connectLinearApiKey: (serverId: string, apiKey: string, teamId?: string) => Promise<boolean>;
+  disconnectLinear: (serverId: string) => Promise<boolean>;
+  updateLinearConfig: (serverId: string, updates: { teamId: string; teamName: string; teamKey: string }) => Promise<boolean>;
+  fetchLinearIssues: (serverId: string) => Promise<LinearIssue[]>;
+  createLinearIssue: (serverId: string, data: { title: string; description?: string; priority?: number; stateId?: string; taskId?: string }) => Promise<LinearIssue | null>;
+  updateLinearIssueState: (serverId: string, issueId: string, stateId: string) => Promise<boolean>;
+  syncLinearKanban: (serverId: string, direction?: "both" | "pull" | "push") => Promise<{ success: boolean; pulledCount: number; pushedCount: number; errors: string[] }>;
+  fetchLinearLogs: (serverId: string) => Promise<LinearSyncLog[]>;
+  retryLinearSync: (serverId: string) => Promise<boolean>;
 
   // Discussion rooms actions
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
@@ -641,6 +729,10 @@ export const useAppStore = create<AppState>()(
   discussionRooms: [],
   githubRepos: [],
   activeGitHubRepo: null,
+  linearIntegration: null,
+  linearIssues: [],
+  linearSyncLogs: [],
+  isLinearSyncing: false,
   activeRoomId: null,
   roomMessages: {},
   roomWs: null,
@@ -2082,6 +2174,203 @@ export const useAppStore = create<AppState>()(
   },
 
   setActiveGitHubRepo: (repo) => set({ activeGitHubRepo: repo }),
+
+  fetchLinearIntegration: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/config`);
+      if (res.ok) {
+        const data = await res.json();
+        set({ linearIntegration: data });
+      } else {
+        set({ linearIntegration: { connected: false, syncStatus: "synced" } });
+      }
+    } catch (err) {
+      console.warn("fetchLinearIntegration error:", err);
+      set({ linearIntegration: { connected: false, syncStatus: "synced" } });
+    }
+  },
+
+  connectLinearOAuth: async (serverId: string, code: string, redirectUri: string) => {
+    try {
+      const user = get().currentUser;
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/oauth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, redirectUri, userId: user?.id })
+      });
+      if (res.ok) {
+        await get().fetchLinearIntegration(serverId);
+        await get().fetchLinearIssues(serverId);
+        await get().fetchLinearLogs(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("connectLinearOAuth error:", err);
+    }
+    return false;
+  },
+
+  connectLinearApiKey: async (serverId: string, apiKey: string, teamId?: string) => {
+    try {
+      const user = get().currentUser;
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/api-key`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey, teamId, userId: user?.id })
+      });
+      if (res.ok) {
+        await get().fetchLinearIntegration(serverId);
+        await get().fetchLinearIssues(serverId);
+        await get().fetchLinearLogs(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("connectLinearApiKey error:", err);
+    }
+    return false;
+  },
+
+  disconnectLinear: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/disconnect`, { method: "DELETE" });
+      if (res.ok) {
+        set({ linearIntegration: { connected: false, syncStatus: "synced" }, linearIssues: [], linearSyncLogs: [] });
+        return true;
+      }
+    } catch (err) {
+      console.error("disconnectLinear error:", err);
+    }
+    return false;
+  },
+
+  updateLinearConfig: async (serverId: string, updates: { teamId: string; teamName: string; teamKey: string }) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/config`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+      if (res.ok) {
+        await get().fetchLinearIntegration(serverId);
+        await get().fetchLinearIssues(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("updateLinearConfig error:", err);
+    }
+    return false;
+  },
+
+  fetchLinearIssues: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/issues`);
+      if (res.ok) {
+        const data = await res.json();
+        const issues = data.issues || [];
+        set({ linearIssues: issues });
+        return issues;
+      }
+    } catch (err) {
+      console.warn("fetchLinearIssues error:", err);
+    }
+    return [];
+  },
+
+  createLinearIssue: async (serverId: string, data: { title: string; description?: string; priority?: number; stateId?: string; taskId?: string }) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/issues`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const result = await res.json();
+        if (result.issue) {
+          set((s) => ({ linearIssues: [result.issue, ...s.linearIssues] }));
+          get().fetchLinearLogs(serverId);
+          if (data.taskId) {
+            get().fetchKanbanTasks(serverId);
+          }
+          return result.issue;
+        }
+      }
+    } catch (err) {
+      console.error("createLinearIssue error:", err);
+    }
+    return null;
+  },
+
+  updateLinearIssueState: async (serverId: string, issueId: string, stateId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/issues/${issueId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stateId })
+      });
+      if (res.ok) {
+        get().fetchLinearIssues(serverId);
+        get().fetchLinearLogs(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("updateLinearIssueState error:", err);
+    }
+    return false;
+  },
+
+  syncLinearKanban: async (serverId: string, direction = "both") => {
+    set({ isLinearSyncing: true });
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/sync-kanban`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ direction })
+      });
+      const data = await res.json();
+      await get().fetchKanbanTasks(serverId);
+      await get().fetchLinearIssues(serverId);
+      await get().fetchLinearLogs(serverId);
+      await get().fetchLinearIntegration(serverId);
+      set({ isLinearSyncing: false });
+      return {
+        success: res.ok,
+        pulledCount: data.pulledCount || 0,
+        pushedCount: data.pushedCount || 0,
+        errors: data.errors || []
+      };
+    } catch (err: any) {
+      set({ isLinearSyncing: false });
+      return { success: false, pulledCount: 0, pushedCount: 0, errors: [err.message] };
+    }
+  },
+
+  fetchLinearLogs: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/logs`);
+      if (res.ok) {
+        const data = await res.json();
+        const logs = data.logs || [];
+        set({ linearSyncLogs: logs });
+        return logs;
+      }
+    } catch (err) {
+      console.warn("fetchLinearLogs error:", err);
+    }
+    return [];
+  },
+
+  retryLinearSync: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/retry-sync`, { method: "POST" });
+      if (res.ok) {
+        await get().syncLinearKanban(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("retryLinearSync error:", err);
+    }
+    return false;
+  },
 
   setActiveRoomId: (id) => {
     const prevRoomId = get().activeRoomId;

@@ -5,6 +5,7 @@ import { ArrowLeft, Send, Users, Bookmark, Trash2, Edit2, Reply, Smile, X } from
 import { useState, useEffect, useRef } from "react";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
+import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 import { Lock } from "lucide-react";
 
 export function RoomView({ onBack }: { onBack: () => void }) {
@@ -39,6 +40,10 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   // Check *g in message input
   const gitHubInputMatch = message.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
   const activeRepoString = activeGitHubString || (gitHubInputMatch ? gitHubInputMatch[1] : null);
+
+  const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
+  const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
+  const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -418,6 +423,25 @@ export function RoomView({ onBack }: { onBack: () => void }) {
             onInsertToChat={(text) => {
               setMessage(prev => (prev ? `${prev} ${text}` : text));
               setActiveGitHubString(null);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Linear Action Menu Floating Above Input */}
+      {showLinearMenu && (
+        <div className="px-5 pb-2 flex justify-center">
+          <LinearActionMenu
+            query={activeLinearQuery || (linearInputMatch ? linearInputMatch[1] : "")}
+            onClose={() => {
+              setActiveLinearQuery(null);
+              if (linearInputMatch) {
+                setMessage(message.replace(linearInputMatch[0], "").trim());
+              }
+            }}
+            onInsertToChat={(text) => {
+              setMessage(prev => (prev ? `${prev} ${text}` : text));
+              setActiveLinearQuery(null);
             }}
           />
         </div>

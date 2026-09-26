@@ -4,7 +4,7 @@ import { useAppStore } from "@/store/app-store";
 import { 
   X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon,
   GitBranch, Link2, Bell, AlertTriangle, Check, Search, Radio, Sliders, Eye, Lock,
-  History, Copy, RefreshCw, ChevronRight, Hash, Sparkles
+  History, Copy, RefreshCw, ChevronRight, Hash, Sparkles, Layers, ExternalLink, Activity
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
@@ -24,7 +24,16 @@ export function ServerSettingsModal() {
     updateRole, 
     deleteRole, 
     assignRole,
-    githubRepos
+    githubRepos,
+    linearIntegration,
+    linearSyncLogs,
+    isLinearSyncing,
+    fetchLinearIntegration,
+    fetchLinearLogs,
+    syncLinearKanban,
+    retryLinearSync,
+    disconnectLinear,
+    connectLinearApiKey
   } = useAppStore();
 
   const activeServer = servers.find((s) => s.id === activeServerId);
@@ -65,6 +74,12 @@ export function ServerSettingsModal() {
   const [createdWebhookUrl, setCreatedWebhookUrl] = useState<string | null>(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
+  // Linear integration state
+  const [linearApiKeyInput, setLinearApiKeyInput] = useState("");
+  const [isConnectingLinearKey, setIsConnectingLinearKey] = useState(false);
+  const [linearKeyError, setLinearKeyError] = useState<string | null>(null);
+  const [linearSyncSuccess, setLinearSyncSuccess] = useState<string | null>(null);
+
   useEffect(() => {
     if (activeServer) {
       setName(activeServer.name || "");
@@ -76,8 +91,23 @@ export function ServerSettingsModal() {
       if (activeServer.roles && activeServer.roles.length > 0 && !selectedRole) {
         setSelectedRole(activeServer.roles[0].id);
       }
+      if (activeServerId) {
+        fetchLinearIntegration(activeServerId);
+        fetchLinearLogs(activeServerId);
+      }
     }
-  }, [activeServer]);
+  }, [activeServer, activeServerId, fetchLinearIntegration, fetchLinearLogs]);
+
+  useEffect(() => {
+    function handleOAuthMsg(event: MessageEvent) {
+      if (event.data?.type === "LINEAR_AUTH_SUCCESS" && activeServerId) {
+        fetchLinearIntegration(activeServerId);
+        fetchLinearLogs(activeServerId);
+      }
+    }
+    window.addEventListener("message", handleOAuthMsg);
+    return () => window.removeEventListener("message", handleOAuthMsg);
+  }, [activeServerId, fetchLinearIntegration, fetchLinearLogs]);
 
   if (!isServerSettingsOpen || !activeServer) return null;
 
@@ -628,12 +658,252 @@ export function ServerSettingsModal() {
               </div>
             )}
 
-            {/* ─────────────────── TAB: GITHUB & WEBHOOKS ─────────────────── */}
+            {/* ─────────────────── TAB: LINEAR, GITHUB & WEBHOOKS ─────────────────── */}
             {activeTab === "integrations" && (
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
                 <div>
-                  <h3 className="text-xl font-bold text-foreground">GitHub & Webhook Integrations</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Manage connected GitHub repositories and outgoing channel webhooks.</p>
+                  <h3 className="text-xl font-bold text-foreground">Linear, GitHub & Webhook Integrations</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Manage 2-way Linear issue synchronization, push/pull error diagnostics, and GitHub repositories.</p>
+                </div>
+
+                {/* LINEAR INTEGRATION & DIAGNOSTICS */}
+                <div className="p-4 rounded-2xl border border-[#5E6AD2]/30 bg-[#5E6AD2]/5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#5E6AD2] flex items-center justify-center text-white shadow-sm">
+                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                          <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+                          <path d="M12 4a8 8 0 1 0 8 8 8 8 0 0 0-8-8zm0 14a6 6 0 1 1 6-6 6 6 0 0 1-6 6z" opacity=".3" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-foreground">Linear Workspace & 2-Way Sync</h4>
+                          {linearIntegration?.connected && (
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              linearIntegration.syncStatus === "error" || linearIntegration.lastSyncError
+                                ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            }`}>
+                              {linearIntegration.syncStatus === "error" || linearIntegration.lastSyncError ? "Push/Pull Error" : "Connected & Synced"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Direct OAuth 2.0 integration &bull; 2-way Kanban syncing &bull; Chat command <code className="text-[#5E6AD2] font-mono">*l</code>
+                        </p>
+                      </div>
+                    </div>
+
+                    {linearIntegration?.connected && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={async () => {
+                            if (!activeServerId) return;
+                            setLinearSyncSuccess(null);
+                            const res = await syncLinearKanban(activeServerId, "both");
+                            if (res.success) {
+                              setLinearSyncSuccess(`Synced: ${res.pulledCount} pulled, ${res.pushedCount} pushed`);
+                              setTimeout(() => setLinearSyncSuccess(null), 4000);
+                            }
+                          }}
+                          disabled={isLinearSyncing}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5E6AD2] text-white hover:bg-[#5E6AD2]/90 transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isLinearSyncing ? "animate-spin" : ""}`} />
+                          {isLinearSyncing ? "Syncing..." : "2-Way Sync"}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (!activeServerId) return;
+                            if (confirm("Disconnect Linear from this server?")) {
+                              await disconnectLinear(activeServerId);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 border border-rose-500/20 transition-colors"
+                        >
+                          Disconnect
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {linearSyncSuccess && (
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
+                      <Check className="w-4 h-4" />
+                      {linearSyncSuccess}
+                    </div>
+                  )}
+
+                  {!linearIntegration?.connected ? (
+                    <div className="space-y-4 pt-2">
+                      <div className="p-4 rounded-xl border border-border bg-card text-center space-y-3">
+                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                          Connect Linear to automatically synchronize tickets with your Flub Kanban board, report push/pull diagnostics, and create issues directly inside discussion rooms.
+                        </p>
+                        <button
+                          onClick={() => {
+                            const clientId = "e76e4d00527176c63f9080c03587f434";
+                            const redirectUri = window.location.origin + "/linear-callback";
+                            const authUrl = `https://linear.app/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(
+                              redirectUri
+                            )}&response_type=code&scope=read,write,issues:create,comments:create&state=${encodeURIComponent(
+                              activeServerId || "default"
+                            )}&actor=application`;
+                            const width = 600, height = 700;
+                            const left = window.screen.width / 2 - width / 2;
+                            const top = window.screen.height / 2 - height / 2;
+                            window.open(authUrl, "Linear OAuth", `width=${width},height=${height},top=${top},left=${left}`);
+                          }}
+                          className="px-5 py-2.5 rounded-xl bg-[#5E6AD2] hover:bg-[#5E6AD2]/90 text-white font-semibold text-xs transition-all shadow-md inline-flex items-center gap-2"
+                        >
+                          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                            <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+                          </svg>
+                          Authorize Linear Workspace (OAuth)
+                        </button>
+                      </div>
+
+                      {/* API Key Fallback */}
+                      <div className="pt-2 border-t border-border/50">
+                        <div className="text-[11px] font-semibold text-muted-foreground mb-2">Or connect via Personal API Key:</div>
+                        <div className="flex gap-2">
+                          <input
+                            type="password"
+                            placeholder="lin_api_..."
+                            value={linearApiKeyInput}
+                            onChange={(e) => setLinearApiKeyInput(e.target.value)}
+                            className="flex-1 bg-card border border-border px-3 py-1.5 rounded-xl text-xs font-mono text-foreground focus:outline-none focus:border-[#5E6AD2]"
+                          />
+                          <button
+                            onClick={async () => {
+                              if (!linearApiKeyInput.trim() || !activeServerId) return;
+                              setIsConnectingLinearKey(true);
+                              setLinearKeyError(null);
+                              try {
+                                const ok = await connectLinearApiKey(activeServerId, linearApiKeyInput.trim());
+                                if (ok) setLinearApiKeyInput("");
+                                else setLinearKeyError("Failed to connect with provided key");
+                              } catch (err: any) {
+                                setLinearKeyError(err.message || "Connection error");
+                              } finally {
+                                setIsConnectingLinearKey(false);
+                              }
+                            }}
+                            disabled={isConnectingLinearKey || !linearApiKeyInput.trim()}
+                            className="px-4 py-1.5 rounded-xl bg-secondary text-secondary-foreground text-xs font-medium hover:bg-secondary/80 transition-colors disabled:opacity-50"
+                          >
+                            {isConnectingLinearKey ? "Verifying..." : "Connect Key"}
+                          </button>
+                        </div>
+                        {linearKeyError && (
+                          <p className="text-[10px] text-rose-400 mt-1">{linearKeyError}</p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4 pt-1">
+                      {/* Workspace metadata */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="p-3 rounded-xl border border-border bg-card">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Workspace</div>
+                          <div className="font-bold text-xs text-foreground mt-0.5 truncate">{linearIntegration.workspaceName}</div>
+                          {linearIntegration.workspaceUrl && (
+                            <a href={linearIntegration.workspaceUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#5E6AD2] hover:underline flex items-center gap-1 mt-1">
+                              View in Linear <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+
+                        <div className="p-3 rounded-xl border border-border bg-card">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Active Team</div>
+                          <div className="font-bold text-xs text-foreground mt-0.5 flex items-center gap-1.5">
+                            <span>{linearIntegration.teamName || "Primary Team"}</span>
+                            {linearIntegration.teamKey && (
+                              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-[#5E6AD2]/10 text-[#5E6AD2]">
+                                {linearIntegration.teamKey}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground mt-1">
+                            {linearIntegration.states?.length || 0} workflow states
+                          </div>
+                        </div>
+
+                        <div className="p-3 rounded-xl border border-border bg-card">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Sync Health</div>
+                          <div className="font-bold text-xs text-foreground mt-0.5 flex items-center gap-1.5">
+                            <span className={`w-2 h-2 rounded-full ${linearIntegration.syncStatus === "error" ? "bg-rose-500 animate-pulse" : "bg-emerald-400"}`} />
+                            <span className="capitalize">{linearIntegration.syncStatus || "Healthy"}</span>
+                          </div>
+                          <div className="text-[10px] text-muted-foreground mt-1">
+                            {linearIntegration.lastSyncAt ? new Date(linearIntegration.lastSyncAt).toLocaleTimeString() : "Never"}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Push/Pull Diagnostics Table */}
+                      <div className="space-y-2 pt-2 border-t border-border">
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                            <Activity className="w-3.5 h-3.5 text-[#5E6AD2]" />
+                            Push & Pull Error Diagnostics
+                          </h5>
+                          <button
+                            onClick={async () => {
+                              if (!activeServerId) return;
+                              await retryLinearSync(activeServerId);
+                            }}
+                            className="px-2 py-1 text-[10px] font-semibold rounded-lg bg-card border border-border hover:bg-muted text-foreground transition-colors flex items-center gap-1"
+                          >
+                            <RefreshCw className="w-2.5 h-2.5" />
+                            Retry Failed Sync
+                          </button>
+                        </div>
+
+                        {linearIntegration.lastSyncError && (
+                          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs space-y-1">
+                            <div className="font-bold flex items-center gap-1 text-rose-400">
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              Active Sync Alert
+                            </div>
+                            <div className="font-mono text-[10px] break-all">{linearIntegration.lastSyncError}</div>
+                          </div>
+                        )}
+
+                        <div className="max-h-48 overflow-y-auto space-y-1 pr-1 font-mono text-[10px]">
+                          {linearSyncLogs.length === 0 ? (
+                            <div className="p-4 text-center text-muted-foreground font-sans text-xs border border-dashed border-border rounded-xl">
+                              No push/pull errors recorded. Sync pipeline operating smoothly.
+                            </div>
+                          ) : (
+                            linearSyncLogs.map((log) => (
+                              <div
+                                key={log.id}
+                                className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${
+                                  log.status === "error"
+                                    ? "bg-rose-500/5 border-rose-500/20 text-rose-300"
+                                    : log.status === "warning"
+                                    ? "bg-amber-500/5 border-amber-500/20 text-amber-300"
+                                    : "bg-card border-border text-foreground"
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="uppercase font-bold tracking-wider px-1 py-0.2 rounded bg-muted/60 text-muted-foreground text-[9px] shrink-0">
+                                    {log.action}
+                                  </span>
+                                  <span className="truncate font-sans font-medium text-xs">{log.message}</span>
+                                </div>
+                                <span className="text-muted-foreground shrink-0 text-[9px]">
+                                  {new Date(log.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Connected GitHub Repositories */}

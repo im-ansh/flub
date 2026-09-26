@@ -1936,6 +1936,914 @@ app.patch("/api/users/:userId", async (c) => {
   return c.json({ success: true });
 });
 
+
+// ==========================================
+// LINEAR INTEGRATION & 2-WAY SYNC APIS
+// ==========================================
+const LINEAR_CLIENT_ID = "e76e4d00527176c63f9080c03587f434";
+const LINEAR_CLIENT_SECRET = "48fcfb4d4d72791758747d1c760c571c";
+const LINEAR_GRAPHQL_URL = "https://api.linear.app/graphql";
+
+async function queryLinearGraphQL(token: string, query: string, variables: any = {}) {
+  const cleanToken = token.trim();
+  const authHeader = cleanToken.toLowerCase().startsWith("bearer ") ? cleanToken : `Bearer ${cleanToken}`;
+  const res = await fetch(LINEAR_GRAPHQL_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": authHeader,
+      "User-Agent": "Flub-Linear-Integration"
+    },
+    body: JSON.stringify({ query, variables })
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Linear API HTTP ${res.status}: ${text}`);
+  }
+
+  const json: any = await res.json();
+  if (json.errors && json.errors.length > 0) {
+    throw new Error(json.errors.map((e: any) => e.message).join(", "));
+  }
+  return json.data;
+}
+
+async function logLinearAction(db: any, serverId: string, action: string, status: string, message: string, errorDetails?: string) {
+  try {
+    const id = crypto.randomUUID();
+    await db.prepare(
+      "INSERT INTO linear_sync_logs (id, server_id, action, status, message, error_details) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(id, serverId, action, status, message, errorDetails || null).run();
+  } catch (err) {
+    console.error("Failed to write linear log:", err);
+  }
+}
+
+// 1. Get Linear OAuth Authorization URL
+app.get("/api/linear/auth-url", async (c) => {
+  const serverId = c.req.query("serverId") || "default";
+  const redirectUri = c.req.query("redirectUri") || "";
+  const clientId = LINEAR_CLIENT_ID;
+
+  const url = `https://linear.app/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(
+    redirectUri
+  )}&response_type=code&scope=read,write,issues:create,comments:create&state=${encodeURIComponent(serverId)}&actor=application`;
+
+  return c.json({ url, clientId });
+});
+
+// 2. Exchange OAuth Code for Access Token
+app.post("/api/servers/:serverId/linear/oauth", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { code, redirectUri, userId } = body;
+
+  if (!code) {
+    return c.json({ error: "Authorization code is required" }, 400);
+  }
+
+  try {
+    const tokenParams = new URLSearchParams();
+    tokenParams.append("grant_type", "authorization_code");
+    tokenParams.append("client_id", LINEAR_CLIENT_ID);
+    tokenParams.append("client_secret", LINEAR_CLIENT_SECRET);
+    tokenParams.append("redirect_uri", redirectUri);
+    tokenParams.append("code", code);
+
+    const tokenRes = await fetch("https://api.linear.app/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: tokenParams.toString()
+    });
+
+    const tokenData: any = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      const errMsg = tokenData.error_description || tokenData.error || "Failed to exchange OAuth token with Linear";
+      await logLinearAction(c.env.DB, serverId, "oauth_connect", "error", "OAuth exchange failed", errMsg);
+      return c.json({ error: errMsg, details: tokenData }, 400);
+    }
+
+    const accessToken = tokenData.access_token;
+
+    // Fetch Viewer & Teams from Linear GraphQL
+    const profileQuery = `
+      query ViewerAndTeams {
+        viewer {
+          id
+          name
+          email
+          organization {
+            id
+            name
+            urlKey
+            logoUrl
+          }
+        }
+        teams {
+          nodes {
+            id
+            name
+            key
+            description
+            states {
+              nodes {
+                id
+                name
+                type
+                color
+                position
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    const profileData = await queryLinearGraphQL(accessToken, profileQuery);
+    const org = profileData?.viewer?.organization;
+    const teams = profileData?.teams?.nodes || [];
+    const primaryTeam = teams[0] || null;
+
+    const id = crypto.randomUUID();
+    const workspaceId = org?.id || null;
+    const workspaceName = org?.name || "Linear Workspace";
+    const workspaceKey = org?.urlKey || null;
+    const workspaceUrl = org?.urlKey ? `https://linear.app/${org.urlKey}` : "https://linear.app";
+    const teamId = primaryTeam?.id || null;
+    const teamName = primaryTeam?.name || null;
+    const teamKey = primaryTeam?.key || null;
+
+    // Save or replace integration for this server
+    await c.env.DB.prepare(`
+      INSERT INTO linear_integrations (
+        id, server_id, access_token, workspace_id, workspace_name, workspace_key, workspace_url,
+        team_id, team_name, team_key, sync_status, created_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "synced", ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(server_id) DO UPDATE SET
+        access_token = excluded.access_token,
+        workspace_id = excluded.workspace_id,
+        workspace_name = excluded.workspace_name,
+        workspace_key = excluded.workspace_key,
+        workspace_url = excluded.workspace_url,
+        team_id = excluded.team_id,
+        team_name = excluded.team_name,
+        team_key = excluded.team_key,
+        sync_status = "synced",
+        last_sync_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(
+      id, serverId, accessToken, workspaceId, workspaceName, workspaceKey, workspaceUrl,
+      teamId, teamName, teamKey, userId || "owner"
+    ).run();
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "connect",
+      "success",
+      `Connected to Linear workspace: ${workspaceName} (${teamKey ? `Team ${teamKey}` : "No team"})`
+    );
+
+    return c.json({
+      success: true,
+      workspace: {
+        id: workspaceId,
+        name: workspaceName,
+        urlKey: workspaceKey,
+        url: workspaceUrl
+      },
+      team: primaryTeam,
+      teams
+    });
+  } catch (err: any) {
+    console.error("Linear OAuth error:", err);
+    await logLinearAction(c.env.DB, serverId, "oauth_connect", "error", "Linear connection failed", err.message);
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 3. Connect via API Key / Personal Access Token
+app.post("/api/servers/:serverId/linear/api-key", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { apiKey, teamId: requestedTeamId, userId } = body;
+
+  if (!apiKey || !apiKey.trim()) {
+    return c.json({ error: "Linear API key is required" }, 400);
+  }
+
+  const cleanKey = apiKey.trim();
+
+  try {
+    const profileQuery = `
+      query ViewerAndTeams {
+        viewer {
+          id
+          name
+          email
+          organization {
+            id
+            name
+            urlKey
+            logoUrl
+          }
+        }
+        teams {
+          nodes {
+            id
+            name
+            key
+            description
+            states {
+              nodes {
+                id
+                name
+                type
+                color
+                position
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    const profileData = await queryLinearGraphQL(cleanKey, profileQuery);
+    const org = profileData?.viewer?.organization;
+    const teams = profileData?.teams?.nodes || [];
+    const selectedTeam = requestedTeamId 
+      ? teams.find((t: any) => t.id === requestedTeamId) || teams[0] 
+      : teams[0];
+
+    const id = crypto.randomUUID();
+    const workspaceId = org?.id || null;
+    const workspaceName = org?.name || "Linear Workspace";
+    const workspaceKey = org?.urlKey || null;
+    const workspaceUrl = org?.urlKey ? `https://linear.app/${org.urlKey}` : "https://linear.app";
+    const teamId = selectedTeam?.id || null;
+    const teamName = selectedTeam?.name || null;
+    const teamKey = selectedTeam?.key || null;
+
+    await c.env.DB.prepare(`
+      INSERT INTO linear_integrations (
+        id, server_id, access_token, workspace_id, workspace_name, workspace_key, workspace_url,
+        team_id, team_name, team_key, sync_status, created_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "synced", ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(server_id) DO UPDATE SET
+        access_token = excluded.access_token,
+        workspace_id = excluded.workspace_id,
+        workspace_name = excluded.workspace_name,
+        workspace_key = excluded.workspace_key,
+        workspace_url = excluded.workspace_url,
+        team_id = excluded.team_id,
+        team_name = excluded.team_name,
+        team_key = excluded.team_key,
+        sync_status = "synced",
+        last_sync_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(
+      id, serverId, cleanKey, workspaceId, workspaceName, workspaceKey, workspaceUrl,
+      teamId, teamName, teamKey, userId || "owner"
+    ).run();
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "connect",
+      "success",
+      `Connected via API Key: ${workspaceName} (${teamKey ? `Team ${teamKey}` : "No team"})`
+    );
+
+    return c.json({
+      success: true,
+      workspace: { id: workspaceId, name: workspaceName, urlKey: workspaceKey, url: workspaceUrl },
+      team: selectedTeam,
+      teams
+    });
+  } catch (err: any) {
+    await logLinearAction(c.env.DB, serverId, "connect", "error", "API Key connection failed", err.message);
+    return c.json({ error: err.message }, 400);
+  }
+});
+
+// 4. Get Linear Integration Configuration & Live Status
+app.get("/api/servers/:serverId/linear/config", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    const integration: any = await c.env.DB.prepare(
+      "SELECT * FROM linear_integrations WHERE server_id = ?"
+    ).bind(serverId).first();
+
+    if (!integration) {
+      return c.json({ connected: false });
+    }
+
+    let teams: any[] = [];
+    let states: any[] = [];
+    let liveError: string | null = null;
+
+    try {
+      const teamsQuery = `
+        query TeamsWithStates {
+          teams {
+            nodes {
+              id
+              name
+              key
+              description
+              states {
+                nodes {
+                  id
+                  name
+                  type
+                  color
+                  position
+                }
+              }
+            }
+          }
+        }
+      `;
+      const data = await queryLinearGraphQL(integration.access_token, teamsQuery);
+      teams = data?.teams?.nodes || [];
+      const currentTeam = teams.find((t: any) => t.id === integration.team_id) || teams[0];
+      if (currentTeam?.states?.nodes) {
+        states = currentTeam.states.nodes;
+      }
+    } catch (err: any) {
+      liveError = err.message;
+    }
+
+    return c.json({
+      connected: true,
+      id: integration.id,
+      serverId: integration.server_id,
+      workspaceId: integration.workspace_id,
+      workspaceName: integration.workspace_name,
+      workspaceKey: integration.workspace_key,
+      workspaceUrl: integration.workspace_url,
+      teamId: integration.team_id,
+      teamName: integration.team_name,
+      teamKey: integration.team_key,
+      syncStatus: liveError ? "error" : integration.sync_status || "synced",
+      lastSyncError: liveError || integration.last_sync_error,
+      lastSyncAt: integration.last_sync_at,
+      createdAt: integration.created_at,
+      teams,
+      states
+    });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 5. Update Selected Linear Team
+app.patch("/api/servers/:serverId/linear/config", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { teamId, teamName, teamKey } = body;
+
+  try {
+    await c.env.DB.prepare(`
+      UPDATE linear_integrations 
+      SET team_id = ?, team_name = ?, team_key = ?, updated_at = CURRENT_TIMESTAMP 
+      WHERE server_id = ?
+    `).bind(teamId, teamName, teamKey, serverId).run();
+
+    await logLinearAction(c.env.DB, serverId, "config_update", "success", `Switched active team to ${teamName} (${teamKey})`);
+    return c.json({ success: true, teamId, teamName, teamKey });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 6. Disconnect Linear
+app.delete("/api/servers/:serverId/linear/disconnect", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    await c.env.DB.prepare("DELETE FROM linear_integrations WHERE server_id = ?").bind(serverId).run();
+    await logLinearAction(c.env.DB, serverId, "disconnect", "success", "Disconnected Linear integration");
+    return c.json({ success: true });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 7. Pull Issues from Linear (with Push/Pull Error Tracking)
+app.get("/api/servers/:serverId/linear/issues", async (c) => {
+  const serverId = c.req.param("serverId");
+  const limit = parseInt(c.req.query("limit") || "50", 10);
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM linear_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Linear not connected for this server" }, 404);
+  }
+
+  const teamId = integration.team_id;
+  const issuesQuery = `
+    query Issues($teamId: String, $first: Int) {
+      issues(
+        filter: ${teamId ? `{ team: { id: { eq: $teamId } } }` : `{}`}
+        first: $first
+        orderBy: updatedAt
+      ) {
+        nodes {
+          id
+          identifier
+          title
+          description
+          priority
+          priorityLabel
+          url
+          state {
+            id
+            name
+            type
+            color
+          }
+          assignee {
+            id
+            name
+            avatarUrl
+          }
+          createdAt
+          updatedAt
+        }
+      }
+    }
+  `;
+
+  try {
+    const data = await queryLinearGraphQL(integration.access_token, issuesQuery, {
+      teamId: teamId || undefined,
+      first: limit
+    });
+
+    const issues = data?.issues?.nodes || [];
+
+    // Update integration status to synced
+    await c.env.DB.prepare(`
+      UPDATE linear_integrations 
+      SET sync_status = "synced", last_sync_error = NULL, last_sync_at = CURRENT_TIMESTAMP 
+      WHERE server_id = ?
+    `).bind(serverId).run();
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "pull",
+      "success",
+      `Pulled ${issues.length} issue${issues.length === 1 ? "" : "s"} from Linear`
+    );
+
+    return c.json({ issues, count: issues.length });
+  } catch (err: any) {
+    const errMessage = err.message || "Failed to pull issues from Linear";
+    await c.env.DB.prepare(`
+      UPDATE linear_integrations 
+      SET sync_status = "error", last_sync_error = ?, last_sync_at = CURRENT_TIMESTAMP 
+      WHERE server_id = ?
+    `).bind(errMessage, serverId).run();
+
+    await logLinearAction(c.env.DB, serverId, "pull", "error", "Pull issues failed", errMessage);
+    return c.json({ error: errMessage, issues: [] }, 500);
+  }
+});
+
+// 8. Create Linear Issue (Push from Flub to Linear)
+app.post("/api/servers/:serverId/linear/issues", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { title, description, priority, stateId, teamId, taskId } = body;
+
+  if (!title || !title.trim()) {
+    return c.json({ error: "Title is required" }, 400);
+  }
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM linear_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Linear not connected for this server" }, 404);
+  }
+
+  const targetTeamId = teamId || integration.team_id;
+  if (!targetTeamId) {
+    const msg = "No target Linear team found for this issue";
+    await logLinearAction(c.env.DB, serverId, "push", "error", "Push issue failed: No target team", msg);
+    return c.json({ error: msg }, 400);
+  }
+
+  const mutation = `
+    mutation CreateIssue($input: IssueCreateInput!) {
+      issueCreate(input: $input) {
+        success
+        issue {
+          id
+          identifier
+          title
+          description
+          priority
+          priorityLabel
+          url
+          state {
+            id
+            name
+            type
+            color
+          }
+        }
+      }
+    }
+  `;
+
+  const input: any = {
+    title: title.trim(),
+    teamId: targetTeamId,
+    description: description ? description.trim() : undefined,
+    priority: typeof priority === "number" ? priority : 0
+  };
+  if (stateId) input.stateId = stateId;
+
+  try {
+    const data = await queryLinearGraphQL(integration.access_token, mutation, { input });
+    const result = data?.issueCreate;
+
+    if (!result?.success || !result?.issue) {
+      throw new Error("Linear issue creation returned unsuccessful response");
+    }
+
+    const createdIssue = result.issue;
+
+    // Link with local kanban task if taskId provided
+    if (taskId) {
+      await c.env.DB.prepare(`
+        UPDATE kanban_tasks 
+        SET linear_issue_id = ?, linear_identifier = ?, linear_url = ?, linear_priority = ? 
+        WHERE id = ?
+      `).bind(createdIssue.id, createdIssue.identifier, createdIssue.url, createdIssue.priority || 0, taskId).run().catch(() => {});
+    }
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "push",
+      "success",
+      `Pushed issue ${createdIssue.identifier}: "${createdIssue.title}" to Linear`
+    );
+
+    return c.json({ success: true, issue: createdIssue }, 201);
+  } catch (err: any) {
+    const errMessage = err.message || "Failed to create issue in Linear";
+    await c.env.DB.prepare(`
+      UPDATE linear_integrations 
+      SET last_sync_error = ? 
+      WHERE server_id = ?
+    `).bind(errMessage, serverId).run();
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "push",
+      "error",
+      `Push failed for issue "${title}": ${errMessage}`,
+      err.stack || errMessage
+    );
+    return c.json({ error: errMessage }, 500);
+  }
+});
+
+// 9. Update Issue State in Linear (2-Way Push when moved on Kanban)
+app.patch("/api/servers/:serverId/linear/issues/:issueId", async (c) => {
+  const serverId = c.req.param("serverId");
+  const issueId = c.req.param("issueId");
+  const body = await c.req.json();
+  const { stateId, priority } = body;
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM linear_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Linear not connected for this server" }, 404);
+  }
+
+  const mutation = `
+    mutation UpdateIssue($id: String!, $input: IssueUpdateInput!) {
+      issueUpdate(id: $id, input: $input) {
+        success
+        issue {
+          id
+          identifier
+          title
+          priority
+          priorityLabel
+          url
+          state {
+            id
+            name
+            type
+            color
+          }
+        }
+      }
+    }
+  `;
+
+  const input: any = {};
+  if (stateId) input.stateId = stateId;
+  if (typeof priority === "number") input.priority = priority;
+
+  try {
+    const data = await queryLinearGraphQL(integration.access_token, mutation, { id: issueId, input });
+    const result = data?.issueUpdate;
+
+    if (!result?.success) {
+      throw new Error("Linear issue update returned unsuccessful");
+    }
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "push",
+      "success",
+      `Updated Linear issue state: ${result.issue?.identifier}`
+    );
+
+    return c.json({ success: true, issue: result.issue });
+  } catch (err: any) {
+    const errMessage = err.message || "Failed to update Linear issue";
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "push",
+      "error",
+      `Push update failed for issue ${issueId}`,
+      errMessage
+    );
+    return c.json({ error: errMessage }, 500);
+  }
+});
+
+// 10. Full 2-Way Sync between Flub Kanban and Linear
+app.post("/api/servers/:serverId/linear/sync-kanban", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json().catch(() => ({}));
+  const direction = body.direction || "both"; // "both", "pull", "push"
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM linear_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Linear not connected for this server" }, 404);
+  }
+
+  let pulledCount = 0;
+  let pushedCount = 0;
+  const errors: string[] = [];
+
+  try {
+    // 1. Fetch team states to map between Kanban status and Linear state
+    const teamQuery = `
+      query TeamStates($teamId: String!) {
+        team(id: $teamId) {
+          id
+          name
+          states {
+            nodes {
+              id
+              name
+              type
+              color
+            }
+          }
+        }
+      }
+    `;
+    const teamData = await queryLinearGraphQL(integration.access_token, teamQuery, { teamId: integration.team_id });
+    const linearStates: any[] = teamData?.team?.states?.nodes || [];
+
+    // Helper map Linear type to Kanban status
+    const mapLinearTypeToStatus = (type: string): "todo" | "in_progress" | "review" | "done" => {
+      switch (type) {
+        case "started": return "in_progress";
+        case "completed": return "done";
+        case "canceled": return "done";
+        default: return "todo";
+      }
+    };
+
+    // Helper find Linear stateId from Kanban status
+    const findStateIdForStatus = (status: string): string | undefined => {
+      if (status === "done") {
+        return linearStates.find(s => s.type === "completed")?.id;
+      }
+      if (status === "in_progress" || status === "review") {
+        return linearStates.find(s => s.type === "started")?.id;
+      }
+      return linearStates.find(s => s.type === "unstarted" || s.type === "backlog")?.id;
+    };
+
+    // PULL: Pull Linear issues into Kanban
+    if (direction === "both" || direction === "pull") {
+      const issuesQuery = `
+        query PullIssues($teamId: String!) {
+          issues(
+            filter: { team: { id: { eq: $teamId } } }
+            first: 50
+            orderBy: updatedAt
+          ) {
+            nodes {
+              id
+              identifier
+              title
+              description
+              priority
+              url
+              state {
+                id
+                type
+                name
+              }
+            }
+          }
+        }
+      `;
+
+      try {
+        const issuesData = await queryLinearGraphQL(integration.access_token, issuesQuery, { teamId: integration.team_id });
+        const issues = issuesData?.issues?.nodes || [];
+
+        for (const issue of issues) {
+          const kanbanStatus = mapLinearTypeToStatus(issue.state?.type || "unstarted");
+          
+          // Check if already in kanban_tasks
+          const existing: any = await c.env.DB.prepare(
+            "SELECT id FROM kanban_tasks WHERE server_id = ? AND linear_issue_id = ?"
+          ).bind(serverId, issue.id).first();
+
+          if (existing) {
+            await c.env.DB.prepare(`
+              UPDATE kanban_tasks 
+              SET title = ?, description = ?, status = ?, linear_identifier = ?, linear_url = ?, linear_priority = ? 
+              WHERE id = ?
+            `).bind(
+              issue.title,
+              issue.description || "",
+              kanbanStatus,
+              issue.identifier,
+              issue.url,
+              issue.priority || 0,
+              existing.id
+            ).run();
+          } else {
+            const taskId = crypto.randomUUID();
+            await c.env.DB.prepare(`
+              INSERT INTO kanban_tasks (id, server_id, title, description, status, linear_issue_id, linear_identifier, linear_url, linear_priority)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).bind(
+              taskId,
+              serverId,
+              issue.title,
+              issue.description || "",
+              kanbanStatus,
+              issue.id,
+              issue.identifier,
+              issue.url,
+              issue.priority || 0
+            ).run();
+          }
+          pulledCount++;
+        }
+      } catch (pullErr: any) {
+        errors.push(`Pull error: ${pullErr.message}`);
+        await logLinearAction(c.env.DB, serverId, "pull", "error", "Pull sync error", pullErr.message);
+      }
+    }
+
+    // PUSH: Push unlinked local Kanban tasks to Linear
+    if (direction === "both" || direction === "push") {
+      const { results: localUnlinked } = await c.env.DB.prepare(`
+        SELECT * FROM kanban_tasks 
+        WHERE server_id = ? AND (linear_issue_id IS NULL OR linear_issue_id = "")
+        LIMIT 20
+      `).bind(serverId).all();
+
+      for (const task of (localUnlinked || [])) {
+        try {
+          const targetStateId = findStateIdForStatus((task as any).status);
+          const createMutation = `
+            mutation CreateTaskIssue($input: IssueCreateInput!) {
+              issueCreate(input: $input) {
+                success
+                issue {
+                  id
+                  identifier
+                  url
+                  priority
+                }
+              }
+            }
+          `;
+          const input: any = {
+            title: (task as any).title,
+            description: (task as any).description || "Synced from Flub Kanban",
+            teamId: integration.team_id,
+            priority: (task as any).linear_priority || 0
+          };
+          if (targetStateId) input.stateId = targetStateId;
+
+          const res = await queryLinearGraphQL(integration.access_token, createMutation, { input });
+          const newIssue = res?.issueCreate?.issue;
+          if (newIssue) {
+            await c.env.DB.prepare(`
+              UPDATE kanban_tasks 
+              SET linear_issue_id = ?, linear_identifier = ?, linear_url = ?, linear_priority = ? 
+              WHERE id = ?
+            `).bind(newIssue.id, newIssue.identifier, newIssue.url, newIssue.priority || 0, (task as any).id).run();
+            pushedCount++;
+          }
+        } catch (pushErr: any) {
+          errors.push(`Push error on "${(task as any).title}": ${pushErr.message}`);
+        }
+      }
+    }
+
+    const syncStatus = errors.length > 0 ? "error" : "synced";
+    const lastError = errors.length > 0 ? errors.join("; ") : null;
+
+    await c.env.DB.prepare(`
+      UPDATE linear_integrations 
+      SET sync_status = ?, last_sync_error = ?, last_sync_at = CURRENT_TIMESTAMP 
+      WHERE server_id = ?
+    `).bind(syncStatus, lastError, serverId).run();
+
+    await logLinearAction(
+      c.env.DB,
+      serverId,
+      "sync_kanban",
+      errors.length > 0 ? "warning" : "success",
+      `2-Way Sync completed: Pulled ${pulledCount} issue(s), Pushed ${pushedCount} task(s)${errors.length ? ` with ${errors.length} error(s)` : ""}`,
+      lastError || undefined
+    );
+
+    return c.json({
+      success: true,
+      pulledCount,
+      pushedCount,
+      errors,
+      syncStatus
+    });
+  } catch (err: any) {
+    await logLinearAction(c.env.DB, serverId, "sync_kanban", "error", "2-Way sync failed completely", err.message);
+    return c.json({ error: err.message, errors: [err.message] }, 500);
+  }
+});
+
+// 11. Get Linear Push/Pull Diagnostics & Error Logs
+app.get("/api/servers/:serverId/linear/logs", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    const { results: logs } = await c.env.DB.prepare(`
+      SELECT * FROM linear_sync_logs 
+      WHERE server_id = ? 
+      ORDER BY created_at DESC 
+      LIMIT 50
+    `).bind(serverId).all();
+
+    return c.json({ logs: logs || [] });
+  } catch (err: any) {
+    return c.json({ error: err.message, logs: [] }, 500);
+  }
+});
+
+// 12. Retry Linear Sync & Clear Errors
+app.post("/api/servers/:serverId/linear/retry-sync", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    await c.env.DB.prepare(`
+      UPDATE linear_integrations 
+      SET last_sync_error = NULL, sync_status = "synced" 
+      WHERE server_id = ?
+    `).bind(serverId).run();
+
+    await logLinearAction(c.env.DB, serverId, "retry_sync", "success", "Triggered manual sync retry");
+    return c.json({ success: true, message: "Sync retried and error states reset" });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
 export default app;
 
 

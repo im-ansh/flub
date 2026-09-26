@@ -11,6 +11,7 @@ import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
 import { LinkPreview } from "@/components/link-preview";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
+import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -74,9 +75,13 @@ export function ChatArea() {
   const [editContent, setEditContent] = useState("");
   const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
   const [activeGitHubString, setActiveGitHubString] = useState<string | null>(null);
+  const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
 
   const gitHubInputMatch = message.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
   const activeRepoString = activeGitHubString || (gitHubInputMatch ? gitHubInputMatch[1] : null);
+
+  const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
+  const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
   const { toggleReaction } = useAppStore();
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -447,6 +452,26 @@ export function ChatArea() {
                           }
                           return null;
                         })()}
+                        {(() => {
+                          const linMatch = msg.content.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
+                          if (linMatch) {
+                            return (
+                              <div className="mt-2">
+                                <button
+                                  onClick={() => setActiveLinearQuery(linMatch[1] || "")}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#5E6AD2]/10 border border-[#5E6AD2]/25 hover:border-[#5E6AD2]/50 text-[#5E6AD2] text-xs font-mono transition-all shadow-xs"
+                                >
+                                  <svg className="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+                                    <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+                                  </svg>
+                                  <span className="font-semibold">{linMatch[1] ? `Linear: ${linMatch[1]}` : "Linear Menu"}</span>
+                                  <span className="text-[10px] text-muted-foreground font-sans ml-1">View Issues</span>
+                                </button>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
                       </>
                     )}
                     {(() => {
@@ -572,6 +597,25 @@ export function ChatArea() {
         </div>
       )}
 
+      {/* Linear Action Menu Floating Above Input */}
+      {showLinearMenu && !isVoice && (
+        <div className="px-6 pb-2 flex justify-center">
+          <LinearActionMenu
+            query={activeLinearQuery || (linearInputMatch ? linearInputMatch[1] : "")}
+            onClose={() => {
+              setActiveLinearQuery(null);
+              if (linearInputMatch) {
+                setMessage(message.replace(linearInputMatch[0], "").trim());
+              }
+            }}
+            onInsertToChat={(text) => {
+              setMessage(prev => prev ? `${prev} ${text}` : text);
+              setActiveLinearQuery(null);
+            }}
+          />
+        </div>
+      )}
+
       {/* Input */}
       {!isVoice && (
         <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
@@ -606,6 +650,22 @@ export function ChatArea() {
             >
               <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (showLinearMenu) {
+                  setActiveLinearQuery(null);
+                } else {
+                  setMessage(prev => prev ? `${prev} *l` : "*l");
+                }
+              }}
+              className="p-2 text-muted-foreground hover:text-[#5E6AD2] rounded-lg transition-colors hover:bg-muted mb-0.5"
+              title="Access Linear Issues (*l)"
+            >
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
               </svg>
             </button>
 

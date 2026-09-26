@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
-import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink } from "lucide-react";
+import { LinearActionMenu } from "@/components/chat/linear-action-menu";
+import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink, AlertTriangle } from "lucide-react";
 
 const COLUMNS: { id: KanbanTask["status"], title: string, icon: any, color: string, badgeBg: string }[] = [
   { id: "todo", title: "To Do", icon: Circle, color: "text-zinc-400", badgeBg: "bg-zinc-800 text-zinc-300" },
@@ -42,7 +43,13 @@ export function KanbanBoard() {
     githubRepos,
     fetchGitHubRepos,
     createGitHubRepo,
-    deleteGitHubRepo
+    deleteGitHubRepo,
+    linearIntegration,
+    linearIssues,
+    isLinearSyncing,
+    fetchLinearIntegration,
+    syncLinearKanban,
+    retryLinearSync
   } = useAppStore();
 
   const [activeGitHubModalRepo, setActiveGitHubModalRepo] = useState<string | null>(null);
@@ -51,6 +58,7 @@ export function KanbanBoard() {
   const [connectBranchInput, setConnectBranchInput] = useState("main");
   const [isSyncingIssues, setIsSyncingIssues] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [showLinearModal, setShowLinearModal] = useState(false);
 
   // Selected board scope: defaults to activeServerId, or first server, or personal
   const [selectedBoardId, setSelectedBoardId] = useState<string>(() => {
@@ -78,8 +86,9 @@ export function KanbanBoard() {
     if (selectedBoardId) {
       fetchKanbanTasks(selectedBoardId);
       fetchGitHubRepos(selectedBoardId);
+      fetchLinearIntegration(selectedBoardId);
     }
-  }, [selectedBoardId, fetchKanbanTasks, fetchGitHubRepos]);
+  }, [selectedBoardId, fetchKanbanTasks, fetchGitHubRepos, fetchLinearIntegration]);
 
   const currentServer = servers.find(s => s.id === selectedBoardId);
   const connectedRepo = githubRepos.find(r => 
@@ -99,6 +108,20 @@ export function KanbanBoard() {
     });
     setShowConnectRepo(false);
     setConnectRepoInput("");
+  };
+
+  const linearConnected = linearIntegration?.connected || !!linearIntegration?.workspaceName;
+  const hasLinearError = linearIntegration?.syncStatus === "error" || !!linearIntegration?.lastSyncError;
+
+  const handleSyncLinear = async () => {
+    setSyncStatus(null);
+    const result = await syncLinearKanban(selectedBoardId, "both");
+    if (result.success) {
+      setSyncStatus(`Synced with Linear: ${result.pulledCount} pulled, ${result.pushedCount} pushed!`);
+    } else {
+      setSyncStatus(`Linear sync finished with ${result.errors.length} issue(s)`);
+    }
+    setTimeout(() => setSyncStatus(null), 5000);
   };
 
   const handleSyncIssues = async () => {
@@ -243,6 +266,53 @@ export function KanbanBoard() {
 
         {/* Header Right Actions */}
         <div className="flex items-center gap-2">
+          {/* Linear Integration Buttons */}
+          {!linearConnected ? (
+            <button
+              onClick={() => setShowLinearModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-all shadow-xs"
+            >
+              <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+              </svg>
+              <span>Connect Linear</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setShowLinearModal(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-all shadow-xs"
+                title="Open Linear Menu & Issues"
+              >
+                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                  <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+                </svg>
+                <span className="font-semibold">{linearIntegration?.teamKey || "Linear"}</span>
+                <span className={`w-1.5 h-1.5 rounded-full ${hasLinearError ? "bg-rose-500 animate-pulse" : "bg-emerald-400"}`} />
+              </button>
+
+              <button
+                onClick={handleSyncLinear}
+                disabled={isLinearSyncing}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-colors disabled:opacity-50"
+                title="Bidirectional 2-way sync with Linear"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLinearSyncing ? "animate-spin text-[#5E6AD2]" : ""}`} />
+                <span className="hidden sm:inline">2-Way Sync</span>
+              </button>
+
+              {hasLinearError && (
+                <button
+                  onClick={() => setShowLinearModal(true)}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors animate-pulse"
+                  title="Linear Push/Pull Error detected - click to view diagnostics"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Push/Pull Error</span>
+                </button>
+              )}
+            </div>
+          )}
           {!connectedRepo ? (
             <button
               onClick={() => setShowConnectRepo(true)}
@@ -393,6 +463,20 @@ export function KanbanBoard() {
         </div>
       )}
 
+      {/* Linear Action Menu Modal Overlay */}
+      {showLinearModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onClick={() => setShowLinearModal(false)}>
+          <div className="w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
+            <LinearActionMenu
+              onClose={() => setShowLinearModal(false)}
+              onInsertToChat={(text) => {
+                setShowLinearModal(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Main Board View */}
       <ScrollArea className="flex-1">
         <div className="p-6 h-full min-h-[calc(100vh-3.5rem)] flex items-start gap-5 overflow-x-auto">
@@ -507,6 +591,31 @@ export function KanbanBoard() {
                               <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed line-clamp-2">
                                 {task.description}
                               </p>
+                            )}
+                            {task.linear_identifier && (
+                              <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                                <a
+                                  href={task.linear_url || "https://linear.app"}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#5E6AD2]/15 text-[#5E6AD2] border border-[#5E6AD2]/30 hover:bg-[#5E6AD2]/25 transition-colors"
+                                  title={`Open ${task.linear_identifier} in Linear`}
+                                >
+                                  <Layers className="w-2.5 h-2.5" />
+                                  {task.linear_identifier}
+                                </a>
+                                {typeof task.linear_priority === "number" && task.linear_priority > 0 && (
+                                  <span className={`text-[9px] px-1 py-0.2 rounded font-semibold ${
+                                    task.linear_priority === 1 ? "text-rose-400 bg-rose-500/10" :
+                                    task.linear_priority === 2 ? "text-amber-400 bg-amber-500/10" :
+                                    task.linear_priority === 3 ? "text-sky-400 bg-sky-500/10" :
+                                    "text-indigo-400 bg-indigo-500/10"
+                                  }`}>
+                                    {task.linear_priority === 1 ? "Urgent" : task.linear_priority === 2 ? "High" : task.linear_priority === 3 ? "Med" : "Low"}
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
                         </div>

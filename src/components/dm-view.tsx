@@ -8,6 +8,7 @@ import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
+import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -72,9 +73,13 @@ export function DMView() {
   const [editContent, setEditContent] = useState("");
   const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
   const [activeGitHubString, setActiveGitHubString] = useState<string | null>(null);
+  const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
 
   const gitHubInputMatch = message.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
   const activeRepoString = activeGitHubString || (gitHubInputMatch ? gitHubInputMatch[1] : null);
+
+  const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
+  const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
 
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -524,6 +529,25 @@ export function DMView() {
         </div>
       )}
 
+      {/* Linear Action Menu Floating Above Input */}
+      {showLinearMenu && (
+        <div className="px-6 pb-2 flex justify-center">
+          <LinearActionMenu
+            query={activeLinearQuery || (linearInputMatch ? linearInputMatch[1] : "")}
+            onClose={() => {
+              setActiveLinearQuery(null);
+              if (linearInputMatch) {
+                setMessage(message.replace(linearInputMatch[0], "").trim());
+              }
+            }}
+            onInsertToChat={(text) => {
+              setMessage(prev => prev ? `${prev} ${text}` : text);
+              setActiveLinearQuery(null);
+            }}
+          />
+        </div>
+      )}
+
       {/* Input Area (Unified Reference Design) */}
       <div className="p-3 md:p-4 bg-background border-t border-border shrink-0">
         <MessageInputBubble
@@ -533,6 +557,8 @@ export function DMView() {
           onCancelReply={() => setReplyingTo(null)}
           disabled={uploading}
           isDM={true}
+          onTriggerGitHub={() => setMessage(prev => prev ? `${prev} *g` : "*g")}
+          onTriggerLinear={() => setActiveLinearQuery("")}
         />
       </div>
       
