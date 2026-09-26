@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { 
   Plus, Smile, Send, Image as ImageIcon, Calculator, GitBranch, 
-  Code, Bot, Sparkles, X, ChevronUp, LayoutGrid, Check, Reply, MessageSquare, Layers
+  Code, Bot, Sparkles, X, ChevronUp, LayoutGrid, Check, Reply, MessageSquare, Layers, FileText
 } from "lucide-react";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { LatexModal } from "@/components/chat/latex-modal";
@@ -16,6 +16,7 @@ interface MessageInputBubbleProps {
   disabled?: boolean;
   onTriggerGitHub?: () => void;
   onTriggerLinear?: () => void;
+  onTriggerNotion?: () => void;
   isDM?: boolean;
 }
 
@@ -27,6 +28,7 @@ export function MessageInputBubble({
   disabled = false,
   onTriggerGitHub,
   onTriggerLinear,
+  onTriggerNotion,
   isDM = false,
 }: MessageInputBubbleProps) {
   const [message, setMessage] = useState("");
@@ -262,6 +264,21 @@ export function MessageInputBubble({
           <button
             type="button"
             onClick={() => {
+              setMessage(prev => prev ? `*n` : "*n");
+              setIsBotMenuOpen(false);
+            }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-muted transition-colors text-left"
+          >
+            <FileText className="w-4 h-4 text-foreground" />
+            <div>
+              <div className="font-semibold">Notion Workspace Docs</div>
+              <div className="text-[10px] text-muted-foreground">Search pages & sync databases (*n)</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setMessage(prev => `@flub-ai ` + prev);
               setIsBotMenuOpen(false);
               inputRef.current?.focus();
@@ -335,6 +352,24 @@ export function MessageInputBubble({
             <div>
               <div className="font-semibold">Linear Integration & Sync</div>
               <div className="text-[10px] text-muted-foreground">Quick *l tickets, push/pull error logs</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (onTriggerNotion) onTriggerNotion();
+              else setMessage(prev => prev ? `${prev} *n` : "*n");
+              setIsAppsMenuOpen(false);
+            }}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-foreground hover:bg-muted transition-colors text-left"
+          >
+            <div className="w-7 h-7 rounded-lg bg-foreground/10 text-foreground flex items-center justify-center font-bold">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="font-semibold">Notion Workspace & Docs</div>
+              <div className="text-[10px] text-muted-foreground">Search pages, databases & Kanban sync (*n)</div>
             </div>
           </button>
 

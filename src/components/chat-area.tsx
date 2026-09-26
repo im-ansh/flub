@@ -12,6 +12,7 @@ import { RichText } from "@/components/rich-text";
 import { LinkPreview } from "@/components/link-preview";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 import { LinearActionMenu } from "@/components/chat/linear-action-menu";
+import { NotionActionMenu } from "@/components/chat/notion-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -82,6 +83,9 @@ export function ChatArea() {
 
   const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
   const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
+  const [activeNotionQuery, setActiveNotionQuery] = useState<string | null>(null);
+  const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
+  const showNotionMenu = activeNotionQuery !== null || notionInputMatch !== null;
   const { toggleReaction } = useAppStore();
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -472,6 +476,26 @@ export function ChatArea() {
                           }
                           return null;
                         })()}
+                        {(() => {
+                          const notMatch = msg.content.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
+                          if (notMatch) {
+                            return (
+                              <div className="mt-2">
+                                <button
+                                  onClick={() => setActiveNotionQuery(notMatch[1] || "")}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-foreground/10 border border-border hover:border-foreground/30 text-foreground text-xs font-mono transition-all shadow-xs"
+                                >
+                                  <svg className="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
+                                    <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
+                                  </svg>
+                                  <span className="font-semibold">{notMatch[1] ? `Notion: ${notMatch[1]}` : "Notion Docs"}</span>
+                                  <span className="text-[10px] text-muted-foreground font-sans ml-1">Search Pages</span>
+                                </button>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
                       </>
                     )}
                     {(() => {
@@ -616,6 +640,25 @@ export function ChatArea() {
         </div>
       )}
 
+      {/* Notion Action Menu Floating Above Input */}
+      {showNotionMenu && !isVoice && (
+        <div className="px-6 pb-2 flex justify-center">
+          <NotionActionMenu
+            query={activeNotionQuery || (notionInputMatch ? notionInputMatch[1] : "")}
+            onClose={() => {
+              setActiveNotionQuery(null);
+              if (notionInputMatch) {
+                setMessage(message.replace(notionInputMatch[0], "").trim());
+              }
+            }}
+            onInsertToChat={(text) => {
+              setMessage(prev => prev ? `${prev} ${text}` : text);
+              setActiveNotionQuery(null);
+            }}
+          />
+        </div>
+      )}
+
       {/* Input */}
       {!isVoice && (
         <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
@@ -666,6 +709,22 @@ export function ChatArea() {
             >
               <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                 <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (showNotionMenu) {
+                  setActiveNotionQuery(null);
+                } else {
+                  setMessage(prev => prev ? `${prev} *n` : "*n");
+                }
+              }}
+              className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5"
+              title="Access Notion Pages (*n)"
+            >
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
               </svg>
             </button>
 

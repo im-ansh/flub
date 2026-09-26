@@ -9,6 +9,7 @@ import { RichText } from "@/components/rich-text";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 import { LinearActionMenu } from "@/components/chat/linear-action-menu";
+import { NotionActionMenu } from "@/components/chat/notion-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -80,6 +81,10 @@ export function DMView() {
 
   const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
   const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
+
+  const [activeNotionQuery, setActiveNotionQuery] = useState<string | null>(null);
+  const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
+  const showNotionMenu = activeNotionQuery !== null || notionInputMatch !== null;
 
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -548,6 +553,25 @@ export function DMView() {
         </div>
       )}
 
+      {/* Notion Action Menu Floating Above Input */}
+      {showNotionMenu && (
+        <div className="px-6 pb-2 flex justify-center">
+          <NotionActionMenu
+            query={activeNotionQuery || (notionInputMatch ? notionInputMatch[1] : "")}
+            onClose={() => {
+              setActiveNotionQuery(null);
+              if (notionInputMatch) {
+                setMessage(message.replace(notionInputMatch[0], "").trim());
+              }
+            }}
+            onInsertToChat={(text) => {
+              setMessage(prev => prev ? `${prev} ${text}` : text);
+              setActiveNotionQuery(null);
+            }}
+          />
+        </div>
+      )}
+
       {/* Input Area (Unified Reference Design) */}
       <div className="p-3 md:p-4 bg-background border-t border-border shrink-0">
         <MessageInputBubble
@@ -559,6 +583,7 @@ export function DMView() {
           isDM={true}
           onTriggerGitHub={() => setMessage(prev => prev ? `${prev} *g` : "*g")}
           onTriggerLinear={() => setActiveLinearQuery("")}
+          onTriggerNotion={() => setActiveNotionQuery("")}
         />
       </div>
       

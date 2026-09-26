@@ -4,7 +4,7 @@ import { useAppStore } from "@/store/app-store";
 import { 
   X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon,
   GitBranch, Link2, Bell, AlertTriangle, Check, Search, Radio, Sliders, Eye, Lock,
-  History, Copy, RefreshCw, ChevronRight, Hash, Sparkles, Layers, ExternalLink, Activity
+  History, Copy, RefreshCw, ChevronRight, Hash, Sparkles, Layers, ExternalLink, Activity, FileText, Database
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
@@ -33,7 +33,19 @@ export function ServerSettingsModal() {
     syncLinearKanban,
     retryLinearSync,
     disconnectLinear,
-    connectLinearApiKey
+    connectLinearApiKey,
+    notionIntegration,
+    notionDatabases,
+    notionSyncLogs,
+    isNotionSyncing,
+    fetchNotionIntegration,
+    fetchNotionDatabases,
+    fetchNotionLogs,
+    syncNotionKanban,
+    retryNotionSync,
+    disconnectNotion,
+    connectNotionApiKey,
+    updateNotionConfig
   } = useAppStore();
 
   const activeServer = servers.find((s) => s.id === activeServerId);
@@ -80,6 +92,10 @@ export function ServerSettingsModal() {
   const [linearKeyError, setLinearKeyError] = useState<string | null>(null);
   const [linearSyncSuccess, setLinearSyncSuccess] = useState<string | null>(null);
   const [copiedLinearWebhook, setCopiedLinearWebhook] = useState(false);
+  const [notionTokenInput, setNotionTokenInput] = useState("");
+  const [isConnectingNotionToken, setIsConnectingNotionToken] = useState(false);
+  const [notionTokenError, setNotionTokenError] = useState<string | null>(null);
+  const [notionSyncSuccess, setNotionSyncSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeServer) {
@@ -95,6 +111,8 @@ export function ServerSettingsModal() {
       if (activeServerId) {
         fetchLinearIntegration(activeServerId);
         fetchLinearLogs(activeServerId);
+        fetchNotionIntegration(activeServerId);
+        fetchNotionLogs(activeServerId);
       }
     }
   }, [activeServer, activeServerId, fetchLinearIntegration, fetchLinearLogs]);
@@ -104,6 +122,10 @@ export function ServerSettingsModal() {
       if (event.data?.type === "LINEAR_AUTH_SUCCESS" && activeServerId) {
         fetchLinearIntegration(activeServerId);
         fetchLinearLogs(activeServerId);
+      }
+      if (event.data?.type === "NOTION_AUTH_SUCCESS" && activeServerId) {
+        fetchNotionIntegration(activeServerId);
+        fetchNotionLogs(activeServerId);
       }
     }
     window.addEventListener("message", handleOAuthMsg);
@@ -928,6 +950,246 @@ export function ServerSettingsModal() {
                             {copiedLinearWebhook ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                             {copiedLinearWebhook ? "Copied" : "Copy"}
                           </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* NOTION INTEGRATION & 2-WAY SYNC */}
+                <div className="p-4 rounded-2xl border border-border bg-card space-y-4 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center font-bold shadow-sm">
+                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                          <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
+                        </svg>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-foreground">Notion Workspace & Kanban Sync</h4>
+                          {notionIntegration?.connected && (
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              notionIntegration.syncStatus === "error" || notionIntegration.lastSyncError
+                                ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            }`}>
+                              {notionIntegration.syncStatus === "error" || notionIntegration.lastSyncError ? "Sync Error" : "Connected & Synced"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Direct OAuth 2.0 &bull; Database Kanban 2-Way Sync &bull; Chat command <code className="text-foreground font-mono font-semibold">*n</code>
+                        </p>
+                      </div>
+                    </div>
+
+                    {notionIntegration?.connected && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={async () => {
+                            if (!activeServerId) return;
+                            setNotionSyncSuccess(null);
+                            const res = await syncNotionKanban(activeServerId, "both");
+                            if (res.success) {
+                              setNotionSyncSuccess(`Synced: ${res.pulledCount} pulled, ${res.pushedCount} pushed`);
+                              setTimeout(() => setNotionSyncSuccess(null), 4000);
+                            }
+                          }}
+                          disabled={isNotionSyncing}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground text-background hover:opacity-90 transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isNotionSyncing ? "animate-spin" : ""}`} />
+                          {isNotionSyncing ? "Syncing..." : "Notion Sync"}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (!activeServerId) return;
+                            if (confirm("Disconnect Notion from this server?")) {
+                              await disconnectNotion(activeServerId);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 border border-rose-500/20 transition-colors"
+                        >
+                          Disconnect
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {notionSyncSuccess && (
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
+                      <Check className="w-4 h-4" />
+                      {notionSyncSuccess}
+                    </div>
+                  )}
+
+                  {!notionIntegration?.connected ? (
+                    <div className="space-y-4 pt-2">
+                      <div className="p-4 rounded-xl border border-border bg-card text-center space-y-3">
+                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                          Connect your Notion workspace to search docs in chat, pull roadmaps and tasks into Kanban, and sync project cards both ways.
+                        </p>
+                        <button
+                          onClick={() => {
+                            // Seamless Cloudflare Worker route for Notion OAuth
+                            const authUrl = `${API_URL}/api/notion/authorize?serverId=${encodeURIComponent(
+                              activeServerId || "default"
+                            )}&returnTo=${encodeURIComponent(window.location.origin)}`;
+                            const width = 600, height = 700;
+                            const left = window.screen.width / 2 - width / 2;
+                            const top = window.screen.height / 2 - height / 2;
+                            window.open(authUrl, "Notion OAuth", `width=${width},height=${height},top=${top},left=${left}`);
+                          }}
+                          className="px-5 py-2.5 rounded-xl bg-foreground hover:opacity-90 text-background font-semibold text-xs transition-all shadow-md inline-flex items-center gap-2"
+                        >
+                          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                            <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
+                          </svg>
+                          Authorize Notion Workspace (OAuth)
+                        </button>
+                      </div>
+
+                      {/* Internal Token fallback */}
+                      <div className="pt-2 border-t border-border/50">
+                        <div className="text-[11px] font-semibold text-muted-foreground mb-2">Or connect via Internal Integration Token:</div>
+                        <div className="flex gap-2">
+                          <input
+                            type="password"
+                            placeholder="secret_... or ntn_..."
+                            value={notionTokenInput}
+                            onChange={(e) => setNotionTokenInput(e.target.value)}
+                            className="flex-1 bg-background border border-border px-3 py-1.5 rounded-xl text-xs font-mono text-foreground focus:outline-none focus:border-foreground"
+                          />
+                          <button
+                            onClick={async () => {
+                              if (!notionTokenInput.trim() || !activeServerId) return;
+                              setIsConnectingNotionToken(true);
+                              setNotionTokenError(null);
+                              try {
+                                const ok = await connectNotionApiKey(activeServerId, notionTokenInput.trim());
+                                if (ok) setNotionTokenInput("");
+                                else setNotionTokenError("Failed to connect with provided Notion token");
+                              } catch (err: any) {
+                                setNotionTokenError(err.message || "Connection error");
+                              } finally {
+                                setIsConnectingNotionToken(false);
+                              }
+                            }}
+                            disabled={isConnectingNotionToken || !notionTokenInput.trim()}
+                            className="px-4 py-1.5 rounded-xl bg-secondary text-secondary-foreground text-xs font-medium hover:bg-secondary/80 transition-colors disabled:opacity-50"
+                          >
+                            {isConnectingNotionToken ? "Verifying..." : "Connect Token"}
+                          </button>
+                        </div>
+                        {notionTokenError && (
+                          <p className="text-[10px] text-rose-400 mt-1">{notionTokenError}</p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4 pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="p-3 rounded-xl border border-border bg-card">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Workspace</div>
+                          <div className="font-bold text-xs text-foreground mt-0.5 truncate">{notionIntegration.workspaceName}</div>
+                          <div className="text-[10px] text-muted-foreground mt-1">Connected via OAuth</div>
+                        </div>
+
+                        <div className="p-3 rounded-xl border border-border bg-card">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Active Database</div>
+                          <div className="font-bold text-xs text-foreground mt-0.5 truncate">
+                            {notionIntegration.selectedDatabaseName || "None selected"}
+                          </div>
+                          {notionDatabases.length > 0 && (
+                            <select
+                              value={notionIntegration.selectedDatabaseId || ""}
+                              onChange={async (e) => {
+                                const selected = notionDatabases.find(d => d.id === e.target.value);
+                                if (selected && activeServerId) {
+                                  await updateNotionConfig(activeServerId, { databaseId: selected.id, databaseName: selected.title });
+                                }
+                              }}
+                              className="mt-1 text-[10px] bg-background border border-border rounded px-1.5 py-0.5 text-foreground w-full"
+                            >
+                              <option value="">Select Database...</option>
+                              {notionDatabases.map(db => (
+                                <option key={db.id} value={db.id}>{db.title}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+
+                        <div className="p-3 rounded-xl border border-border bg-card">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Sync Health</div>
+                          <div className="font-bold text-xs text-foreground mt-0.5 flex items-center gap-1.5">
+                            <span className={`w-2 h-2 rounded-full ${notionIntegration.syncStatus === "error" ? "bg-rose-500 animate-pulse" : "bg-emerald-400"}`} />
+                            <span className="capitalize">{notionIntegration.syncStatus || "Healthy"}</span>
+                          </div>
+                          <div className="text-[10px] text-muted-foreground mt-1">
+                            {notionIntegration.lastSyncAt ? new Date(notionIntegration.lastSyncAt).toLocaleTimeString() : "Never"}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Notion Diagnostics Logs */}
+                      <div className="space-y-2 pt-2 border-t border-border">
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                            <Activity className="w-3.5 h-3.5 text-primary" />
+                            Notion Sync Diagnostics
+                          </h5>
+                          <button
+                            onClick={async () => {
+                              if (!activeServerId) return;
+                              await retryNotionSync(activeServerId);
+                            }}
+                            className="px-2 py-1 text-[10px] font-semibold rounded-lg bg-card border border-border hover:bg-muted text-foreground transition-colors flex items-center gap-1"
+                          >
+                            <RefreshCw className="w-2.5 h-2.5" />
+                            Retry Sync
+                          </button>
+                        </div>
+
+                        {notionIntegration.lastSyncError && (
+                          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs space-y-1">
+                            <div className="font-bold flex items-center gap-1 text-rose-400">
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              Active Sync Alert
+                            </div>
+                            <div className="font-mono text-[10px] break-all">{notionIntegration.lastSyncError}</div>
+                          </div>
+                        )}
+
+                        <div className="max-h-40 overflow-y-auto space-y-1 pr-1 font-mono text-[10px]">
+                          {notionSyncLogs.length === 0 ? (
+                            <div className="p-3 text-center text-muted-foreground font-sans text-xs border border-dashed border-border rounded-xl">
+                              No Notion sync errors recorded.
+                            </div>
+                          ) : (
+                            notionSyncLogs.map((log) => (
+                              <div
+                                key={log.id}
+                                className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${
+                                  log.status === "error"
+                                    ? "bg-rose-500/5 border-rose-500/20 text-rose-300"
+                                    : log.status === "warning"
+                                    ? "bg-amber-500/5 border-amber-500/20 text-amber-300"
+                                    : "bg-card border-border text-foreground"
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="uppercase font-bold tracking-wider px-1 py-0.2 rounded bg-muted/60 text-muted-foreground text-[9px] shrink-0">
+                                    {log.action}
+                                  </span>
+                                  <span className="truncate font-sans font-medium text-xs">{log.message}</span>
+                                </div>
+                                <span className="text-muted-foreground shrink-0 text-[9px]">
+                                  {new Date(log.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                </span>
+                              </div>
+                            ))
+                          )}
                         </div>
                       </div>
                     </div>

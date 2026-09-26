@@ -292,6 +292,47 @@ export interface LinearSyncLog {
   created_at: string;
 }
 
+export interface NotionDatabase {
+  id: string;
+  title: string;
+  url: string;
+  icon?: string | null;
+  lastEditedTime?: string;
+}
+
+export interface NotionPageItem {
+  id: string;
+  object: "page" | "database";
+  title: string;
+  url: string;
+  icon?: string | null;
+  lastEditedTime?: string;
+}
+
+export interface NotionIntegration {
+  id?: string;
+  serverId?: string;
+  connected: boolean;
+  workspaceId?: string;
+  workspaceName?: string;
+  workspaceIcon?: string;
+  selectedDatabaseId?: string;
+  selectedDatabaseName?: string;
+  syncStatus: "synced" | "syncing" | "error";
+  lastSyncError?: string | null;
+  lastSyncAt?: string | null;
+}
+
+export interface NotionSyncLog {
+  id: string;
+  server_id: string;
+  action: string;
+  status: "success" | "error" | "warning";
+  message: string;
+  error_details?: string;
+  created_at: string;
+}
+
 export interface KanbanTask {
   id: string;
   server_id: string;
@@ -303,6 +344,8 @@ export interface KanbanTask {
   linear_identifier?: string;
   linear_url?: string;
   linear_priority?: number;
+  notion_page_id?: string;
+  notion_page_url?: string;
 }
 
 interface AppState {
@@ -500,6 +543,22 @@ interface AppState {
   syncLinearKanban: (serverId: string, direction?: "both" | "pull" | "push") => Promise<{ success: boolean; pulledCount: number; pushedCount: number; errors: string[] }>;
   fetchLinearLogs: (serverId: string) => Promise<LinearSyncLog[]>;
   retryLinearSync: (serverId: string) => Promise<boolean>;
+
+  // Notion Integration
+  notionIntegration: NotionIntegration | null;
+  notionDatabases: NotionDatabase[];
+  notionPages: NotionPageItem[];
+  notionSyncLogs: NotionSyncLog[];
+  isNotionSyncing: boolean;
+  fetchNotionIntegration: (serverId: string) => Promise<void>;
+  connectNotionApiKey: (serverId: string, apiKey: string) => Promise<boolean>;
+  disconnectNotion: (serverId: string) => Promise<boolean>;
+  updateNotionConfig: (serverId: string, updates: { databaseId: string; databaseName: string }) => Promise<boolean>;
+  searchNotion: (serverId: string, query?: string) => Promise<NotionPageItem[]>;
+  fetchNotionDatabases: (serverId: string) => Promise<NotionDatabase[]>;
+  syncNotionKanban: (serverId: string, direction?: "both" | "pull" | "push", databaseId?: string) => Promise<{ success: boolean; pulledCount: number; pushedCount: number; errors: string[] }>;
+  fetchNotionLogs: (serverId: string) => Promise<NotionSyncLog[]>;
+  retryNotionSync: (serverId: string) => Promise<boolean>;
 
   // Discussion rooms actions
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
@@ -733,6 +792,11 @@ export const useAppStore = create<AppState>()(
   linearIssues: [],
   linearSyncLogs: [],
   isLinearSyncing: false,
+  notionIntegration: null,
+  notionDatabases: [],
+  notionPages: [],
+  notionSyncLogs: [],
+  isNotionSyncing: false,
   activeRoomId: null,
   roomMessages: {},
   roomWs: null,
@@ -2368,6 +2432,156 @@ export const useAppStore = create<AppState>()(
       }
     } catch (err) {
       console.error("retryLinearSync error:", err);
+    }
+    return false;
+  },
+
+  fetchNotionIntegration: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/config`);
+      if (res.ok) {
+        const data = await res.json();
+        set({ notionIntegration: data });
+        if (data.connected) {
+          get().fetchNotionDatabases(serverId);
+        }
+      } else {
+        set({ notionIntegration: { connected: false, syncStatus: "synced" } });
+      }
+    } catch (err) {
+      console.warn("fetchNotionIntegration error:", err);
+      set({ notionIntegration: { connected: false, syncStatus: "synced" } });
+    }
+  },
+
+  connectNotionApiKey: async (serverId: string, apiKey: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/api-key`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey })
+      });
+      if (res.ok) {
+        await get().fetchNotionIntegration(serverId);
+        await get().fetchNotionDatabases(serverId);
+        await get().fetchNotionLogs(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("connectNotionApiKey error:", err);
+    }
+    return false;
+  },
+
+  disconnectNotion: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/disconnect`, { method: "DELETE" });
+      if (res.ok) {
+        set({ notionIntegration: { connected: false, syncStatus: "synced" }, notionDatabases: [], notionPages: [], notionSyncLogs: [] });
+        return true;
+      }
+    } catch (err) {
+      console.error("disconnectNotion error:", err);
+    }
+    return false;
+  },
+
+  updateNotionConfig: async (serverId: string, updates: { databaseId: string; databaseName: string }) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/config`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+      if (res.ok) {
+        await get().fetchNotionIntegration(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("updateNotionConfig error:", err);
+    }
+    return false;
+  },
+
+  searchNotion: async (serverId: string, query = "") => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/search?query=${encodeURIComponent(query)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const items = data.items || [];
+        set({ notionPages: items });
+        return items;
+      }
+    } catch (err) {
+      console.warn("searchNotion error:", err);
+    }
+    return [];
+  },
+
+  fetchNotionDatabases: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/databases`);
+      if (res.ok) {
+        const data = await res.json();
+        const databases = data.databases || [];
+        set({ notionDatabases: databases });
+        return databases;
+      }
+    } catch (err) {
+      console.warn("fetchNotionDatabases error:", err);
+    }
+    return [];
+  },
+
+  syncNotionKanban: async (serverId: string, direction = "both", databaseId?: string) => {
+    set({ isNotionSyncing: true });
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/sync-kanban`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ direction, databaseId })
+      });
+      const data = await res.json();
+      await get().fetchKanbanTasks(serverId);
+      await get().fetchNotionLogs(serverId);
+      await get().fetchNotionIntegration(serverId);
+      set({ isNotionSyncing: false });
+      return {
+        success: res.ok,
+        pulledCount: data.pulledCount || 0,
+        pushedCount: data.pushedCount || 0,
+        errors: data.errors || []
+      };
+    } catch (err: any) {
+      set({ isNotionSyncing: false });
+      return { success: false, pulledCount: 0, pushedCount: 0, errors: [err.message] };
+    }
+  },
+
+  fetchNotionLogs: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/logs`);
+      if (res.ok) {
+        const data = await res.json();
+        const logs = data.logs || [];
+        set({ notionSyncLogs: logs });
+        return logs;
+      }
+    } catch (err) {
+      console.warn("fetchNotionLogs error:", err);
+    }
+    return [];
+  },
+
+  retryNotionSync: async (serverId: string) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/retry-sync`, { method: "POST" });
+      if (res.ok) {
+        await get().syncNotionKanban(serverId);
+        return true;
+      }
+    } catch (err) {
+      console.error("retryNotionSync error:", err);
     }
     return false;
   },

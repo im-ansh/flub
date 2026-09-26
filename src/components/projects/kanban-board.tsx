@@ -20,6 +20,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 import { LinearActionMenu } from "@/components/chat/linear-action-menu";
+import { NotionActionMenu } from "@/components/chat/notion-action-menu";
+import { FileText } from "lucide-react";
 import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink, AlertTriangle } from "lucide-react";
 
 const COLUMNS: { id: KanbanTask["status"], title: string, icon: any, color: string, badgeBg: string }[] = [
@@ -49,7 +51,11 @@ export function KanbanBoard() {
     isLinearSyncing,
     fetchLinearIntegration,
     syncLinearKanban,
-    retryLinearSync
+    retryLinearSync,
+    notionIntegration,
+    isNotionSyncing,
+    fetchNotionIntegration,
+    syncNotionKanban
   } = useAppStore();
 
   const [activeGitHubModalRepo, setActiveGitHubModalRepo] = useState<string | null>(null);
@@ -59,6 +65,7 @@ export function KanbanBoard() {
   const [isSyncingIssues, setIsSyncingIssues] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [showLinearModal, setShowLinearModal] = useState(false);
+  const [showNotionModal, setShowNotionModal] = useState(false);
 
   // Selected board scope: defaults to activeServerId, or first server, or personal
   const [selectedBoardId, setSelectedBoardId] = useState<string>(() => {
@@ -87,8 +94,9 @@ export function KanbanBoard() {
       fetchKanbanTasks(selectedBoardId);
       fetchGitHubRepos(selectedBoardId);
       fetchLinearIntegration(selectedBoardId);
+      fetchNotionIntegration(selectedBoardId);
     }
-  }, [selectedBoardId, fetchKanbanTasks, fetchGitHubRepos, fetchLinearIntegration]);
+  }, [selectedBoardId, fetchKanbanTasks, fetchGitHubRepos, fetchLinearIntegration, fetchNotionIntegration]);
 
   const currentServer = servers.find(s => s.id === selectedBoardId);
   const connectedRepo = githubRepos.find(r => 
@@ -112,6 +120,19 @@ export function KanbanBoard() {
 
   const linearConnected = linearIntegration?.connected || !!linearIntegration?.workspaceName;
   const hasLinearError = linearIntegration?.syncStatus === "error" || !!linearIntegration?.lastSyncError;
+
+  const notionConnected = notionIntegration?.connected || !!notionIntegration?.workspaceName;
+
+  const handleSyncNotion = async () => {
+    setSyncStatus(null);
+    const result = await syncNotionKanban(selectedBoardId, "both");
+    if (result.success) {
+      setSyncStatus(`Synced with Notion: ${result.pulledCount} pulled, ${result.pushedCount} pushed!`);
+    } else {
+      setSyncStatus(`Notion sync finished with ${result.errors.length} issue(s)`);
+    }
+    setTimeout(() => setSyncStatus(null), 5000);
+  };
 
   const handleSyncLinear = async () => {
     setSyncStatus(null);
@@ -313,6 +334,43 @@ export function KanbanBoard() {
               )}
             </div>
           )}
+
+          {/* Notion Integration Buttons */}
+          {!notionConnected ? (
+            <button
+              onClick={() => setShowNotionModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 text-foreground border border-border transition-all shadow-xs"
+            >
+              <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
+              </svg>
+              <span>Connect Notion</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setShowNotionModal(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-foreground/10 hover:bg-foreground/15 text-foreground border border-border transition-all shadow-xs"
+                title="Open Notion Menu & Docs"
+              >
+                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                  <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
+                </svg>
+                <span className="font-semibold">{notionIntegration?.selectedDatabaseName || "Notion"}</span>
+                <span className={`w-1.5 h-1.5 rounded-full ${notionIntegration?.syncStatus === "error" ? "bg-rose-500 animate-pulse" : "bg-emerald-400"}`} />
+              </button>
+
+              <button
+                onClick={handleSyncNotion}
+                disabled={isNotionSyncing}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-foreground/10 hover:bg-foreground/15 text-foreground border border-border transition-colors disabled:opacity-50"
+                title="Bidirectional sync with Notion Database"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isNotionSyncing ? "animate-spin text-foreground" : ""}`} />
+                <span className="hidden sm:inline">Notion Sync</span>
+              </button>
+            </div>
+          )}
           {!connectedRepo ? (
             <button
               onClick={() => setShowConnectRepo(true)}
@@ -477,6 +535,20 @@ export function KanbanBoard() {
         </div>
       )}
 
+      {/* Notion Action Menu Modal Overlay */}
+      {showNotionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onClick={() => setShowNotionModal(false)}>
+          <div className="w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
+            <NotionActionMenu
+              onClose={() => setShowNotionModal(false)}
+              onInsertToChat={() => {
+                setShowNotionModal(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Main Board View */}
       <ScrollArea className="flex-1">
         <div className="p-6 h-full min-h-[calc(100vh-3.5rem)] flex items-start gap-5 overflow-x-auto">
@@ -615,6 +687,21 @@ export function KanbanBoard() {
                                     {task.linear_priority === 1 ? "Urgent" : task.linear_priority === 2 ? "High" : task.linear_priority === 3 ? "Med" : "Low"}
                                   </span>
                                 )}
+                              </div>
+                            )}
+                            {task.notion_page_url && (
+                              <div className="mt-1.5 flex items-center gap-1.5">
+                                <a
+                                  href={task.notion_page_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-foreground/10 text-foreground border border-border hover:bg-muted transition-colors"
+                                  title="Open linked page in Notion"
+                                >
+                                  <FileText className="w-2.5 h-2.5" />
+                                  Notion Page
+                                </a>
                               </div>
                             )}
                           </div>

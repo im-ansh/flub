@@ -3157,6 +3157,641 @@ app.post("/api/servers/:serverId/linear/retry-sync", async (c) => {
   }
 });
 
+
+// ==========================================
+// NOTION INTEGRATION & 2-WAY SYNC APIS
+// ==========================================
+const NOTION_CLIENT_ID = "3e7d872b-594c-8126-8d87-003735ce2318";
+const NOTION_CLIENT_SECRET = "secret_xE4xDaTO7RrQZWb94y6mbI04gJ9NH57BTGPGJVmmjIW";
+const NOTION_API_VERSION = "2022-06-28";
+
+async function queryNotionAPI(token: string, endpoint: string, options: any = {}) {
+  const url = `https://api.notion.com/v1${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+  const res = await fetch(url, {
+    method: options.method || "GET",
+    headers: {
+      "Authorization": `Bearer ${token.trim()}`,
+      "Notion-Version": NOTION_API_VERSION,
+      "Content-Type": "application/json",
+      "User-Agent": "Flub-Notion-Integration",
+      ...(options.headers || {})
+    },
+    body: options.body ? (typeof options.body === "string" ? options.body : JSON.stringify(options.body)) : undefined
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Notion API HTTP ${res.status}: ${text}`);
+  }
+
+  return await res.json();
+}
+
+async function logNotionAction(db: any, serverId: string, action: string, status: string, message: string, errorDetails?: string) {
+  try {
+    const id = crypto.randomUUID();
+    await db.prepare(
+      "INSERT INTO notion_sync_logs (id, server_id, action, status, message, error_details) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(id, serverId, action, status, message, errorDetails || null).run();
+  } catch (err) {
+    console.error("Failed to write notion log:", err);
+  }
+}
+
+// 1. Direct Cloudflare Worker Route: Notion Authorize Redirect
+app.get("/api/notion/authorize", async (c) => {
+  const serverId = c.req.query("serverId") || "default";
+  const returnTo = c.req.query("returnTo") || "";
+  const origin = new URL(c.req.url).origin;
+  const workerCallbackUri = `${origin}/api/notion/callback`;
+  const redirectUri = c.req.query("redirectUri") || workerCallbackUri;
+
+  const statePayload = JSON.stringify({ serverId, returnTo, redirectUri });
+  const state = encodeURIComponent(statePayload);
+
+  const authUrl = `https://api.notion.com/v1/oauth/authorize?client_id=${NOTION_CLIENT_ID}&response_type=code&owner=user&redirect_uri=${encodeURIComponent(
+    redirectUri
+  )}&state=${state}`;
+
+  return c.redirect(authUrl, 302);
+});
+
+// 2. Direct Cloudflare Worker Route: Notion OAuth Callback & HTML Bridge
+app.get("/api/notion/callback", async (c) => {
+  const code = c.req.query("code");
+  const rawState = c.req.query("state");
+  const error = c.req.query("error");
+
+  let serverId = "default";
+  let returnTo = "";
+  let expectedRedirectUri = `${new URL(c.req.url).origin}/api/notion/callback`;
+
+  if (rawState) {
+    try {
+      const decoded = decodeURIComponent(rawState);
+      const parsed = JSON.parse(decoded);
+      serverId = parsed.serverId || "default";
+      returnTo = parsed.returnTo || "";
+      if (parsed.redirectUri) expectedRedirectUri = parsed.redirectUri;
+    } catch (e) {
+      serverId = rawState;
+    }
+  }
+
+  if (error || !code) {
+    const errorMsg = error || "No authorization code returned from Notion";
+    await logNotionAction(c.env.DB, serverId, "oauth_callback", "error", "Notion authorization cancelled or failed", errorMsg);
+
+    return c.html(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8"/>
+        <title>Notion Connection Failed &bull; Flub</title>
+        <style>
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0c0d12; color: #f4f4f5; display: flex; align-items: center; justify-content: center; height: 100vh; }
+          .card { background: rgba(24, 24, 27, 0.9); border: 1px solid rgba(244, 63, 94, 0.3); border-radius: 20px; padding: 36px; max-width: 420px; text-align: center; }
+          .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(244, 63, 94, 0.15); color: #fb7185; font-size: 11px; font-weight: 600; margin-bottom: 12px; }
+          h1 { font-size: 18px; margin: 0 0 10px; color: #fff; }
+          p { font-size: 13px; color: #a1a1aa; margin: 0 0 20px; line-height: 1.5; }
+          .btn { background: #27272a; color: #fff; border: 1px solid #3f3f46; border-radius: 10px; padding: 10px 20px; font-size: 12px; cursor: pointer; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="badge">Connection Failed</div>
+          <h1>Notion Authorization Error</h1>
+          <p>${errorMsg}</p>
+          <button class="btn" onclick="window.close()">Close Window</button>
+        </div>
+      </body>
+      </html>
+    `, 400);
+  }
+
+  try {
+    const basicAuth = btoa(`${NOTION_CLIENT_ID}:${NOTION_CLIENT_SECRET}`);
+    const tokenRes = await fetch("https://api.notion.com/v1/oauth/token", {
+      method: "POST",
+      headers: {
+        "Authorization": `Basic ${basicAuth}`,
+        "Content-Type": "application/json",
+        "Notion-Version": NOTION_API_VERSION
+      },
+      body: JSON.stringify({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: expectedRedirectUri
+      })
+    });
+
+    const tokenData: any = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) {
+      const errMsg = tokenData.message || tokenData.error || "Token exchange failed with Notion";
+      await logNotionAction(c.env.DB, serverId, "oauth_callback", "error", "Failed to exchange token with Notion", errMsg);
+      throw new Error(errMsg);
+    }
+
+    const accessToken = tokenData.access_token;
+    const workspaceId = tokenData.workspace_id || null;
+    const workspaceName = tokenData.workspace_name || "Notion Workspace";
+    const workspaceIcon = tokenData.workspace_icon || null;
+    const botId = tokenData.bot_id || null;
+    const ownerUserId = tokenData.owner?.user?.id || null;
+    const id = crypto.randomUUID();
+
+    // Query databases to pre-select primary database if available
+    let primaryDbId: string | null = null;
+    let primaryDbName: string | null = null;
+    try {
+      const searchRes: any = await queryNotionAPI(accessToken, "/search", {
+        method: "POST",
+        body: { filter: { value: "database", property: "object" }, page_size: 5 }
+      });
+      const dbs = searchRes.results || [];
+      if (dbs.length > 0) {
+        primaryDbId = dbs[0].id;
+        primaryDbName = dbs[0].title?.[0]?.plain_text || "Primary Database";
+      }
+    } catch (e) {}
+
+    // Save into D1 database
+    await c.env.DB.prepare(`
+      INSERT INTO notion_integrations (
+        id, server_id, access_token, workspace_id, workspace_name, workspace_icon,
+        bot_id, owner_user_id, selected_database_id, selected_database_name, sync_status, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "synced", CURRENT_TIMESTAMP)
+      ON CONFLICT(server_id) DO UPDATE SET
+        access_token = excluded.access_token,
+        workspace_id = excluded.workspace_id,
+        workspace_name = excluded.workspace_name,
+        workspace_icon = excluded.workspace_icon,
+        bot_id = excluded.bot_id,
+        owner_user_id = excluded.owner_user_id,
+        selected_database_id = COALESCE(notion_integrations.selected_database_id, excluded.selected_database_id),
+        selected_database_name = COALESCE(notion_integrations.selected_database_name, excluded.selected_database_name),
+        sync_status = "synced",
+        last_sync_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(
+      id, serverId, accessToken, workspaceId, workspaceName, workspaceIcon,
+      botId, ownerUserId, primaryDbId, primaryDbName
+    ).run();
+
+    await logNotionAction(
+      c.env.DB,
+      serverId,
+      "connect",
+      "success",
+      `Connected to Notion workspace: ${workspaceName}${primaryDbName ? ` (Database: ${primaryDbName})` : ""}`
+    );
+
+    return c.html(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8"/>
+        <title>Notion Connected &bull; Flub</title>
+        <style>
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0c0d12; color: #f4f4f5; display: flex; align-items: center; justify-content: center; height: 100vh; overflow: hidden; }
+          .card { background: rgba(24, 24, 27, 0.85); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 20px; padding: 36px; max-width: 420px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.6); backdrop-filter: blur(16px); }
+          .logo-wrap { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 24px; }
+          .logo { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 22px; }
+          .flub { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+          .notion { background: #fff; color: #000; border: 1px solid rgba(255, 255, 255, 0.4); }
+          .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; font-weight: 600; margin-bottom: 12px; }
+          h1 { font-size: 19px; margin: 0 0 8px; font-weight: 700; color: #fff; }
+          p { font-size: 13px; color: #a1a1aa; line-height: 1.5; margin: 0 0 24px; }
+          .btn { background: #fff; color: #000; border: none; border-radius: 10px; padding: 10px 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+          .btn:hover { opacity: 0.9; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="logo-wrap">
+            <div class="logo flub">F</div>
+            <div style="width: 24px; height: 2px; background: rgba(255,255,255,0.15);"></div>
+            <div class="logo notion">
+              <svg style="width:26px;height:26px;fill:currentColor" viewBox="0 0 24 24">
+                <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
+              </svg>
+            </div>
+          </div>
+          <div class="badge">&bull; Notion Workspace Connected</div>
+          <h1>Notion Successfully Connected!</h1>
+          <p>Connected to <strong>${workspaceName}</strong>.<br/>Pages and databases are now accessible in Flub.</p>
+          <button class="btn" onclick="window.close()">Close Window</button>
+        </div>
+        <script>
+          if (window.opener) {
+            window.opener.postMessage({ type: "NOTION_AUTH_SUCCESS", serverId: "${serverId}" }, "*");
+            setTimeout(function() { window.close(); }, 1200);
+          } else {
+            setTimeout(function() {
+              var ret = "${returnTo}";
+              window.location.href = ret ? ret : "/";
+            }, 1500);
+          }
+        </script>
+      </body>
+      </html>
+    `);
+  } catch (err: any) {
+    return c.html(`
+      <!DOCTYPE html>
+      <html>
+      <body style="background:#0c0d12;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">
+        <div style="background:#18181b;padding:30px;border-radius:16px;border:1px solid #e11d48;max-width:400px;text-align:center;">
+          <h2 style="color:#fb7185;margin-top:0;">Notion Handshake Error</h2>
+          <p style="color:#a1a1aa;font-size:13px;">${err.message}</p>
+          <button onclick="window.close()" style="background:#27272a;color:#fff;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;">Close</button>
+        </div>
+      </body>
+      </html>
+    `, 500);
+  }
+});
+
+// 3. Connect via API Key / Internal Integration Token
+app.post("/api/servers/:serverId/notion/api-key", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { apiKey } = body;
+
+  if (!apiKey || !apiKey.trim()) {
+    return c.json({ error: "Notion API token is required" }, 400);
+  }
+
+  const cleanKey = apiKey.trim();
+
+  try {
+    const searchRes: any = await queryNotionAPI(cleanKey, "/search", {
+      method: "POST",
+      body: { page_size: 5 }
+    });
+
+    const dbs = (searchRes.results || []).filter((r: any) => r.object === "database");
+    const primaryDbId = dbs[0]?.id || null;
+    const primaryDbName = dbs[0]?.title?.[0]?.plain_text || null;
+
+    const id = crypto.randomUUID();
+    const workspaceName = "Notion Workspace";
+
+    await c.env.DB.prepare(`
+      INSERT INTO notion_integrations (
+        id, server_id, access_token, workspace_name, selected_database_id, selected_database_name, sync_status, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, "synced", CURRENT_TIMESTAMP)
+      ON CONFLICT(server_id) DO UPDATE SET
+        access_token = excluded.access_token,
+        selected_database_id = COALESCE(notion_integrations.selected_database_id, excluded.selected_database_id),
+        selected_database_name = COALESCE(notion_integrations.selected_database_name, excluded.selected_database_name),
+        sync_status = "synced",
+        last_sync_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(id, serverId, cleanKey, workspaceName, primaryDbId, primaryDbName).run();
+
+    await logNotionAction(c.env.DB, serverId, "connect", "success", "Connected via Notion API token");
+    return c.json({ success: true, workspaceName, selectedDatabaseId: primaryDbId, selectedDatabaseName: primaryDbName });
+  } catch (err: any) {
+    await logNotionAction(c.env.DB, serverId, "connect", "error", "API token connection failed", err.message);
+    return c.json({ error: err.message }, 400);
+  }
+});
+
+// 4. Get Notion Integration Config & Status
+app.get("/api/servers/:serverId/notion/config", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    const integration: any = await c.env.DB.prepare(
+      "SELECT * FROM notion_integrations WHERE server_id = ?"
+    ).bind(serverId).first();
+
+    if (!integration) {
+      return c.json({ connected: false });
+    }
+
+    return c.json({
+      connected: true,
+      id: integration.id,
+      serverId: integration.server_id,
+      workspaceId: integration.workspace_id,
+      workspaceName: integration.workspace_name,
+      workspaceIcon: integration.workspace_icon,
+      selectedDatabaseId: integration.selected_database_id,
+      selectedDatabaseName: integration.selected_database_name,
+      syncStatus: integration.sync_status || "synced",
+      lastSyncError: integration.last_sync_error,
+      lastSyncAt: integration.last_sync_at,
+      createdAt: integration.created_at
+    });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 5. Update Selected Notion Database
+app.patch("/api/servers/:serverId/notion/config", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { databaseId, databaseName } = body;
+
+  try {
+    await c.env.DB.prepare(`
+      UPDATE notion_integrations 
+      SET selected_database_id = ?, selected_database_name = ?, updated_at = CURRENT_TIMESTAMP 
+      WHERE server_id = ?
+    `).bind(databaseId, databaseName, serverId).run();
+
+    await logNotionAction(c.env.DB, serverId, "config_update", "success", `Switched Notion database to "${databaseName}"`);
+    return c.json({ success: true, databaseId, databaseName });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 6. Disconnect Notion
+app.delete("/api/servers/:serverId/notion/disconnect", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    await c.env.DB.prepare("DELETE FROM notion_integrations WHERE server_id = ?").bind(serverId).run();
+    await logNotionAction(c.env.DB, serverId, "disconnect", "success", "Disconnected Notion workspace");
+    return c.json({ success: true });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// 7. Search Notion Workspace Pages & Databases (*n Chat Shortcut)
+app.get("/api/servers/:serverId/notion/search", async (c) => {
+  const serverId = c.req.param("serverId");
+  const query = c.req.query("query") || "";
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM notion_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Notion not connected for this server" }, 404);
+  }
+
+  try {
+    const searchBody: any = { page_size: 25 };
+    if (query.trim()) searchBody.query = query.trim();
+
+    const data: any = await queryNotionAPI(integration.access_token, "/search", {
+      method: "POST",
+      body: searchBody
+    });
+
+    const items = (data.results || []).map((r: any) => {
+      let title = "Untitled";
+      if (r.object === "database") {
+        title = r.title?.[0]?.plain_text || "Untitled Database";
+      } else if (r.object === "page") {
+        const titleProp = Object.values(r.properties || {}).find((p: any) => p.type === "title") as any;
+        if (titleProp?.title?.[0]?.plain_text) {
+          title = titleProp.title[0].plain_text;
+        }
+      }
+
+      return {
+        id: r.id,
+        object: r.object, // "page" | "database"
+        title,
+        url: r.url,
+        icon: r.icon?.emoji || r.icon?.external?.url || null,
+        lastEditedTime: r.last_edited_time
+      };
+    });
+
+    return c.json({ items });
+  } catch (err: any) {
+    await logNotionAction(c.env.DB, serverId, "search", "error", `Notion search failed for "${query}"`, err.message);
+    return c.json({ error: err.message, items: [] }, 500);
+  }
+});
+
+// 8. List Accessible Databases
+app.get("/api/servers/:serverId/notion/databases", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM notion_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Notion not connected for this server" }, 404);
+  }
+
+  try {
+    const data: any = await queryNotionAPI(integration.access_token, "/search", {
+      method: "POST",
+      body: { filter: { value: "database", property: "object" }, page_size: 30 }
+    });
+
+    const databases = (data.results || []).map((db: any) => ({
+      id: db.id,
+      title: db.title?.[0]?.plain_text || "Untitled Database",
+      url: db.url,
+      icon: db.icon?.emoji || null,
+      lastEditedTime: db.last_edited_time
+    }));
+
+    return c.json({ databases });
+  } catch (err: any) {
+    return c.json({ error: err.message, databases: [] }, 500);
+  }
+});
+
+// 9. Bidirectional 2-Way Sync between Flub Kanban and Notion Database
+app.post("/api/servers/:serverId/notion/sync-kanban", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json().catch(() => ({}));
+  const direction = body.direction || "both"; // "both", "pull", "push"
+
+  const integration: any = await c.env.DB.prepare(
+    "SELECT * FROM notion_integrations WHERE server_id = ?"
+  ).bind(serverId).first();
+
+  if (!integration) {
+    return c.json({ error: "Notion not connected for this server" }, 404);
+  }
+
+  const databaseId = body.databaseId || integration.selected_database_id;
+  if (!databaseId) {
+    return c.json({ error: "No Notion database selected for synchronization. Choose a database in settings." }, 400);
+  }
+
+  let pulledCount = 0;
+  let pushedCount = 0;
+  const errors: string[] = [];
+
+  try {
+    // Helper map Notion status name to Flub Kanban status
+    const mapNotionStatus = (statusName: string = ""): "todo" | "in_progress" | "review" | "done" => {
+      const lower = statusName.toLowerCase();
+      if (lower.includes("done") || lower.includes("completed") || lower.includes("closed")) return "done";
+      if (lower.includes("review") || lower.includes("testing") || lower.includes("qa")) return "review";
+      if (lower.includes("progress") || lower.includes("working") || lower.includes("doing")) return "in_progress";
+      return "todo";
+    };
+
+    // PULL: Pull Notion database items into Kanban
+    if (direction === "both" || direction === "pull") {
+      try {
+        const queryRes: any = await queryNotionAPI(integration.access_token, `/databases/${databaseId}/query`, {
+          method: "POST",
+          body: { page_size: 50 }
+        });
+
+        const pages = queryRes.results || [];
+        for (const page of pages) {
+          // Extract title
+          let title = "Untitled Notion Item";
+          const titleProp = Object.values(page.properties || {}).find((p: any) => p.type === "title") as any;
+          if (titleProp?.title?.[0]?.plain_text) {
+            title = titleProp.title[0].plain_text;
+          }
+
+          // Extract status
+          let statusName = "Not started";
+          const statusProp = Object.values(page.properties || {}).find((p: any) => p.type === "status" || p.type === "select") as any;
+          if (statusProp?.status?.name) statusName = statusProp.status.name;
+          else if (statusProp?.select?.name) statusName = statusProp.select.name;
+
+          const kanbanStatus = mapNotionStatus(statusName);
+
+          // Check if already in kanban_tasks
+          const existing: any = await c.env.DB.prepare(
+            "SELECT id FROM kanban_tasks WHERE server_id = ? AND notion_page_id = ?"
+          ).bind(serverId, page.id).first();
+
+          if (existing) {
+            await c.env.DB.prepare(`
+              UPDATE kanban_tasks 
+              SET title = ?, status = ?, notion_page_url = ? 
+              WHERE id = ?
+            `).bind(title, kanbanStatus, page.url, existing.id).run();
+          } else {
+            const taskId = crypto.randomUUID();
+            await c.env.DB.prepare(`
+              INSERT INTO kanban_tasks (id, server_id, title, description, status, notion_page_id, notion_page_url)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
+            `).bind(taskId, serverId, title, `Imported from Notion Database`, kanbanStatus, page.id, page.url).run();
+          }
+          pulledCount++;
+        }
+      } catch (pullErr: any) {
+        errors.push(`Pull error: ${pullErr.message}`);
+        await logNotionAction(c.env.DB, serverId, "pull", "error", "Pull sync error", pullErr.message);
+      }
+    }
+
+    // PUSH: Push unlinked local Kanban tasks to Notion Database
+    if (direction === "both" || direction === "push") {
+      const { results: localUnlinked } = await c.env.DB.prepare(`
+        SELECT * FROM kanban_tasks 
+        WHERE server_id = ? AND (notion_page_id IS NULL OR notion_page_id = "")
+        LIMIT 20
+      `).bind(serverId).all();
+
+      for (const task of (localUnlinked || [])) {
+        try {
+          const newPage = await queryNotionAPI(integration.access_token, "/pages", {
+            method: "POST",
+            body: {
+              parent: { database_id: databaseId },
+              properties: {
+                title: {
+                  title: [{ text: { content: (task as any).title } }]
+                }
+              }
+            }
+          });
+
+          if (newPage?.id) {
+            await c.env.DB.prepare(`
+              UPDATE kanban_tasks 
+              SET notion_page_id = ?, notion_page_url = ? 
+              WHERE id = ?
+            `).bind(newPage.id, newPage.url, (task as any).id).run();
+            pushedCount++;
+          }
+        } catch (pushErr: any) {
+          errors.push(`Push error on "${(task as any).title}": ${pushErr.message}`);
+        }
+      }
+    }
+
+    const syncStatus = errors.length > 0 ? "error" : "synced";
+    const lastError = errors.length > 0 ? errors.join("; ") : null;
+
+    await c.env.DB.prepare(`
+      UPDATE notion_integrations 
+      SET sync_status = ?, last_sync_error = ?, last_sync_at = CURRENT_TIMESTAMP 
+      WHERE server_id = ?
+    `).bind(syncStatus, lastError, serverId).run();
+
+    await logNotionAction(
+      c.env.DB,
+      serverId,
+      "sync_kanban",
+      errors.length > 0 ? "warning" : "success",
+      `2-Way Sync completed: Pulled ${pulledCount} page(s), Pushed ${pushedCount} task(s)${errors.length ? ` with ${errors.length} error(s)` : ""}`,
+      lastError || undefined
+    );
+
+    return c.json({
+      success: true,
+      pulledCount,
+      pushedCount,
+      errors,
+      syncStatus
+    });
+  } catch (err: any) {
+    await logNotionAction(c.env.DB, serverId, "sync_kanban", "error", "Notion 2-Way sync failed completely", err.message);
+    return c.json({ error: err.message, errors: [err.message] }, 500);
+  }
+});
+
+// 10. Get Notion Push/Pull Diagnostics & Sync Logs
+app.get("/api/servers/:serverId/notion/logs", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    const { results: logs } = await c.env.DB.prepare(`
+      SELECT * FROM notion_sync_logs 
+      WHERE server_id = ? 
+      ORDER BY created_at DESC 
+      LIMIT 50
+    `).bind(serverId).all();
+
+    return c.json({ logs: logs || [] });
+  } catch (err: any) {
+    return c.json({ error: err.message, logs: [] }, 500);
+  }
+});
+
+// 11. Retry Notion Sync & Clear Errors
+app.post("/api/servers/:serverId/notion/retry-sync", async (c) => {
+  const serverId = c.req.param("serverId");
+
+  try {
+    await c.env.DB.prepare(`
+      UPDATE notion_integrations 
+      SET last_sync_error = NULL, sync_status = "synced" 
+      WHERE server_id = ?
+    `).bind(serverId).run();
+
+    await logNotionAction(c.env.DB, serverId, "retry_sync", "success", "Triggered manual Notion sync retry");
+    return c.json({ success: true, message: "Notion sync retried and error states reset" });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
 export default app;
 
 
