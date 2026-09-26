@@ -2008,7 +2008,11 @@ const LINEAR_GRAPHQL_URL = "https://api.linear.app/graphql";
 
 async function queryLinearGraphQL(token: string, query: string, variables: any = {}) {
   const cleanToken = token.trim();
-  const authHeader = cleanToken.toLowerCase().startsWith("bearer ") ? cleanToken : `Bearer ${cleanToken}`;
+  // Linear personal API keys (lin_api_...) MUST NOT use 'Bearer ' prefix!
+  let authHeader = cleanToken;
+  if (!cleanToken.startsWith("lin_api_") && !cleanToken.toLowerCase().startsWith("bearer ")) {
+    authHeader = `Bearer ${cleanToken}`;
+  }
   const res = await fetch(LINEAR_GRAPHQL_URL, {
     method: "POST",
     headers: {

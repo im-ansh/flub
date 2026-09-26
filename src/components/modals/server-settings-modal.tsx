@@ -3,7 +3,7 @@
 import { useAppStore } from "@/store/app-store";
 import { 
   X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon,
-  GitBranch, Link2, Bell, AlertTriangle, Check, Search, Radio, Sliders, Eye, Lock,
+  GitBranch, Link2, Bell, AlertTriangle, Check, Search, Radio, Sliders, Eye, EyeOff, Key, AlertCircle, Lock,
   History, Copy, RefreshCw, ChevronRight, Hash, Sparkles, Layers, ExternalLink, Activity, FileText, Database
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
@@ -93,14 +93,7 @@ export function ServerSettingsModal() {
   const [linearKeyError, setLinearKeyError] = useState<string | null>(null);
   const [linearSyncSuccess, setLinearSyncSuccess] = useState<string | null>(null);
   const [copiedLinearWebhook, setCopiedLinearWebhook] = useState(false);
-  const [copiedLinearCallback, setCopiedLinearCallback] = useState(false);
-  const [copiedLinearFrontend, setCopiedLinearFrontend] = useState(false);
-  const [showLinearAdvancedUri, setShowLinearAdvancedUri] = useState(false);
-  const [customLinearRedirectUri, setCustomLinearRedirectUri] = useState("");
-  const LINEAR_CALLBACK_URL = `${API_URL}/api/linear/callback`;
-  const LINEAR_FRONTEND_URL = typeof window !== "undefined"
-    ? `${window.location.origin}/linear-callback`
-    : "http://localhost:3000/linear-callback";
+  const [showLinearApiKeyText, setShowLinearApiKeyText] = useState(false);
   const [notionTokenInput, setNotionTokenInput] = useState("");
   const [isConnectingNotionToken, setIsConnectingNotionToken] = useState(false);
   const [notionTokenError, setNotionTokenError] = useState<string | null>(null);
@@ -940,190 +933,103 @@ export function ServerSettingsModal() {
                   )}
 
                   {!linearIntegration?.connected ? (
-                    <div className="space-y-4 pt-2">
-                      <div className="p-4 rounded-xl border border-border bg-card text-center space-y-4">
-                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                          Connect Linear to automatically synchronize tickets with your Flub Kanban board, report push/pull diagnostics, and create issues directly inside discussion rooms.
-                        </p>
-
-                        {/* Callback URI Guide Box with Troubleshooting */}
-                        <div className="max-w-lg mx-auto p-4 rounded-2xl border border-[#5E6AD2]/30 bg-[#5E6AD2]/5 text-left space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[#5E6AD2] flex items-center gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5" />
-                              Linear OAuth Setup & Callback URLs
-                            </span>
-                            <a
-                              href="https://linear.app/settings/api"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[10px] text-[#5E6AD2] hover:underline flex items-center gap-1 font-medium transition-colors"
-                            >
-                              Open Linear API Settings <ExternalLink className="w-3 h-3" />
-                            </a>
-                          </div>
-
-                          <div className="text-[11px] text-muted-foreground space-y-1 bg-card/60 p-2.5 rounded-xl border border-border/60">
-                            <div className="font-semibold text-foreground">💡 Important if Linear shows "Invalid URL":</div>
-                            <ul className="list-disc pl-4 space-y-0.5 text-[10px]">
-                              <li><strong>Developer URL field:</strong> Put <code className="font-mono text-foreground">{typeof window !== "undefined" ? window.location.origin : "http://localhost:3000"}</code> (root domain only).</li>
-                              <li><strong>Callback URLs field:</strong> Paste one of the URLs below and press <kbd className="px-1 py-0.2 rounded bg-muted font-mono">Enter</kbd> (ensure no spaces).</li>
-                            </ul>
-                          </div>
-
-                          {/* Option 1: Worker Callback */}
-                          <div className="space-y-1">
-                            <div className="text-[10px] font-semibold text-foreground">Option 1: Cloudflare Worker Callback (Recommended)</div>
-                            <div className="flex items-center gap-2 bg-background border border-border rounded-lg p-1.5 pl-2.5 font-mono text-[11px] text-foreground select-all">
-                              <span className="flex-1 truncate">{LINEAR_CALLBACK_URL}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(LINEAR_CALLBACK_URL.trim());
-                                  setCopiedLinearCallback(true);
-                                  setTimeout(() => setCopiedLinearCallback(false), 2000);
-                                }}
-                                className="px-2 py-1 rounded bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] font-sans font-medium text-xs flex items-center gap-1 transition-colors shrink-0"
-                              >
-                                {copiedLinearCallback ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-emerald-400" />
-                                    <span className="text-emerald-400">Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    <span>Copy</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Option 2: Frontend App Callback */}
-                          <div className="space-y-1">
-                            <div className="text-[10px] font-semibold text-foreground">Option 2: Local / App Callback (If Linear flags .workers.dev)</div>
-                            <div className="flex items-center gap-2 bg-background border border-border rounded-lg p-1.5 pl-2.5 font-mono text-[11px] text-foreground select-all">
-                              <span className="flex-1 truncate">{LINEAR_FRONTEND_URL}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(LINEAR_FRONTEND_URL.trim());
-                                  setCopiedLinearFrontend(true);
-                                  setTimeout(() => setCopiedLinearFrontend(false), 2000);
-                                }}
-                                className="px-2 py-1 rounded bg-secondary hover:bg-secondary/80 text-foreground font-sans font-medium text-xs flex items-center gap-1 transition-colors shrink-0"
-                              >
-                                {copiedLinearFrontend ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-emerald-400" />
-                                    <span className="text-emerald-400">Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    <span>Copy</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Custom Redirect Override */}
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setShowLinearAdvancedUri(!showLinearAdvancedUri)}
-                              className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-                            >
-                              <ChevronRight className={`w-3 h-3 transition-transform ${showLinearAdvancedUri ? "rotate-90" : ""}`} />
-                              {showLinearAdvancedUri ? "Hide custom redirect URI override" : "Custom URI override (if you saved Option 2 or another URI in Linear)"}
-                            </button>
-                            {showLinearAdvancedUri && (
-                              <div className="mt-2 space-y-1">
-                                <div className="flex gap-1.5">
-                                  <input
-                                    type="text"
-                                    value={customLinearRedirectUri}
-                                    onChange={(e) => setCustomLinearRedirectUri(e.target.value)}
-                                    placeholder={LINEAR_FRONTEND_URL}
-                                    className="flex-1 px-2.5 py-1.5 text-xs rounded-lg bg-background border border-border focus:outline-none focus:ring-1 focus:ring-[#5E6AD2] font-mono text-foreground placeholder:text-muted-foreground"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => setCustomLinearRedirectUri(LINEAR_FRONTEND_URL)}
-                                    className="px-2.5 py-1 rounded-lg bg-muted text-[10px] font-medium hover:bg-muted/80 text-foreground shrink-0"
-                                  >
-                                    Use Option 2
-                                  </button>
-                                </div>
-                                <p className="text-[10px] text-muted-foreground">
-                                  If you saved Option 2 in Linear, click "Use Option 2" so Flub sends the matching callback URI.
-                                </p>
-                              </div>
-                            )}
-                          </div>
+                    <div className="p-5 rounded-2xl border border-[#5E6AD2]/30 bg-[#5E6AD2]/5 space-y-4 max-w-lg mx-auto text-left">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[#5E6AD2] flex items-center justify-center text-white shadow-sm shrink-0">
+                          <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                            <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
+                            <path d="M12 4a8 8 0 1 0 8 8 8 8 0 0 0-8-8zm0 14a6 6 0 1 1 6-6 6 6 0 0 1-6 6z" opacity=".3" />
+                          </svg>
                         </div>
-
                         <div>
-                          <button
-                            onClick={() => {
-                              let authUrl = `${API_URL}/api/linear/authorize?serverId=${encodeURIComponent(
-                                activeServerId || "default"
-                              )}&returnTo=${encodeURIComponent(window.location.origin)}`;
-                              if (customLinearRedirectUri.trim()) {
-                                authUrl += `&redirectUri=${encodeURIComponent(customLinearRedirectUri.trim())}`;
-                              }
-                              const width = 600, height = 700;
-                              const left = window.screen.width / 2 - width / 2;
-                              const top = window.screen.height / 2 - height / 2;
-                              window.open(authUrl, "Linear OAuth", `width=${width},height=${height},top=${top},left=${left}`);
-                            }}
-                            className="px-5 py-2.5 rounded-xl bg-[#5E6AD2] hover:bg-[#5E6AD2]/90 text-white font-semibold text-xs transition-all shadow-md inline-flex items-center gap-2"
-                          >
-                            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                              <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
-                            </svg>
-                            Authorize Linear Workspace (OAuth)
-                          </button>
+                          <h4 className="text-sm font-bold text-foreground">Connect Linear via Personal API Key</h4>
+                          <p className="text-xs text-muted-foreground">
+                            Synchronize tickets with Kanban & use chat command <code className="text-[#5E6AD2] font-mono">*l</code>.
+                          </p>
                         </div>
                       </div>
 
-                      {/* API Key Fallback */}
-                      <div className="pt-2 border-t border-border/50">
-                        <div className="text-[11px] font-semibold text-muted-foreground mb-2">Or connect via Personal API Key:</div>
-                        <div className="flex gap-2">
-                          <input
-                            type="password"
-                            placeholder="lin_api_..."
-                            value={linearApiKeyInput}
-                            onChange={(e) => setLinearApiKeyInput(e.target.value)}
-                            className="flex-1 bg-card border border-border px-3 py-1.5 rounded-xl text-xs font-mono text-foreground focus:outline-none focus:border-[#5E6AD2]"
-                          />
-                          <button
-                            onClick={async () => {
-                              if (!linearApiKeyInput.trim() || !activeServerId) return;
-                              setIsConnectingLinearKey(true);
-                              setLinearKeyError(null);
-                              try {
-                                const ok = await connectLinearApiKey(activeServerId, linearApiKeyInput.trim());
-                                if (ok) setLinearApiKeyInput("");
-                                else setLinearKeyError("Failed to connect with provided key");
-                              } catch (err: any) {
-                                setLinearKeyError(err.message || "Connection error");
-                              } finally {
-                                setIsConnectingLinearKey(false);
-                              }
-                            }}
-                            disabled={isConnectingLinearKey || !linearApiKeyInput.trim()}
-                            className="px-4 py-1.5 rounded-xl bg-secondary text-secondary-foreground text-xs font-medium hover:bg-secondary/80 transition-colors disabled:opacity-50"
+                      {/* Instructions */}
+                      <div className="p-3 rounded-xl bg-card border border-border/80 text-[11px] text-muted-foreground space-y-1">
+                        <div className="flex items-center justify-between font-semibold text-foreground">
+                          <span>Get your Personal API Key:</span>
+                          <a
+                            href="https://linear.app/settings/api"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#5E6AD2] hover:underline flex items-center gap-1 text-[10px]"
                           >
-                            {isConnectingLinearKey ? "Verifying..." : "Connect Key"}
-                          </button>
+                            Open Linear API Settings <ExternalLink className="w-3 h-3" />
+                          </a>
                         </div>
+                        <p>
+                          In Linear, navigate to <strong>Settings → API → Personal API keys</strong>, click <strong>Create key</strong> (label it "Flub"), and paste the key below.
+                        </p>
+                      </div>
+
+                      {/* API Key Form */}
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                            <Key className="w-3.5 h-3.5 text-[#5E6AD2]" />
+                            Linear Personal API Key
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={showLinearApiKeyText ? "text" : "password"}
+                              placeholder="lin_api_..."
+                              value={linearApiKeyInput}
+                              onChange={(e) => setLinearApiKeyInput(e.target.value)}
+                              className="w-full bg-card border border-border pl-3 pr-10 py-2 rounded-xl text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-[#5E6AD2]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowLinearApiKeyText(!showLinearApiKeyText)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
+                              tabIndex={-1}
+                            >
+                              {showLinearApiKeyText ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </div>
+
                         {linearKeyError && (
-                          <p className="text-[10px] text-rose-400 mt-1">{linearKeyError}</p>
+                          <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0" />
+                            <span>{linearKeyError}</span>
+                          </div>
                         )}
+
+                        <button
+                          onClick={async () => {
+                            if (!linearApiKeyInput.trim() || !activeServerId) return;
+                            setIsConnectingLinearKey(true);
+                            setLinearKeyError(null);
+                            try {
+                              const ok = await connectLinearApiKey(activeServerId, linearApiKeyInput.trim());
+                              if (ok) setLinearApiKeyInput("");
+                              else setLinearKeyError("Failed to connect with provided Linear API key.");
+                            } catch (err: any) {
+                              setLinearKeyError(err.message || "Connection error occurred.");
+                            } finally {
+                              setIsConnectingLinearKey(false);
+                            }
+                          }}
+                          disabled={isConnectingLinearKey || !linearApiKeyInput.trim()}
+                          className="w-full py-2.5 rounded-xl bg-[#5E6AD2] hover:bg-[#5E6AD2]/90 text-white font-semibold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isConnectingLinearKey ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>Verifying API Key with Linear...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Connect Linear Workspace</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     </div>
                   ) : (

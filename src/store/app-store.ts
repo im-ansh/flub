@@ -2399,16 +2399,18 @@ export const useAppStore = create<AppState>()(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ apiKey, teamId, userId: user?.id })
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         await get().fetchLinearIntegration(serverId);
         await get().fetchLinearIssues(serverId);
         await get().fetchLinearLogs(serverId);
         return true;
       }
-    } catch (err) {
+      throw new Error(data.error || "Failed to connect with provided Linear API key");
+    } catch (err: any) {
       console.error("connectLinearApiKey error:", err);
+      throw err;
     }
-    return false;
   },
 
   disconnectLinear: async (serverId: string) => {
