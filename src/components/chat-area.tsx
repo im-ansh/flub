@@ -2,7 +2,7 @@
 import { EmojiPicker } from "@/components/emoji-picker";
 
 import { useAppStore } from "@/store/app-store";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit } from "lucide-react";
 import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -76,10 +76,12 @@ export function ChatArea() {
   const [editContent, setEditContent] = useState("");
   const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
   const [activeGitHubString, setActiveGitHubString] = useState<string | null>(null);
+  const [activeGitHubTab, setActiveGitHubTab] = useState<"actions" | "pulls" | "push" | "access">("actions");
   const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
 
-  const gitHubInputMatch = message.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
-  const activeRepoString = activeGitHubString || (gitHubInputMatch ? gitHubInputMatch[1] : null);
+  const gitHubInputMatch = message.match(/(?:^|\s)\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)?/i);
+  const isGitHubTriggered = activeGitHubString !== null || (gitHubInputMatch !== null);
+  const activeRepoString = activeGitHubString !== null ? activeGitHubString : (gitHubInputMatch ? (gitHubInputMatch[1] || "") : "");
 
   const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
   const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
@@ -437,20 +439,54 @@ export function ChatArea() {
                           return null;
                         })()}
                         {(() => {
-                          const ghMatch = msg.content.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
-                          if (ghMatch) {
+                          const ghMatch = msg.content.match(/(?:^|\s)\*g\s*([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/i);
+                          if (ghMatch && ghMatch[1]) {
+                            const fullRepo = ghMatch[1];
+                            const [repoPath, repoBranch] = fullRepo.includes(":") ? fullRepo.split(":") : [fullRepo, "main"];
                             return (
-                              <div className="mt-2">
-                                <button
-                                  onClick={() => setActiveGitHubString(ghMatch[1])}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-200 text-xs font-mono transition-all shadow-xs"
-                                >
-                                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
-                                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
-                                  </svg>
-                                  <span className="text-zinc-200 font-semibold">{ghMatch[1]}</span>
-                                  <span className="text-[10px] text-zinc-400 font-sans ml-1">Open Repo Menu</span>
-                                </button>
+                              <div className="mt-2.5 p-3 rounded-2xl bg-card border border-border shadow-xs hover:border-primary/40 transition-all max-w-md select-none group">
+                                <div className="flex items-center justify-between mb-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div className="w-7 h-7 rounded-lg bg-foreground text-background flex items-center justify-center shrink-0">
+                                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+                                        <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                                      </svg>
+                                    </div>
+                                    <div className="min-w-0">
+                                      <span className="font-bold text-xs text-foreground truncate block">{repoPath}</span>
+                                      <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-1">
+                                        <GitBranch className="w-2.5 h-2.5 text-primary" />
+                                        {repoBranch || "main"}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                    Team Push Ready
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 pt-1">
+                                  <button
+                                    onClick={() => {
+                                      setActiveGitHubString(fullRepo);
+                                      setActiveGitHubTab("actions");
+                                    }}
+                                    className="flex-1 py-1.5 px-2.5 rounded-xl bg-muted hover:bg-muted/80 text-foreground text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                  >
+                                    <GitPullRequest className="w-3.5 h-3.5 text-primary" />
+                                    <span>Explore & PRs</span>
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setActiveGitHubString(fullRepo);
+                                      setActiveGitHubTab("push");
+                                    }}
+                                    className="flex-1 py-1.5 px-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                                  >
+                                    <GitCommit className="w-3.5 h-3.5" />
+                                    <span>Push / Contribute</span>
+                                  </button>
+                                </div>
                               </div>
                             );
                           }
@@ -603,12 +639,14 @@ export function ChatArea() {
       )}
 
       {/* GitHub Action Menu Floating Above Input */}
-      {activeRepoString && !isVoice && (
+      {isGitHubTriggered && !isVoice && (
         <div className="px-6 pb-2 flex justify-center">
           <GitHubActionMenu
-            repoString={activeRepoString}
+            repoString={activeRepoString || ""}
+            initialTab={activeGitHubTab}
             onClose={() => {
               setActiveGitHubString(null);
+              setActiveGitHubTab("actions");
               if (gitHubInputMatch) {
                 setMessage(message.replace(gitHubInputMatch[0], "").trim());
               }
@@ -616,6 +654,7 @@ export function ChatArea() {
             onInsertToChat={(text) => {
               setMessage(prev => prev ? `${prev} ${text}` : text);
               setActiveGitHubString(null);
+              setActiveGitHubTab("actions");
             }}
           />
         </div>

@@ -1272,7 +1272,7 @@ app.post("/api/github/repos/:repoId/pulls", async (c) => {
     return c.json({ error: "Access Abstained: Server administrators have restricted your access to this repository." }, 403);
   }
 
-  const token = repo.token;
+  const token = body.token || repo.token;
   const headers: Record<string, string> = {
     "Accept": "application/vnd.github+json",
     "User-Agent": "Flub-App"
@@ -1318,13 +1318,9 @@ app.post("/api/github/repos/:repoId/push", async (c) => {
     return c.json({ error: "Push Permission Denied: You do not have write permissions for this repository." }, 403);
   }
 
-  const token = repo.token;
+  const token = body.token || repo.token;
   if (!token) {
-    return c.json({ 
-      error: "GitHub Personal Access Token required for pushing code files. Please configure a token in the repository settings.",
-      simulated: true,
-      message: "Simulated push: \"" + message + "\" to " + path + " on branch " + (branch || repo.branch)
-    }, 400);
+    return c.json({ error: "GitHub Personal Access Token required for pushing code files. Please connect your GitHub account or configure a token in the repository settings." }, 400);
   }
 
   const cleanPath = path.startsWith("/") ? path.slice(1) : path;
@@ -1361,6 +1357,67 @@ app.post("/api/github/repos/:repoId/push", async (c) => {
     const pushData = await pushRes.json();
     if (!pushRes.ok) {
       return c.json({ error: (pushData as any).message || "Failed to push file", details: pushData }, pushRes.status as any);
+    }
+
+    return c.json({ success: true, commit: pushData.commit, content: pushData.content });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.post("/api/servers/:serverId/github/push-repo", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { userId, repoName, path, message, content, branch, token: clientToken, sha } = body;
+  
+  if (!repoName || !path) {
+    return c.json({ error: "repoName and path are required" }, 400);
+  }
+
+  // Find if server has a stored record with token for this repo
+  const repo: any = await c.env.DB.prepare(
+    "SELECT * FROM github_repositories WHERE server_id = ? AND LOWER(repo_name) = LOWER(?) ORDER BY token DESC LIMIT 1"
+  ).bind(serverId, repoName.trim()).first();
+
+  const token = clientToken || repo?.token;
+  if (!token) {
+    return c.json({ error: "GitHub Personal Access Token required. Please connect your GitHub account or have the repository owner share write permissions in chat." }, 400);
+  }
+
+  const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+  const targetBranch = branch || repo?.branch || "main";
+  const headers: Record<string, string> = {
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "Flub-App",
+    "Authorization": "Bearer " + token,
+    "Content-Type": "application/json"
+  };
+
+  try {
+    let fileSha = sha;
+    if (!fileSha) {
+      const getFile = await fetch("https://api.github.com/repos/" + repoName.trim() + "/contents/" + cleanPath + "?ref=" + targetBranch, { headers });
+      if (getFile.ok) {
+        const fileData: any = await getFile.json();
+        fileSha = fileData.sha;
+      }
+    }
+
+    const payload: any = {
+      message: message || ("Update " + cleanPath + " via Flub"),
+      content: btoa(unescape(encodeURIComponent(content || ""))),
+      branch: targetBranch
+    };
+    if (fileSha) payload.sha = fileSha;
+
+    const pushRes = await fetch("https://api.github.com/repos/" + repoName.trim() + "/contents/" + cleanPath, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const pushData = await pushRes.json();
+    if (!pushRes.ok) {
+      return c.json({ error: (pushData as any).message || "Failed to push file to GitHub", details: pushData }, pushRes.status as any);
     }
 
     return c.json({ success: true, commit: pushData.commit, content: pushData.content });

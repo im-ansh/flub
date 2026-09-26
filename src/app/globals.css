@@ -77,40 +77,41 @@
 }
 
 
-/* ─── Light theme with Lighter Pastel Accents ─── */
+/* ─── Ultra-clean, Premium Light Theme ─── */
 :root.light,
 .light,
 [data-theme="light"] {
-  --background: oklch(0.985 0.006 155);
-  --foreground: oklch(0.18 0.015 240);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.015 240);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.015 240);
+  /* Crisp clean neutral canvas (linear / apple style) */
+  --background: #f8fafc;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
   
-  /* Lighter Pastel Emerald / Mint Accent */
-  --primary: oklch(0.65 0.13 155);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.015 155);
-  --secondary-foreground: oklch(0.22 0.02 155);
-  --muted: oklch(0.96 0.01 155);
-  --muted-foreground: oklch(0.48 0.02 240);
-  --accent: oklch(0.94 0.025 155);
-  --accent-foreground: oklch(0.18 0.02 155);
-  --destructive: oklch(0.62 0.18 25);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.91 0.012 155);
-  --input: oklch(0.93 0.01 155);
-  --ring: oklch(0.65 0.13 155);
+  /* Rich emerald primary */
+  --primary: #10b981;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #10b981;
   --radius: 0.625rem;
-  --sidebar: oklch(0.975 0.008 155);
-  --sidebar-foreground: oklch(0.24 0.015 240);
-  --sidebar-primary: oklch(0.65 0.13 155);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.94 0.02 155);
-  --sidebar-accent-foreground: oklch(0.18 0.02 155);
-  --sidebar-border: oklch(0.91 0.012 155);
-  --sidebar-ring: oklch(0.65 0.13 155);
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #1e293b;
+  --sidebar-primary: #10b981;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #10b981;
 }
 
 /* ─── Pastel Accent Variations ─── */
@@ -247,10 +248,42 @@
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
 
 .light .glass, [data-theme="light"] .glass {
-  background: oklch(1 0 0 / 0.85);
-  border: 1px solid oklch(0.88 0.008 240 / 0.8);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+}
+
+.light .glass-light, [data-theme="light"] .glass-light {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(226, 232, 240, 0.6);
 }
 
 .light .scrollbar-thin::-webkit-scrollbar-thumb, [data-theme="light"] .scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: oklch(0.78 0.008 240);
+  background-color: #cbd5e1;
+  border-radius: 4px;
+}
+
+.light .scrollbar-thin::-webkit-scrollbar-thumb:hover, [data-theme="light"] .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+/* Light theme elevation & card shadows */
+.light .shadow-xs, [data-theme="light"] .shadow-xs {
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+.light .shadow-sm, [data-theme="light"] .shadow-sm {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+}
+.light .shadow-md, [data-theme="light"] .shadow-md {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+}
+.light .shadow-lg, [data-theme="light"] .shadow-lg {
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+}
+.light .shadow-2xl, [data-theme="light"] .shadow-2xl {
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.12);
 }

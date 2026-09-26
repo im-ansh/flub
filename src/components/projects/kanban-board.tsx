@@ -150,34 +150,45 @@ export function KanbanBoard() {
     setIsSyncingIssues(true);
     setSyncStatus(null);
     try {
-      const res = await fetch(`https://api.github.com/repos/${connectedRepo.repoName}/issues?state=open&per_page=10`);
-      let issues: any[] = [];
-      if (res.ok) {
-        issues = await res.json();
-      } else {
-        // Fallback demo issues if rate limited
-        issues = [
-          { title: "Fix WebSocket connection timeout in voice channels", body: "Issue #12 from GitHub" },
-          { title: "Implement dark mode contrast improvements", body: "Issue #14 from GitHub" }
-        ];
+      const ghToken = (typeof window !== "undefined" ? localStorage.getItem("flub_github_token") : null) || connectedRepo.token;
+      const headers: Record<string, string> = { "Accept": "application/vnd.github+json" };
+      if (ghToken && ghToken !== "configured") {
+        headers["Authorization"] = `Bearer ${ghToken}`;
+      }
+
+      const res = await fetch(`https://api.github.com/repos/${connectedRepo.repoName}/issues?state=open&per_page=20`, { headers });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        const errMsg = errJson.message || `HTTP ${res.status}: Failed to fetch GitHub issues`;
+        setSyncStatus(`GitHub Error: ${errMsg}. Connect GitHub via *g to sync private repos.`);
+        setTimeout(() => setSyncStatus(null), 5000);
+        return;
+      }
+
+      const issues: any[] = await res.json();
+      const realIssues = Array.isArray(issues) ? issues.filter(issue => !issue.pull_request) : [];
+
+      if (realIssues.length === 0) {
+        setSyncStatus(`No open issues found in ${connectedRepo.repoName}`);
+        setTimeout(() => setSyncStatus(null), 4000);
+        return;
       }
 
       let count = 0;
-      for (const issue of issues) {
-        // Filter out PRs which GitHub returns in issues endpoint
-        if (issue.pull_request) continue;
+      for (const issue of realIssues) {
         await createKanbanTask(
           selectedBoardId, 
-          `[#${issue.number || (count + 1)}] ${issue.title}`, 
+          `[#${issue.number}] ${issue.title}`, 
           issue.body || "Imported from GitHub Issue", 
           "todo"
         );
         count++;
       }
-      setSyncStatus(`Synced ${count} issue${count === 1 ? "" : "s"} from GitHub into To Do!`);
+      setSyncStatus(`Synced ${count} real issue${count === 1 ? "" : "s"} from GitHub into To Do!`);
       setTimeout(() => setSyncStatus(null), 4000);
     } catch (err: any) {
-      setSyncStatus("Failed to sync issues from GitHub");
+      setSyncStatus(`Failed to sync issues from GitHub: ${err.message}`);
+      setTimeout(() => setSyncStatus(null), 5000);
     } finally {
       setIsSyncingIssues(false);
     }
@@ -562,20 +573,20 @@ export function KanbanBoard() {
             return (
               <div 
                 key={col.id} 
-                className={`flex-shrink-0 w-80 bg-zinc-950/70 border rounded-2xl flex flex-col max-h-full transition-all ${
+                className={`flex-shrink-0 w-80 bg-muted/40 dark:bg-zinc-950/70 border rounded-2xl flex flex-col max-h-full transition-all shadow-xs ${
                   isDraggingOver 
                     ? "border-emerald-500/80 bg-emerald-950/15 shadow-[0_0_20px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/50" 
-                    : "border-zinc-800/80 hover:border-zinc-750"
+                    : "border-border hover:border-border/80"
                 }`}
                 onDragOver={(e) => handleDragOver(e, col.id)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, col.id)}
               >
                 {/* Column Header */}
-                <div className="p-4 border-b border-zinc-800/80 flex items-center justify-between">
+                <div className="p-4 border-b border-border flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <ColumnIcon className={`w-4 h-4 ${col.color}`} />
-                    <h3 className="font-semibold text-xs text-zinc-100 tracking-wide uppercase">{col.title}</h3>
+                    <h3 className="font-semibold text-xs text-foreground tracking-wide uppercase">{col.title}</h3>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${col.badgeBg}`}>
                       {columnTasks.length}
                     </span>
@@ -585,7 +596,7 @@ export function KanbanBoard() {
                       setActiveAddingColumn(activeAddingColumn === col.id ? null : col.id);
                       setNewTaskTitle("");
                     }}
-                    className="p-1 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 rounded-md transition-colors"
+                    className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
                     title={`Add task to ${col.title}`}
                   >
                     <Plus className="w-4 h-4" />
@@ -596,21 +607,21 @@ export function KanbanBoard() {
                 <div className="p-3 flex-1 overflow-y-auto space-y-2.5 min-h-[160px]">
                   {/* Inline Task Form */}
                   {activeAddingColumn === col.id && (
-                    <div className="bg-zinc-900 border border-zinc-700/80 rounded-xl p-3 shadow-md animate-in fade-in zoom-in-95 duration-150">
+                    <div className="bg-card border border-border rounded-xl p-3 shadow-md animate-in fade-in zoom-in-95 duration-150">
                       <form onSubmit={(e) => handleCreateInline(e, col.id)}>
                         <input 
                           type="text"
                           value={newTaskTitle}
                           onChange={e => setNewTaskTitle(e.target.value)}
                           placeholder="What needs to be done?..."
-                          className="w-full bg-transparent text-xs text-zinc-100 focus:outline-none placeholder:text-zinc-500 mb-2.5"
+                          className="w-full bg-transparent text-xs text-foreground focus:outline-none placeholder:text-muted-foreground mb-2.5"
                           autoFocus
                         />
                         <div className="flex items-center justify-end gap-1.5">
                           <button 
                             type="button" 
                             onClick={() => setActiveAddingColumn(null)} 
-                            className="px-2.5 py-1 text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                            className="px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                           >
                             Cancel
                           </button>
@@ -627,8 +638,8 @@ export function KanbanBoard() {
                   )}
 
                   {columnTasks.length === 0 && activeAddingColumn !== col.id && (
-                    <div className="h-28 flex flex-col items-center justify-center text-center p-4 border border-dashed border-zinc-800/60 rounded-xl">
-                      <p className="text-[11px] text-zinc-500">No tasks in {col.title.toLowerCase()}</p>
+                    <div className="h-28 flex flex-col items-center justify-center text-center p-4 border border-dashed border-border rounded-xl">
+                      <p className="text-[11px] text-muted-foreground">No tasks in {col.title.toLowerCase()}</p>
                       <button
                         onClick={() => setActiveAddingColumn(col.id)}
                         className="text-[11px] text-emerald-400 hover:underline mt-1 font-medium"
@@ -647,7 +658,7 @@ export function KanbanBoard() {
                         key={task.id}
                         draggable
                         onDragStart={(e) => handleDragStart(e, task.id)}
-                        className={`bg-zinc-900/90 border border-zinc-800 rounded-xl p-3.5 shadow-sm cursor-grab active:cursor-grabbing hover:border-zinc-700 hover:shadow-md transition-all group relative ${
+                        className={`bg-card border border-border rounded-xl p-3.5 shadow-xs cursor-grab active:cursor-grabbing hover:border-primary/50 hover:shadow-md transition-all group relative ${
                           draggedTaskId === task.id ? "opacity-40" : ""
                         }`}
                       >
@@ -656,11 +667,11 @@ export function KanbanBoard() {
                             <GripVertical className="w-3.5 h-3.5" />
                           </div>
                           <div className="flex-1 min-w-0 pr-6">
-                            <h4 className="text-xs font-semibold text-zinc-100 leading-snug break-words">
+                            <h4 className="text-xs font-semibold text-foreground leading-snug break-words">
                               {task.title}
                             </h4>
                             {task.description && (
-                              <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed line-clamp-2">
+                              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed line-clamp-2">
                                 {task.description}
                               </p>
                             )}
@@ -751,7 +762,7 @@ export function KanbanBoard() {
                   {activeAddingColumn !== col.id && (
                     <button
                       onClick={() => setActiveAddingColumn(col.id)}
-                      className="w-full py-2 border border-dashed border-zinc-800/80 hover:border-zinc-700 hover:bg-zinc-900/50 rounded-xl text-xs text-zinc-400 hover:text-zinc-200 transition-all flex items-center justify-center gap-1.5"
+                      className="w-full py-2 border border-dashed border-border hover:border-primary/50 hover:bg-muted/50 rounded-xl text-xs text-muted-foreground hover:text-foreground transition-all flex items-center justify-center gap-1.5"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add task</span>
@@ -771,7 +782,7 @@ export function KanbanBoard() {
           onClick={() => setIsModalOpen(false)}
         >
           <div 
-            className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+            className="w-full max-w-md bg-card border border-border rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
@@ -795,7 +806,7 @@ export function KanbanBoard() {
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   placeholder="e.g. Design Landing Page, Fix Auth Flow..."
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/80 placeholder:text-zinc-500"
+                  className="w-full bg-background border border-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:border-emerald-500/80 placeholder:text-muted-foreground"
                   autoFocus
                 />
               </div>
@@ -806,7 +817,7 @@ export function KanbanBoard() {
                   value={newTaskDescription}
                   onChange={(e) => setNewTaskDescription(e.target.value)}
                   placeholder="Add details, checklists, or notes..."
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/80 placeholder:text-zinc-500 resize-none min-h-[80px]"
+                  className="w-full bg-background border border-border rounded-xl px-3.5 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500/80 placeholder:text-muted-foreground resize-none min-h-[80px]"
                 />
               </div>
 

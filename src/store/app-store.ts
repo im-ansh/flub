@@ -191,6 +191,26 @@ export interface DiscussionRoom {
   hasAccess?: boolean;
 }
 
+export interface GitHubUser {
+  login: string;
+  id: number;
+  name: string;
+  avatar_url: string;
+  html_url: string;
+  public_repos: number;
+}
+
+export interface GitHubUserRepo {
+  id: number;
+  name: string;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+  description: string;
+  html_url: string;
+  stargazers_count: number;
+}
+
 export interface GitHubRepository {
   id: string;
   serverId: string;
@@ -527,6 +547,15 @@ interface AppState {
   deleteGitHubRepo: (repoId: string) => Promise<boolean>;
   setActiveGitHubRepo: (repo: GitHubRepository | null) => void;
 
+  // GitHub User Authentication & Repositories (*g)
+  githubToken: string | null;
+  githubUser: GitHubUser | null;
+  githubUserRepos: GitHubUserRepo[];
+  isGitHubConnecting: boolean;
+  connectGitHub: (token: string) => Promise<{ success: boolean; user?: GitHubUser; error?: string }>;
+  disconnectGitHub: () => void;
+  fetchUserGitHubRepos: () => Promise<void>;
+
   // Linear Integration
   linearIntegration: LinearIntegration | null;
   linearIssues: LinearIssue[];
@@ -788,6 +817,12 @@ export const useAppStore = create<AppState>()(
   discussionRooms: [],
   githubRepos: [],
   activeGitHubRepo: null,
+  githubToken: typeof window !== "undefined" ? localStorage.getItem("flub_github_token") : null,
+  githubUser: typeof window !== "undefined" && localStorage.getItem("flub_github_user") ? (() => {
+    try { return JSON.parse(localStorage.getItem("flub_github_user") || "null"); } catch { return null; }
+  })() : null,
+  githubUserRepos: [],
+  isGitHubConnecting: false,
   linearIntegration: null,
   linearIssues: [],
   linearSyncLogs: [],
@@ -2238,6 +2273,81 @@ export const useAppStore = create<AppState>()(
   },
 
   setActiveGitHubRepo: (repo) => set({ activeGitHubRepo: repo }),
+
+  connectGitHub: async (token: string) => {
+    const cleanToken = token.trim();
+    if (!cleanToken) return { success: false, error: "Please enter a valid GitHub Personal Access Token." };
+    set({ isGitHubConnecting: true });
+    try {
+      const res = await fetch("https://api.github.com/user", {
+        headers: {
+          "Authorization": `Bearer ${cleanToken}`,
+          "Accept": "application/vnd.github+json"
+        }
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || `GitHub error HTTP ${res.status}`);
+      }
+      const data: any = await res.json();
+      const user: GitHubUser = {
+        login: data.login,
+        id: data.id,
+        name: data.name || data.login,
+        avatar_url: data.avatar_url,
+        html_url: data.html_url,
+        public_repos: data.public_repos || 0
+      };
+      if (typeof window !== "undefined") {
+        localStorage.setItem("flub_github_token", cleanToken);
+        localStorage.setItem("flub_github_user", JSON.stringify(user));
+      }
+      set({ githubToken: cleanToken, githubUser: user, isGitHubConnecting: false });
+      await get().fetchUserGitHubRepos();
+      return { success: true, user };
+    } catch (err: any) {
+      set({ isGitHubConnecting: false });
+      return { success: false, error: err.message || "Failed to authenticate with GitHub" };
+    }
+  },
+
+  disconnectGitHub: () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("flub_github_token");
+      localStorage.removeItem("flub_github_user");
+    }
+    set({ githubToken: null, githubUser: null, githubUserRepos: [] });
+  },
+
+  fetchUserGitHubRepos: async () => {
+    const token = get().githubToken;
+    if (!token) return;
+    try {
+      const res = await fetch("https://api.github.com/user/repos?sort=updated&per_page=100&type=all", {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Accept": "application/vnd.github+json"
+        }
+      });
+      if (!res.ok) return;
+      const data: any = await res.json();
+      if (Array.isArray(data)) {
+        const repos: GitHubUserRepo[] = data.map((r: any) => ({
+          id: r.id,
+          name: r.name,
+          full_name: r.full_name,
+          private: !!r.private,
+          default_branch: r.default_branch || "main",
+          description: r.description || "",
+          html_url: r.html_url,
+          stargazers_count: r.stargazers_count || 0
+        }));
+        set({ githubUserRepos: repos });
+      }
+    } catch (err) {
+      console.warn("fetchUserGitHubRepos error:", err);
+    }
+  },
 
   fetchLinearIntegration: async (serverId: string) => {
     try {

@@ -122,18 +122,18 @@ export function ShortcutsModal() {
       onClick={() => setShortcutsModalOpen(false)}
     >
       <div 
-        className="w-full max-w-2xl bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-150"
+        className="w-full max-w-2xl bg-card border border-border text-card-foreground rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-5 border-b border-zinc-800/80 flex items-center justify-between bg-zinc-900/40">
+        <div className="p-5 border-b border-border flex items-center justify-between bg-muted/40">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-700/60 flex items-center justify-center text-emerald-400 shadow-inner">
+            <div className="w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center text-emerald-500 shadow-xs">
               <Keyboard className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-zinc-100 tracking-tight">Keyboard Shortcuts</h2>
+                <h2 className="text-base font-semibold text-foreground tracking-tight">Keyboard Shortcuts</h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5" />
                   Custom Keys
@@ -151,7 +151,7 @@ export function ShortcutsModal() {
         </div>
 
         {/* Search input */}
-        <div className="px-5 py-3 border-b border-zinc-800/60 bg-zinc-950/60 flex items-center gap-2.5">
+        <div className="px-5 py-3 border-b border-border bg-card flex items-center gap-2.5">
           <Search className="w-4 h-4 text-zinc-500 shrink-0" />
           <input
             type="text"
@@ -188,7 +188,7 @@ export function ShortcutsModal() {
                     {section.shortcuts.map((sc, i) => (
                       <div
                         key={i}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900/30 hover:bg-zinc-900/60 border border-zinc-800/40 transition-colors"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-muted border border-border/50 transition-colors"
                       >
                         <div className="flex items-center gap-2 text-xs text-zinc-300 font-medium">
                           <span>{sc.description}</span>
@@ -222,7 +222,7 @@ export function ShortcutsModal() {
         </div>
 
         {/* Footer tip */}
-        <div className="p-4 bg-zinc-900/30 border-t border-zinc-800 flex items-center justify-between text-xs text-zinc-400">
+        <div className="p-4 bg-muted/30 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-emerald-400">Tab</kbd> anytime outside typing to jump straight to chat input.</span>

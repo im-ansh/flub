@@ -55,7 +55,7 @@ export function JoinInviteModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-5">
+      <div className="w-full max-w-md bg-card border border-border text-card-foreground rounded-2xl p-6 shadow-2xl space-y-5">
         
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -90,7 +90,7 @@ export function JoinInviteModal() {
                 if (error) setError(null);
               }}
               placeholder="e.g. https://flub.app/join/f8a2c... or f8a2c..."
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-zinc-500"
+              className="w-full bg-background border border-border rounded-xl px-4 py-3 text-xs text-foreground focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-muted-foreground"
               autoFocus
             />
             <p className="text-[11px] text-zinc-500 mt-1.5">
@@ -109,7 +109,7 @@ export function JoinInviteModal() {
             <button
               type="button"
               onClick={() => setJoinInviteModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-zinc-900 text-zinc-300 hover:bg-zinc-800 transition-colors"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
             >
               Cancel
             </button>

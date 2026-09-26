@@ -402,7 +402,7 @@ export function MessageInputBubble({
       {/* Main Unified Input Bubble (Matching Reference Image) */}
       <form
         onSubmit={handleFormSubmit}
-        className={`relative z-10 flex items-center gap-2 bg-muted/50 dark:bg-[#1e1f22]/90 border border-border px-3 py-2 shadow-xs focus-within:shadow-md focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/25 transition-all ${
+        className={`relative z-10 flex items-center gap-2 bg-card dark:bg-[#1e1f22]/90 border border-border px-3 py-2 shadow-xs focus-within:shadow-md focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/25 transition-all ${
           replyingTo ? 'rounded-b-2xl rounded-t-none' : 'rounded-2xl'
         }`}
       >
