@@ -60,7 +60,16 @@ function AppShell() {
               </main>
             ) : !activeServerId ? (
               <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
-                {activeView === "dm" ? <DMView /> : <DiscoverView />}
+                {activeView === "dm" ? (
+                  <div className="flex-1 flex min-w-0 h-full overflow-hidden">
+                    <DMView />
+                    {activeThreadId && <ThreadSidebar />}
+                  </div>
+                ) : activeView === "projects" ? (
+                  <KanbanBoard />
+                ) : (
+                  <DiscoverView />
+                )}
                 <FollowedSidebar />
                 <UserProfilePanel />
               </main>
@@ -69,7 +78,7 @@ function AppShell() {
                 <ChannelSidebar />
                 <main className="flex-1 flex min-w-0 bg-background relative">
                   {renderActiveView()}
-                  {activeView === "chat" && (activeThreadId ? <ThreadSidebar /> : <MembersSidebar />)}
+                  {(activeView === "chat" || activeView === "dm") && (activeThreadId ? <ThreadSidebar /> : <MembersSidebar />)}
                   <UserProfilePanel />
                 </main>
               </>

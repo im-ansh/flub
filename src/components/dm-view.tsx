@@ -1,12 +1,11 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Send, Image as ImageIcon, Smile, X, User, Reply, Bookmark, Trash2 } from "lucide-react";
+import { Send, Image as ImageIcon, Smile, X, User, Reply, Bookmark, Trash2, MessageSquare, Edit2, Check } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
+import { EmojiPicker } from "@/components/emoji-picker";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -34,7 +33,25 @@ async function compressImage(file: File, maxWidth = 1920): Promise<Blob> {
 }
 
 export function DMView() {
-  const { activeDmId, dms, messages, sendMessage, currentUser, setProfilePanelUserId, fetchMessages, toggleBookmark, bookmarkedMessages, connectDmWebSocket, deleteMessage, replyDrafts, setReplyDraft } = useAppStore();
+  const { 
+    activeDmId, 
+    dms, 
+    messages, 
+    sendMessage, 
+    currentUser, 
+    setProfilePanelUserId, 
+    fetchMessages, 
+    toggleBookmark, 
+    bookmarkedMessages, 
+    connectDmWebSocket, 
+    deleteMessage, 
+    editMessage,
+    toggleReaction,
+    replyDrafts, 
+    setReplyDraft,
+    setActiveThreadId
+  } = useAppStore();
+
   const [message, setMessage] = useState("");
   const replyingTo = activeDmId && replyDrafts ? replyDrafts[activeDmId] : null;
   const setReplyingTo = (val: any) => {
@@ -42,6 +59,11 @@ export function DMView() {
       setReplyDraft(activeDmId, val ? { id: val.id, userName: val.userName, content: val.content } : null);
     }
   };
+
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editContent, setEditContent] = useState("");
+  const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
+
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -139,14 +161,23 @@ export function DMView() {
     return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   };
 
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`message-${msgId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("bg-emerald-500/15");
+      setTimeout(() => el.classList.remove("bg-emerald-500/15"), 1200);
+    }
+  };
+
   return (
     <div className="flex flex-col flex-1 bg-background h-full min-w-0">
       {/* Header */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 z-10">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 z-10 bg-card/60 backdrop-blur">
+        <div className="flex items-center gap-3">
           <div className="relative">
             {friendAvatar ? (
-              <img src={friendAvatar} alt={friendName} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover" />
+              <img src={friendAvatar} alt={friendName} className="w-8 h-8 rounded-full object-cover" />
             ) : (
               <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-sm">
                 {friendName.charAt(0).toUpperCase()}
@@ -156,21 +187,28 @@ export function DMView() {
           </div>
           <div className="min-w-0">
             <h2 className="font-semibold text-sm text-foreground truncate">{friendName}</h2>
+            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+              <span className={`w-1.5 h-1.5 rounded-full ${friendStatus === 'online' ? 'bg-emerald-500' : 'bg-zinc-500'}`} />
+              {friendStatus === 'online' ? 'Online' : 'Offline'}
+            </p>
           </div>
         </div>
       </div>
 
-
-      {/* Messages */}
+      {/* Messages Scroll Area */}
       <ScrollArea className="flex-1 p-5">
-        <div className="space-y-6">
+        <div className="space-y-5">
           {channelMessages.map((msg, idx) => {
+            const isMe = msg.userId === currentUser.id;
             const isConsecutive = idx > 0 && channelMessages[idx - 1].userId === msg.userId && new Date(msg.timestamp).getTime() - new Date(channelMessages[idx - 1].timestamp).getTime() < 300000;
+            const repliedMsg = msg.reply_to_id ? channelMessages.find(m => m.id === msg.reply_to_id) : null;
+            const threadReplies = channelMessages.filter(m => m.reply_to_id === msg.id);
+
             return (
-              <div key={msg.id || idx} id={`message-${msg.id}`} className={`group flex gap-4 transition-colors duration-500 rounded-md p-1 -m-1 ${isConsecutive ? "mt-1" : ""}`}>
+              <div key={msg.id || idx} id={`message-${msg.id}`} className={`group flex gap-4 transition-colors duration-500 rounded-lg p-1.5 -m-1.5 hover:bg-muted/30 ${isConsecutive ? "mt-1" : ""}`}>
                 {!isConsecutive ? (
-                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center shrink-0 overflow-hidden">
-                    {msg.userId === currentUser.id ? (
+                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center shrink-0 overflow-hidden mt-0.5">
+                    {isMe ? (
                       currentUser.avatar ? <img src={currentUser.avatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : <div className="font-medium text-sm text-muted-foreground">{msg.userName.charAt(0).toUpperCase()}</div>
                     ) : (
                       friendAvatar ? <img src={friendAvatar} alt="Avatar" loading="lazy" decoding="async" className="w-full h-full object-cover" /> : <div className="font-medium text-sm text-muted-foreground">{msg.userName.charAt(0).toUpperCase()}</div>
@@ -185,31 +223,115 @@ export function DMView() {
                 <div className="flex-1 min-w-0 relative">
                   {/* Hover Actions */}
                   <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
-                    <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
-                    <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-emerald-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
-                    {msg.userId === currentUser.id && (
-                      <button onClick={() => deleteMessage(activeDm.id, msg.id)} className="p-1 hover:bg-muted text-red-500/70 hover:text-red-500 hover:bg-red-500/10 rounded" title="Delete"><Trash2 className="w-3 h-3"/></button>
+                    <button 
+                      onClick={() => setReactionMessageId(reactionMessageId === msg.id ? null : msg.id)} 
+                      className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" 
+                      title="Add Reaction"
+                    >
+                      <Smile className="w-3 h-3"/>
+                    </button>
+                    <button 
+                      onClick={() => setActiveThreadId(msg.id)} 
+                      className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" 
+                      title="Reply in thread"
+                    >
+                      <MessageSquare className="w-3 h-3"/>
+                    </button>
+                    <button 
+                      onClick={() => setReplyingTo(msg)} 
+                      className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" 
+                      title="Quote Reply"
+                    >
+                      <Reply className="w-3 h-3"/>
+                    </button>
+                    <button 
+                      onClick={() => toggleBookmark(msg.id)} 
+                      className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-emerald-400" : "text-muted-foreground hover:text-foreground"}`} 
+                      title="Bookmark"
+                    >
+                      <Bookmark className="w-3 h-3"/>
+                    </button>
+                    {isMe && (
+                      <button 
+                        onClick={() => { setEditingMessageId(msg.id); setEditContent(msg.content); }} 
+                        className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" 
+                        title="Edit"
+                      >
+                        <Edit2 className="w-3 h-3"/>
+                      </button>
+                    )}
+                    {isMe && (
+                      <button 
+                        onClick={() => deleteMessage(activeDm.id, msg.id)} 
+                        className="p-1 hover:bg-muted text-red-500/70 hover:text-red-500 hover:bg-red-500/10 rounded" 
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3 h-3"/>
+                      </button>
                     )}
                   </div>
 
+                  {/* Reply Reference Header with curved branch line */}
                   {msg.reply_to_id && (
-                    <div className="flex items-center gap-2 mb-1 text-[11px] text-muted-foreground">
-                      <Reply className="w-3 h-3 shrink-0" />
-                      <span className="truncate">
-                        Replying to <span className="font-semibold">{channelMessages.find(m => m.id === msg.reply_to_id)?.userName || "someone"}</span>:{" "}
-                        {channelMessages.find(m => m.id === msg.reply_to_id)?.content}
+                    <div 
+                      onClick={() => scrollToMessage(msg.reply_to_id!)}
+                      className="flex items-center gap-2 mb-1 text-xs text-muted-foreground cursor-pointer group/reply hover:text-foreground transition-colors"
+                    >
+                      <div className="w-5 h-3.5 border-l-2 border-t-2 border-zinc-600/50 rounded-tl-[8px] -mb-1 ml-1 shrink-0" />
+                      <Reply className="w-3 h-3 text-emerald-400 shrink-0" />
+                      <span className="truncate max-w-md">
+                        Replying to <span className="font-semibold text-foreground">@{repliedMsg?.userName || "someone"}</span>:{" "}
+                        <span className="italic opacity-80">{repliedMsg?.content || "original message"}</span>
                       </span>
                     </div>
                   )}
 
                   {!isConsecutive && (
-                    <div className="flex items-baseline gap-2 mb-1">
-                      <span onClick={() => setProfilePanelUserId(msg.userId)} className="font-medium text-[15px] cursor-pointer hover:underline">{msg.userName}</span>
-                      <span className="text-xs text-muted-foreground">{formatDate(msg.timestamp)}</span>
-
+                    <div className="flex items-baseline gap-2 mb-0.5">
+                      <span 
+                        onClick={() => setProfilePanelUserId(msg.userId)} 
+                        className="font-medium text-xs text-foreground cursor-pointer hover:underline"
+                      >
+                        {msg.userName}
+                      </span>
+                      {isMe && (
+                        <span className="text-[9px] font-medium px-1 py-px rounded bg-muted text-muted-foreground">you</span>
+                      )}
+                      <span className="text-[10px] text-muted-foreground">{formatDate(msg.timestamp)}</span>
                     </div>
                   )}
-                  {msg.content && <RichText content={msg.content} />}
+
+                  {/* Inline Message Edit */}
+                  {editingMessageId === msg.id ? (
+                    <div className="mt-1">
+                      <textarea
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        className="w-full bg-muted/50 border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:border-foreground/30 resize-none min-h-[60px]"
+                        autoFocus
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            if (editContent.trim()) {
+                              editMessage(activeDm.id, msg.id, editContent.trim());
+                              setEditingMessageId(null);
+                            }
+                          }
+                          if (e.key === "Escape") {
+                            setEditingMessageId(null);
+                          }
+                        }}
+                      />
+                      <div className="text-[10px] text-muted-foreground mt-1">
+                        escape to <button onClick={() => setEditingMessageId(null)} className="text-foreground hover:underline">cancel</button> • enter to <button onClick={() => { if (editContent.trim()) { editMessage(activeDm.id, msg.id, editContent.trim()); setEditingMessageId(null); } }} className="text-foreground hover:underline">save</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {msg.content && <RichText content={msg.content} />}
+                      {msg.edited && <span className="text-[10px] text-muted-foreground ml-1">(edited)</span>}
+                    </>
+                  )}
                   
                   {/* Attachments */}
                   {msg.attachments && msg.attachments.length > 0 && (
@@ -221,6 +343,68 @@ export function DMView() {
                       ))}
                     </div>
                   )}
+
+                  {/* Thread Replies Branch Section */}
+                  {threadReplies.length > 0 && (
+                    <div className="mt-2 flex items-center gap-2 group/branch">
+                      <div className="w-5 h-4 border-l-2 border-b-2 border-zinc-600/50 rounded-bl-[8px] -mt-2 ml-1 shrink-0" />
+                      <button 
+                        onClick={() => setActiveThreadId(msg.id)} 
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/90 border border-zinc-700/70 text-xs text-zinc-200 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="font-semibold text-emerald-400">
+                          {threadReplies.length} {threadReplies.length === 1 ? "reply" : "replies"}
+                        </span>
+                        <span className="text-[10px] text-zinc-400">
+                          Last reply {formatDate(threadReplies[threadReplies.length - 1]?.timestamp || Date.now())}
+                        </span>
+                        <span className="text-[10px] text-emerald-400/90 font-bold ml-1">View thread →</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Reactions Display */}
+                  {msg.reactions && msg.reactions.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {(() => {
+                        const grouped: Record<string, string[]> = {};
+                        msg.reactions.forEach(r => {
+                          if (!grouped[r.emoji]) grouped[r.emoji] = [];
+                          grouped[r.emoji].push(r.userId);
+                        });
+                        return Object.entries(grouped).map(([emoji, userIds]) => {
+                          const hasReacted = userIds.includes(currentUser.id);
+                          return (
+                            <button
+                              key={emoji}
+                              onClick={() => toggleReaction(activeDm.id, msg.id, emoji)}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition-colors ${
+                                hasReacted 
+                                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" 
+                                  : "bg-muted/50 border-border hover:bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              <span>{emoji}</span>
+                              <span className="text-[10px] font-medium">{userIds.length}</span>
+                            </button>
+                          );
+                        });
+                      })()}
+                    </div>
+                  )}
+
+                  {/* Emoji Picker Popover */}
+                  {reactionMessageId === msg.id && (
+                    <div className="absolute right-0 top-6 z-50 animate-in fade-in zoom-in-95 duration-100">
+                      <EmojiPicker 
+                        onSelect={(emoji: any) => { 
+                          toggleReaction(activeDm.id, msg.id, emoji.native); 
+                          setReactionMessageId(null); 
+                        }} 
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -229,8 +413,25 @@ export function DMView() {
         </div>
       </ScrollArea>
 
-      {/* Input */}
-      <div className="p-5 pt-2">
+      {/* Input Area */}
+      <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
+        {/* Reply Tagged Banner */}
+        {replyingTo && (
+          <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
+              <Reply className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="truncate">Replying to <span className="font-semibold text-foreground">@{replyingTo.userName}</span></span>
+            </div>
+            <button 
+              onClick={() => setReplyingTo(null)} 
+              className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors"
+              title="Cancel reply (Esc)"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {pendingFiles.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2">
             {pendingFiles.map((f, i) => (
@@ -250,57 +451,71 @@ export function DMView() {
             ))}
           </div>
         )}
-        <form onSubmit={handleSend} className="relative">
+
+        <form 
+          onSubmit={handleSend} 
+          className={`relative z-10 flex items-end gap-3 bg-card border border-border px-3 py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
+        >
           <input
             type="file"
             multiple
             className="hidden"
             ref={fileInputRef}
             onChange={handleFileSelect}
-            accept="image/*"
+            accept="image/*,.gif"
           />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-              >
-                <ImageIcon className="w-4 h-4" />
-              </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5"
+            title="Attach file"
+          >
+            <ImageIcon className="w-4 h-4" />
+          </button>
           
           <input
             id="dm-message-input"
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder={`Message @${friendName}`}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && replyingTo) {
+                setReplyingTo(null);
+              }
+            }}
+            placeholder={uploading ? "Uploading..." : `Message @${friendName}...`}
             disabled={uploading}
-            className="w-full bg-muted/30 border border-border/50 rounded-full pl-14 pr-28 py-3.5 text-[15px] focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 transition-all placeholder:text-muted-foreground/50 disabled:opacity-50"
+            className="flex-1 bg-transparent text-sm px-2 py-2 focus:outline-none placeholder:text-muted-foreground max-h-32 overflow-y-auto min-h-[40px] resize-none"
+            autoFocus
           />
 
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+          <div className="hidden sm:flex items-center gap-1.5 self-center mr-1">
             <kbd 
-              className="hidden sm:inline-flex text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+              className="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
               title="Press Tab anywhere to select this message bubble"
             >
               Tab
             </kbd>
-            <button
-              type="submit"
-              disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-40 transition-colors shadow-sm"
-            >
-              <Send className="w-4 h-4 ml-0.5" />
-            </button>
           </div>
+
+          <button
+            type="submit"
+            disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
+            className="p-2 rounded-lg bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity mb-0.5"
+            title="Send"
+          >
+            <Send className="w-4 h-4" />
+          </button>
         </form>
       </div>
 
+      {/* Lightbox */}
       {lightboxUrl && (
-        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8" onClick={() => setLightboxUrl(null)}>
-          <button className="absolute top-4 right-4 sm:top-8 sm:right-8 w-10 h-10 bg-muted/50 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-            <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-8" onClick={() => setLightboxUrl(null)}>
+          <img src={lightboxUrl} alt="" className="max-w-full max-h-full rounded-lg object-contain" />
+          <button onClick={() => setLightboxUrl(null)} className="absolute top-6 right-6 text-white/80 hover:text-white">
+            <X className="w-6 h-6" />
           </button>
-          <img src={lightboxUrl} alt="Enlarged" className="max-w-full max-h-full object-contain rounded-md shadow-2xl" onClick={e => e.stopPropagation()} />
         </div>
       )}
     </div>

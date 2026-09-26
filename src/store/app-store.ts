@@ -280,7 +280,7 @@ interface AppState {
   setActiveView: (view: ViewTab) => void;
   setActiveThreadId: (id: string | null) => void;
   fetchKanbanTasks: (serverId: string) => Promise<void>;
-  createKanbanTask: (serverId: string, title: string, description: string) => Promise<void>;
+  createKanbanTask: (serverId: string, title: string, description?: string, status?: KanbanTask["status"]) => Promise<void>;
   updateKanbanTaskStatus: (taskId: string, status: KanbanTask["status"]) => Promise<void>;
   deleteKanbanTask: (taskId: string) => Promise<void>;
 
@@ -1113,14 +1113,15 @@ export const useAppStore = create<AppState>()(
       }
     } catch (e) {}
   },
-  createKanbanTask: async (serverId, title, description) => {
+  createKanbanTask: async (serverId, title, description = "", status = "todo") => {
+    const targetServerId = serverId || get().activeServerId || get().currentUser?.id || "personal";
     const tempId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const newTask: KanbanTask = {
       id: tempId,
-      server_id: serverId,
+      server_id: targetServerId,
       title,
       description: description || "",
-      status: "todo",
+      status: status || "todo",
       created_at: new Date().toISOString(),
     };
 
@@ -1131,10 +1132,10 @@ export const useAppStore = create<AppState>()(
 
     // 2. Persist to remote database
     try {
-      const res = await fetch(`${API_URL}/api/servers/${serverId}/tasks`, {
+      const res = await fetch(`${API_URL}/api/servers/${targetServerId}/tasks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: tempId, title, description: description || "", status: "todo" })
+        body: JSON.stringify({ id: tempId, title, description: description || "", status: status || "todo" })
       });
       if (res.ok) {
         const saved = await res.json();
@@ -1144,7 +1145,9 @@ export const useAppStore = create<AppState>()(
           }));
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn("createKanbanTask error:", e);
+    }
   },
   updateKanbanTaskStatus: async (taskId, status) => {
     const prev = get().kanbanTasks;
