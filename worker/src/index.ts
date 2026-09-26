@@ -950,8 +950,18 @@ app.delete("/api/lectures/:lectureId", async (c) => {
 
 app.get("/api/servers/:serverId/rooms", async (c) => {
   try {
-    const { results } = await c.env.DB.prepare("SELECT * FROM discussion_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(c.req.param("serverId")).all();
+    const serverId = c.req.param("serverId");
+    const userId = c.req.query("userId");
+    const { results } = await c.env.DB.prepare("SELECT * FROM discussion_rooms WHERE server_id = ? ORDER BY created_at DESC").bind(serverId).all();
     
+    let isAdmin = false;
+    if (userId && userId !== "pending") {
+      const member = await c.env.DB.prepare("SELECT role FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).first();
+      if (member && ((member as any).role === "Admin" || (member as any).role === "Owner")) {
+        isAdmin = true;
+      }
+    }
+
     const roomsWithCount = await Promise.all((results || []).map(async (r: any) => {
       let activeCount = 0;
       try {
@@ -963,6 +973,30 @@ app.get("/api/servers/:serverId/rooms", async (c) => {
           activeCount = typeof data?.count === "number" ? data.count : 0;
         }
       } catch (e) {}
+
+      let allowedMembers: string[] = [];
+      try {
+        if (r.allowed_members) {
+          allowedMembers = typeof r.allowed_members === "string" ? JSON.parse(r.allowed_members) : r.allowed_members;
+        }
+      } catch (e) {
+        allowedMembers = [];
+      }
+
+      let attachedRepo = null;
+      try {
+        if (r.attached_repo) {
+          attachedRepo = typeof r.attached_repo === "string" && r.attached_repo.startsWith("{") ? JSON.parse(r.attached_repo) : r.attached_repo;
+        }
+      } catch (e) {
+        attachedRepo = r.attached_repo;
+      }
+
+      const isPrivate = r.is_private === 1 || r.is_private === true;
+      let hasAccess = true;
+      if (isPrivate && userId && userId !== "pending") {
+        hasAccess = isAdmin || r.creator_id === userId || allowedMembers.includes(userId);
+      }
 
       return {
         id: r.id,
@@ -976,7 +1010,14 @@ app.get("/api/servers/:serverId/rooms", async (c) => {
         current_count: activeCount,
         creatorId: r.creator_id,
         creator_id: r.creator_id,
-        created_at: r.created_at
+        created_at: r.created_at,
+        isPrivate,
+        is_private: isPrivate,
+        allowedMembers,
+        allowed_members: allowedMembers,
+        attachedRepo,
+        attached_repo: attachedRepo,
+        hasAccess
       };
     }));
 
@@ -990,26 +1031,68 @@ app.post("/api/servers/:serverId/rooms", async (c) => {
   const serverId = c.req.param("serverId");
   const body = await c.req.json();
   const id = body.id || crypto.randomUUID();
+  const isPrivate = body.isPrivate ? 1 : 0;
+  const allowedMembers = Array.isArray(body.allowedMembers) ? JSON.stringify(body.allowedMembers) : (body.allowedMembers || "[]");
+  const attachedRepo = body.attachedRepo ? (typeof body.attachedRepo === "string" ? body.attachedRepo : JSON.stringify(body.attachedRepo)) : null;
 
   try {
     await c.env.DB.prepare("INSERT OR IGNORE INTO servers (id, name) VALUES (?, 'Flub Server')").bind(serverId).run();
   } catch (e) {}
 
   try {
-    await c.env.DB.prepare("INSERT INTO discussion_rooms (id, server_id, name, topic, max_capacity, creator_id) VALUES (?, ?, ?, ?, ?, ?)").bind(
-      id, serverId, body.name, body.topic || null, body.maxCapacity || 10, body.creatorId || "guest"
+    await c.env.DB.prepare(
+      "INSERT INTO discussion_rooms (id, server_id, name, topic, max_capacity, creator_id, is_private, allowed_members, attached_repo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(
+      id, serverId, body.name, body.topic || null, body.maxCapacity || 10, body.creatorId || "guest", isPrivate, allowedMembers, attachedRepo
     ).run();
   } catch (e: any) {
     try {
-      await c.env.DB.prepare("UPDATE discussion_rooms SET name = ?, topic = ?, max_capacity = ? WHERE id = ?").bind(
-        body.name, body.topic || null, body.maxCapacity || 10, id
+      await c.env.DB.prepare(
+        "UPDATE discussion_rooms SET name = ?, topic = ?, max_capacity = ?, is_private = ?, allowed_members = ?, attached_repo = ? WHERE id = ?"
+      ).bind(
+        body.name, body.topic || null, body.maxCapacity || 10, isPrivate, allowedMembers, attachedRepo, id
       ).run();
     } catch (e2) {
-      return c.json({ error: String(e2) }, 500);
+      try {
+        await c.env.DB.prepare("INSERT INTO discussion_rooms (id, server_id, name, topic, max_capacity, creator_id) VALUES (?, ?, ?, ?, ?, ?)").bind(
+          id, serverId, body.name, body.topic || null, body.maxCapacity || 10, body.creatorId || "guest"
+        ).run();
+      } catch (e3) {
+        return c.json({ error: String(e3) }, 500);
+      }
     }
   }
 
-  return c.json({ id, server_id: serverId, ...body }, 201);
+  return c.json({
+    id,
+    server_id: serverId,
+    ...body,
+    isPrivate: isPrivate === 1,
+    allowedMembers: typeof allowedMembers === "string" ? JSON.parse(allowedMembers) : allowedMembers,
+    attachedRepo: body.attachedRepo || null
+  }, 201);
+});
+
+app.patch("/api/servers/:serverId/rooms/:roomId", async (c) => {
+  const { serverId, roomId } = c.req.param();
+  const body = await c.req.json();
+  const updates = [];
+  const params = [];
+  if (body.name !== undefined) { updates.push("name = ?"); params.push(body.name); }
+  if (body.topic !== undefined) { updates.push("topic = ?"); params.push(body.topic); }
+  if (body.maxCapacity !== undefined) { updates.push("max_capacity = ?"); params.push(body.maxCapacity); }
+  if (body.isPrivate !== undefined) { updates.push("is_private = ?"); params.push(body.isPrivate ? 1 : 0); }
+  if (body.allowedMembers !== undefined) { updates.push("allowed_members = ?"); params.push(JSON.stringify(body.allowedMembers)); }
+  if (body.attachedRepo !== undefined) {
+    updates.push("attached_repo = ?");
+    params.push(body.attachedRepo ? (typeof body.attachedRepo === "string" ? body.attachedRepo : JSON.stringify(body.attachedRepo)) : null);
+  }
+
+  if (updates.length > 0) {
+    params.push(roomId, serverId);
+    await c.env.DB.prepare(`UPDATE discussion_rooms SET ${updates.join(", ")} WHERE id = ? AND server_id = ?`).bind(...params).run();
+  }
+  return c.json({ success: true, id: roomId, ...body });
 });
 
 app.delete("/api/rooms/:roomId", async (c) => {
@@ -1028,6 +1111,262 @@ app.delete("/api/servers/:serverId/rooms/:roomId", async (c) => {
     await c.env.DB.prepare("DELETE FROM messages WHERE channel_id = ?").bind(roomId).run();
   } catch (e) {}
   return c.json({ success: true, id: roomId });
+});
+
+// --------------------------------------------------------
+// GitHub Repositories API
+// --------------------------------------------------------
+
+app.get("/api/servers/:serverId/github/repos", async (c) => {
+  const serverId = c.req.param("serverId");
+  const roomId = c.req.query("roomId");
+  
+  try {
+    let query = "SELECT * FROM github_repositories WHERE server_id = ?";
+    const params = [serverId];
+    if (roomId) {
+      query += " AND (room_id = ? OR room_id IS NULL)";
+      params.push(roomId);
+    }
+    query += " ORDER BY created_at DESC";
+
+    const { results } = await c.env.DB.prepare(query).bind(...params).all();
+    const mapped = (results || []).map((r: any) => ({
+      id: r.id,
+      serverId: r.server_id,
+      roomId: r.room_id,
+      repoName: r.repo_name,
+      branch: r.branch || "main",
+      token: r.token ? "configured" : null,
+      hasToken: !!r.token,
+      description: r.description || "",
+      attachedTo: r.attached_to || "kanban",
+      abstainedUsers: r.abstained_users ? JSON.parse(r.abstained_users) : [],
+      userPermissions: r.user_permissions ? JSON.parse(r.user_permissions) : {},
+      createdBy: r.created_by,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at
+    }));
+    return c.json(mapped);
+  } catch (err: any) {
+    console.error("Fetch github repos error:", err);
+    return c.json([]);
+  }
+});
+
+app.post("/api/servers/:serverId/github/repos", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const id = body.id || crypto.randomUUID();
+  const repoName = body.repoName?.trim();
+  const branch = body.branch?.trim() || "main";
+  const token = body.token?.trim() || null;
+  const description = body.description?.trim() || null;
+  const roomId = body.roomId || null;
+  const attachedTo = body.attachedTo || (roomId ? "room" : "kanban");
+  const createdBy = body.createdBy || null;
+
+  if (!repoName) {
+    return c.json({ error: "Repository name is required (owner/repo)" }, 400);
+  }
+
+  try {
+    await c.env.DB.prepare(
+      "INSERT INTO github_repositories (id, server_id, room_id, repo_name, branch, token, description, attached_to, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(id, serverId, roomId, repoName, branch, token, description, attachedTo, createdBy).run();
+
+    if (roomId) {
+      const repoPayload = JSON.stringify({ repo: repoName, branch, repoId: id });
+      await c.env.DB.prepare("UPDATE discussion_rooms SET attached_repo = ? WHERE id = ?").bind(repoPayload, roomId).run().catch(() => {});
+    }
+
+    return c.json({
+      id,
+      serverId,
+      roomId,
+      repoName,
+      branch,
+      description,
+      attachedTo,
+      abstainedUsers: [],
+      userPermissions: {},
+      createdBy
+    }, 201);
+  } catch (err: any) {
+    console.error("Create github repo error:", err);
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.patch("/api/github/repos/:repoId/permissions", async (c) => {
+  const repoId = c.req.param("repoId");
+  const body = await c.req.json();
+  const { abstainedUsers, userPermissions } = body;
+
+  try {
+    const updates = [];
+    const params = [];
+    if (abstainedUsers !== undefined) {
+      updates.push("abstained_users = ?");
+      params.push(JSON.stringify(abstainedUsers));
+    }
+    if (userPermissions !== undefined) {
+      updates.push("user_permissions = ?");
+      params.push(JSON.stringify(userPermissions));
+    }
+    updates.push("updated_at = CURRENT_TIMESTAMP");
+
+    if (updates.length > 0) {
+      params.push(repoId);
+      await c.env.DB.prepare("UPDATE github_repositories SET " + updates.join(", ") + " WHERE id = ?").bind(...params).run();
+    }
+    return c.json({ success: true, repoId, abstainedUsers, userPermissions });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.patch("/api/github/repos/:repoId", async (c) => {
+  const repoId = c.req.param("repoId");
+  const body = await c.req.json();
+  try {
+    const updates = [];
+    const params = [];
+    if (body.branch !== undefined) { updates.push("branch = ?"); params.push(body.branch); }
+    if (body.description !== undefined) { updates.push("description = ?"); params.push(body.description); }
+    if (body.token !== undefined) { updates.push("token = ?"); params.push(body.token); }
+    if (body.attachedTo !== undefined) { updates.push("attached_to = ?"); params.push(body.attachedTo); }
+    if (body.roomId !== undefined) { updates.push("room_id = ?"); params.push(body.roomId); }
+    updates.push("updated_at = CURRENT_TIMESTAMP");
+
+    if (updates.length > 0) {
+      params.push(repoId);
+      await c.env.DB.prepare("UPDATE github_repositories SET " + updates.join(", ") + " WHERE id = ?").bind(...params).run();
+    }
+    return c.json({ success: true, id: repoId });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.delete("/api/github/repos/:repoId", async (c) => {
+  const repoId = c.req.param("repoId");
+  try {
+    await c.env.DB.prepare("DELETE FROM github_repositories WHERE id = ?").bind(repoId).run();
+    return c.json({ success: true, id: repoId });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.post("/api/github/repos/:repoId/pulls", async (c) => {
+  const repoId = c.req.param("repoId");
+  const body = await c.req.json();
+  const { userId, title, head, base, bodyText } = body;
+
+  const repo: any = await c.env.DB.prepare("SELECT * FROM github_repositories WHERE id = ?").bind(repoId).first();
+  if (!repo) return c.json({ error: "Repository not found" }, 404);
+
+  const abstained: string[] = repo.abstained_users ? JSON.parse(repo.abstained_users) : [];
+  if (userId && abstained.includes(userId)) {
+    return c.json({ error: "Access Abstained: Server administrators have restricted your access to this repository." }, 403);
+  }
+
+  const token = repo.token;
+  const headers: Record<string, string> = {
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "Flub-App"
+  };
+  if (token) headers["Authorization"] = "Bearer " + token;
+
+  try {
+    const res = await fetch("https://api.github.com/repos/" + repo.repo_name + "/pulls", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        head,
+        base: base || repo.branch || "main",
+        body: bodyText || ("Pull request created from Flub by user " + userId)
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return c.json({ error: (data as any).message || "GitHub API error", details: data }, res.status as any);
+    }
+    return c.json({ success: true, pr: data });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.post("/api/github/repos/:repoId/push", async (c) => {
+  const repoId = c.req.param("repoId");
+  const body = await c.req.json();
+  const { userId, path, message, content, branch, sha } = body;
+
+  const repo: any = await c.env.DB.prepare("SELECT * FROM github_repositories WHERE id = ?").bind(repoId).first();
+  if (!repo) return c.json({ error: "Repository not found" }, 404);
+
+  const abstained: string[] = repo.abstained_users ? JSON.parse(repo.abstained_users) : [];
+  if (userId && abstained.includes(userId)) {
+    return c.json({ error: "Access Abstained: Server administrators have restricted your access to this repository." }, 403);
+  }
+
+  const permissions: Record<string, any> = repo.user_permissions ? JSON.parse(repo.user_permissions) : {};
+  if (userId && permissions[userId] && permissions[userId].can_push === false) {
+    return c.json({ error: "Push Permission Denied: You do not have write permissions for this repository." }, 403);
+  }
+
+  const token = repo.token;
+  if (!token) {
+    return c.json({ 
+      error: "GitHub Personal Access Token required for pushing code files. Please configure a token in the repository settings.",
+      simulated: true,
+      message: "Simulated push: \"" + message + "\" to " + path + " on branch " + (branch || repo.branch)
+    }, 400);
+  }
+
+  const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+  const targetBranch = branch || repo.branch || "main";
+  const headers: Record<string, string> = {
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "Flub-App",
+    "Authorization": "Bearer " + token,
+    "Content-Type": "application/json"
+  };
+
+  try {
+    let fileSha = sha;
+    if (!fileSha) {
+      const getFile = await fetch("https://api.github.com/repos/" + repo.repo_name + "/contents/" + cleanPath + "?ref=" + targetBranch, { headers });
+      if (getFile.ok) {
+        const fileData: any = await getFile.json();
+        fileSha = fileData.sha;
+      }
+    }
+
+    const payload: any = {
+      message: message || ("Update " + cleanPath + " via Flub"),
+      content: btoa(unescape(encodeURIComponent(content))),
+      branch: targetBranch
+    };
+    if (fileSha) payload.sha = fileSha;
+
+    const pushRes = await fetch("https://api.github.com/repos/" + repo.repo_name + "/contents/" + cleanPath, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const pushData = await pushRes.json();
+    if (!pushRes.ok) {
+      return c.json({ error: (pushData as any).message || "Failed to push file", details: pushData }, pushRes.status as any);
+    }
+
+    return c.json({ success: true, commit: pushData.commit, content: pushData.content });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
 });
 
 app.get("/api/rooms/:roomId/messages", async (c) => {

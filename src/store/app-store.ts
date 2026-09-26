@@ -184,6 +184,27 @@ export interface DiscussionRoom {
   maxCapacity: number;
   currentCount: number;
   creatorId: string;
+  isPrivate?: boolean;
+  allowedMembers?: string[];
+  attachedRepo?: string | { repo: string; branch: string; repoId?: string } | null;
+  hasAccess?: boolean;
+}
+
+export interface GitHubRepository {
+  id: string;
+  serverId: string;
+  roomId?: string | null;
+  repoName: string;
+  branch: string;
+  token?: string | null;
+  hasToken?: boolean;
+  description?: string | null;
+  attachedTo: 'kanban' | 'room' | 'both';
+  abstainedUsers: string[];
+  userPermissions: Record<string, { can_pull: boolean; can_push: boolean }>;
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface SetActiveServerOptions {
@@ -363,6 +384,16 @@ interface AppState {
   setJoinInviteModalOpen: (open: boolean) => void;
   isShortcutsModalOpen: boolean;
   setShortcutsModalOpen: (open: boolean) => void;
+
+  // GitHub Repositories
+  githubRepos: GitHubRepository[];
+  activeGitHubRepo: GitHubRepository | null;
+  fetchGitHubRepos: (serverId: string, roomId?: string) => Promise<void>;
+  createGitHubRepo: (serverId: string, data: Partial<GitHubRepository>) => Promise<GitHubRepository | null>;
+  updateGitHubRepoPermissions: (repoId: string, abstainedUsers: string[], userPermissions?: Record<string, { can_pull: boolean; can_push: boolean }>) => Promise<boolean>;
+  updateGitHubRepo: (repoId: string, updates: Partial<GitHubRepository>) => Promise<boolean>;
+  deleteGitHubRepo: (repoId: string) => Promise<boolean>;
+  setActiveGitHubRepo: (repo: GitHubRepository | null) => void;
 
   // Discussion rooms actions
   fetchDiscussionRooms: (serverId: string) => Promise<void>;
@@ -555,6 +586,8 @@ export const useAppStore = create<AppState>()(
   setActivePlayableId: (id: string | null) => set({ activePlayableId: id }),
 
   discussionRooms: [],
+  githubRepos: [],
+  activeGitHubRepo: null,
   activeRoomId: null,
   roomMessages: {},
   roomWs: null,
@@ -1869,7 +1902,8 @@ export const useAppStore = create<AppState>()(
   fetchDiscussionRooms: async (serverId) => {
     if (!serverId) return;
     try {
-      const res = await fetch(`${API_URL}/api/servers/${serverId}/rooms`);
+      const userId = get().currentUser?.id;
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/rooms?userId=${encodeURIComponent(userId || "")}`);
       if (res.ok) {
         const data = await res.json();
         const mapped = (data || []).map((r: any) => ({
@@ -1880,11 +1914,118 @@ export const useAppStore = create<AppState>()(
           maxCapacity: r.maxCapacity || r.max_capacity || 10,
           currentCount: typeof r.currentCount === "number" ? r.currentCount : (typeof r.current_count === "number" ? r.current_count : 0),
           creatorId: r.creatorId || r.creator_id || "guest",
+          isPrivate: !!(r.isPrivate ?? r.is_private),
+          allowedMembers: r.allowedMembers || r.allowed_members || [],
+          attachedRepo: r.attachedRepo || r.attached_repo || null,
+          hasAccess: r.hasAccess !== undefined ? r.hasAccess : true,
         }));
         set({ discussionRooms: mapped });
       }
     } catch (err) { set({ discussionRooms: [] }); }
   },
+
+  // GitHub Repositories Actions
+  fetchGitHubRepos: async (serverId, roomId) => {
+    if (!serverId) return;
+    try {
+      const url = `${API_URL}/api/servers/${serverId}/github/repos${roomId ? `?roomId=${encodeURIComponent(roomId)}` : ""}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        set({ githubRepos: data || [] });
+        if (data && data.length > 0 && !get().activeGitHubRepo) {
+          set({ activeGitHubRepo: data[0] });
+        }
+      }
+    } catch (err) {
+      console.warn("fetchGitHubRepos error:", err);
+    }
+  },
+
+  createGitHubRepo: async (serverId, data) => {
+    try {
+      const res = await fetch(`${API_URL}/api/servers/${serverId}/github/repos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          createdBy: get().currentUser?.id
+        })
+      });
+      if (res.ok) {
+        const newRepo = await res.json();
+        set((s) => ({
+          githubRepos: [newRepo, ...s.githubRepos],
+          activeGitHubRepo: newRepo
+        }));
+        if (data.roomId) {
+          get().fetchDiscussionRooms(serverId);
+        }
+        return newRepo;
+      }
+    } catch (err) {
+      console.error("createGitHubRepo error:", err);
+    }
+    return null;
+  },
+
+  updateGitHubRepoPermissions: async (repoId, abstainedUsers, userPermissions = {}) => {
+    try {
+      const res = await fetch(`${API_URL}/api/github/repos/${repoId}/permissions`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ abstainedUsers, userPermissions })
+      });
+      if (res.ok) {
+        set((s) => ({
+          githubRepos: s.githubRepos.map(r => r.id === repoId ? { ...r, abstainedUsers, userPermissions } : r),
+          activeGitHubRepo: s.activeGitHubRepo?.id === repoId ? { ...s.activeGitHubRepo, abstainedUsers, userPermissions } : s.activeGitHubRepo
+        }));
+        return true;
+      }
+    } catch (err) {
+      console.error("updateGitHubRepoPermissions error:", err);
+    }
+    return false;
+  },
+
+  updateGitHubRepo: async (repoId, updates) => {
+    try {
+      const res = await fetch(`${API_URL}/api/github/repos/${repoId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates)
+      });
+      if (res.ok) {
+        set((s) => ({
+          githubRepos: s.githubRepos.map(r => r.id === repoId ? { ...r, ...updates } : r),
+          activeGitHubRepo: s.activeGitHubRepo?.id === repoId ? { ...s.activeGitHubRepo, ...updates } : s.activeGitHubRepo
+        }));
+        return true;
+      }
+    } catch (err) {
+      console.error("updateGitHubRepo error:", err);
+    }
+    return false;
+  },
+
+  deleteGitHubRepo: async (repoId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/github/repos/${repoId}`, { method: "DELETE" });
+      if (res.ok) {
+        set((s) => ({
+          githubRepos: s.githubRepos.filter(r => r.id !== repoId),
+          activeGitHubRepo: s.activeGitHubRepo?.id === repoId ? (s.githubRepos.find(r => r.id !== repoId) || null) : s.activeGitHubRepo
+        }));
+        return true;
+      }
+    } catch (err) {
+      console.error("deleteGitHubRepo error:", err);
+    }
+    return false;
+  },
+
+  setActiveGitHubRepo: (repo) => set({ activeGitHubRepo: repo }),
 
   setActiveRoomId: (id) => {
     const prevRoomId = get().activeRoomId;

@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
 import { LinkPreview } from "@/components/link-preview";
+import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
   ? process.env.NEXT_PUBLIC_API_URL
@@ -67,6 +68,10 @@ export function ChatArea() {
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
+  const [activeGitHubString, setActiveGitHubString] = useState<string | null>(null);
+
+  const gitHubInputMatch = message.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
+  const activeRepoString = activeGitHubString || (gitHubInputMatch ? gitHubInputMatch[1] : null);
   const { toggleReaction } = useAppStore();
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -384,6 +389,26 @@ export function ChatArea() {
                           }
                           return null;
                         })()}
+                        {(() => {
+                          const ghMatch = msg.content.match(/\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/);
+                          if (ghMatch) {
+                            return (
+                              <div className="mt-2">
+                                <button
+                                  onClick={() => setActiveGitHubString(ghMatch[1])}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-200 text-xs font-mono transition-all shadow-xs"
+                                >
+                                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
+                                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                                  </svg>
+                                  <span className="text-zinc-200 font-semibold">{ghMatch[1]}</span>
+                                  <span className="text-[10px] text-zinc-400 font-sans ml-1">Open Repo Menu</span>
+                                </button>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
                       </>
                     )}
                     {(() => {
@@ -490,6 +515,25 @@ export function ChatArea() {
         </div>
       )}
 
+      {/* GitHub Action Menu Floating Above Input */}
+      {activeRepoString && !isVoice && (
+        <div className="px-6 pb-2 flex justify-center">
+          <GitHubActionMenu
+            repoString={activeRepoString}
+            onClose={() => {
+              setActiveGitHubString(null);
+              if (gitHubInputMatch) {
+                setMessage(message.replace(gitHubInputMatch[0], "").trim());
+              }
+            }}
+            onInsertToChat={(text) => {
+              setMessage(prev => prev ? `${prev} ${text}` : text);
+              setActiveGitHubString(null);
+            }}
+          />
+        </div>
+      )}
+
       {/* Input */}
       {!isVoice && (
         <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
@@ -507,8 +551,24 @@ export function ChatArea() {
             className={`relative z-10 flex items-end gap-3 bg-card border border-border px-3 py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5">
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5" title="Upload Image">
               <ImageIcon className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (activeRepoString) {
+                  setActiveGitHubString(null);
+                } else {
+                  setMessage(prev => prev ? `${prev} *g` : "*g");
+                }
+              }}
+              className="p-2 text-muted-foreground hover:text-white rounded-lg transition-colors hover:bg-zinc-800 mb-0.5"
+              title="Access GitHub Repository (*g)"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
             </button>
 
             <input

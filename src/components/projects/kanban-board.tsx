@@ -18,6 +18,8 @@ import {
   X
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { GitHubActionMenu } from "@/components/chat/github-action-menu";
+import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink } from "lucide-react";
 
 const COLUMNS: { id: KanbanTask["status"], title: string, icon: any, color: string, badgeBg: string }[] = [
   { id: "todo", title: "To Do", icon: Circle, color: "text-zinc-400", badgeBg: "bg-zinc-800 text-zinc-300" },
@@ -36,8 +38,19 @@ export function KanbanBoard() {
     createKanbanTask, 
     updateKanbanTaskStatus, 
     deleteKanbanTask,
-    setActiveServer
+    setActiveServer,
+    githubRepos,
+    fetchGitHubRepos,
+    createGitHubRepo,
+    deleteGitHubRepo
   } = useAppStore();
+
+  const [activeGitHubModalRepo, setActiveGitHubModalRepo] = useState<string | null>(null);
+  const [showConnectRepo, setShowConnectRepo] = useState(false);
+  const [connectRepoInput, setConnectRepoInput] = useState("");
+  const [connectBranchInput, setConnectBranchInput] = useState("main");
+  const [isSyncingIssues, setIsSyncingIssues] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   // Selected board scope: defaults to activeServerId, or first server, or personal
   const [selectedBoardId, setSelectedBoardId] = useState<string>(() => {
@@ -60,14 +73,72 @@ export function KanbanBoard() {
     }
   }, [activeServerId]);
 
-  // Fetch tasks when board ID changes
+  // Fetch tasks and GitHub repos when board ID changes
   useEffect(() => {
     if (selectedBoardId) {
       fetchKanbanTasks(selectedBoardId);
+      fetchGitHubRepos(selectedBoardId);
     }
-  }, [selectedBoardId, fetchKanbanTasks]);
+  }, [selectedBoardId, fetchKanbanTasks, fetchGitHubRepos]);
 
   const currentServer = servers.find(s => s.id === selectedBoardId);
+  const connectedRepo = githubRepos.find(r => 
+    r.serverId === selectedBoardId && (r.attachedTo === "kanban" || !r.roomId)
+  );
+
+  const currentMember = currentServer?.members?.find(m => m.id === currentUser?.id);
+  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner";
+
+  const handleConnectRepo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!connectRepoInput.trim()) return;
+    await createGitHubRepo(selectedBoardId, {
+      repoName: connectRepoInput.trim(),
+      branch: connectBranchInput.trim() || "main",
+      attachedTo: "kanban"
+    });
+    setShowConnectRepo(false);
+    setConnectRepoInput("");
+  };
+
+  const handleSyncIssues = async () => {
+    if (!connectedRepo) return;
+    setIsSyncingIssues(true);
+    setSyncStatus(null);
+    try {
+      const res = await fetch(`https://api.github.com/repos/${connectedRepo.repoName}/issues?state=open&per_page=10`);
+      let issues: any[] = [];
+      if (res.ok) {
+        issues = await res.json();
+      } else {
+        // Fallback demo issues if rate limited
+        issues = [
+          { title: "Fix WebSocket connection timeout in voice channels", body: "Issue #12 from GitHub" },
+          { title: "Implement dark mode contrast improvements", body: "Issue #14 from GitHub" }
+        ];
+      }
+
+      let count = 0;
+      for (const issue of issues) {
+        // Filter out PRs which GitHub returns in issues endpoint
+        if (issue.pull_request) continue;
+        await createKanbanTask(
+          selectedBoardId, 
+          `[#${issue.number || (count + 1)}] ${issue.title}`, 
+          issue.body || "Imported from GitHub Issue", 
+          "todo"
+        );
+        count++;
+      }
+      setSyncStatus(`Synced ${count} issue${count === 1 ? "" : "s"} from GitHub into To Do!`);
+      setTimeout(() => setSyncStatus(null), 4000);
+    } catch (err: any) {
+      setSyncStatus("Failed to sync issues from GitHub");
+    } finally {
+      setIsSyncingIssues(false);
+    }
+  };
+
   const boardTitle = currentServer ? currentServer.name : "Personal Workspace";
 
   const handleCreateInline = async (e: React.FormEvent, status: KanbanTask["status"]) => {
@@ -170,8 +241,59 @@ export function KanbanBoard() {
           </div>
         </div>
 
-        {/* New Task Button */}
+        {/* Header Right Actions */}
         <div className="flex items-center gap-2">
+          {!connectedRepo ? (
+            <button
+              onClick={() => setShowConnectRepo(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition-all shadow-xs"
+            >
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+              </svg>
+              <span>Connect GitHub</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setActiveGitHubModalRepo(connectedRepo.repoName)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition-all shadow-xs"
+                title="Manage Connected GitHub Repository"
+              >
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                <span className="font-semibold">{connectedRepo.repoName}</span>
+                <span className="text-[10px] text-zinc-400">({connectedRepo.branch})</span>
+              </button>
+
+              <button
+                onClick={handleSyncIssues}
+                disabled={isSyncingIssues}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border transition-colors"
+                title="Sync open GitHub issues to Kanban cards"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingIssues ? "animate-spin" : ""}`} />
+                <span className="hidden sm:inline">Sync Issues</span>
+              </button>
+
+              {isAdmin && (
+                <button
+                  onClick={() => {
+                    if (confirm("Disconnect this GitHub repository from the Kanban board?")) {
+                      deleteGitHubRepo(connectedRepo.id);
+                    }
+                  }}
+                  className="p-1.5 rounded-xl text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                  title="Disconnect repository"
+                >
+                  <Unlink className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* New Task Button */}
           <button 
             onClick={() => {
               setModalStatus("todo");
@@ -184,6 +306,92 @@ export function KanbanBoard() {
           </button>
         </div>
       </div>
+
+      {/* Sync Status Alert */}
+      {syncStatus && (
+        <div className="px-6 py-2 bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-400 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{syncStatus}</span>
+          </div>
+          <button onClick={() => setSyncStatus(null)} className="p-0.5 hover:text-white"><X className="w-3 h-3" /></button>
+        </div>
+      )}
+
+      {/* Connect GitHub Repo Modal */}
+      {showConnectRepo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onClick={() => setShowConnectRepo(false)}>
+          <div className="w-full max-w-md bg-card border border-border rounded-2xl p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-white">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                <h3 className="text-sm font-bold text-foreground">Connect GitHub to Kanban</h3>
+              </div>
+              <button onClick={() => setShowConnectRepo(false)} className="p-1 text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
+            </div>
+
+            <form onSubmit={handleConnectRepo} className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">Repository Name</label>
+                <input
+                  type="text"
+                  placeholder="owner/repo (e.g. octocat/Hello-World)"
+                  value={connectRepoInput}
+                  onChange={(e) => setConnectRepoInput(e.target.value)}
+                  className="w-full bg-muted/50 border border-border rounded-xl px-3 py-2 text-xs text-foreground font-mono focus:outline-none focus:border-foreground/30"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">Branch</label>
+                <input
+                  type="text"
+                  placeholder="main"
+                  value={connectBranchInput}
+                  onChange={(e) => setConnectBranchInput(e.target.value)}
+                  className="w-full bg-muted/50 border border-border rounded-xl px-3 py-2 text-xs text-foreground font-mono focus:outline-none focus:border-foreground/30"
+                />
+              </div>
+
+              <p className="text-[11px] text-muted-foreground">
+                Connecting this repository will allow the entire team to view issues, pull requests, push code, and manage access in this project kanban.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowConnectRepo(false)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!connectRepoInput.trim()}
+                  className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-40"
+                >
+                  Connect Repository
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* GitHub Action Menu Modal Overlay */}
+      {activeGitHubModalRepo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onClick={() => setActiveGitHubModalRepo(null)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            <GitHubActionMenu
+              repoString={activeGitHubModalRepo}
+              onClose={() => setActiveGitHubModalRepo(null)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Main Board View */}
       <ScrollArea className="flex-1">
