@@ -1,7 +1,8 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { Send, Image as ImageIcon, Smile, X, User, Reply, Bookmark, Trash2, MessageSquare, Edit2, Check } from "lucide-react";
+import { Send, Image as ImageIcon, Smile, X, User, Reply, Bookmark, Trash2, MessageSquare, Edit2, Check, MoreHorizontal, PanelLeftOpen, PanelLeft } from "lucide-react";
+import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
@@ -52,8 +53,12 @@ export function DMView() {
     setReplyDraft,
     setActiveThreadId,
     fetchDMs,
-    setActiveDmId
+    setActiveDmId,
+    isSidebarCollapsed,
+    setSidebarCollapsed,
+    setMobileNavOpen,
   } = useAppStore();
+  const [openMessageOptionsId, setOpenMessageOptionsId] = useState<string | null>(null);
 
   const [message, setMessage] = useState("");
   const replyingTo = activeDmId && replyDrafts ? replyDrafts[activeDmId] : null;
@@ -129,6 +134,36 @@ export function DMView() {
   const friendAvatar = isUser1 ? activeDm.user2_avatar : activeDm.user1_avatar;
   const friendStatus = isUser1 ? activeDm.user2_status : activeDm.user1_status;
 
+  const handleBubbleSend = async (content: string, files?: File[]) => {
+    let attachments: { url: string; type: string; name: string }[] = [];
+    if (files && files.length > 0) {
+      setUploading(true);
+      try {
+        for (const file of files) {
+          if (file.size > MAX_FILE_SIZE) continue;
+          let uploadBlob: Blob = file;
+          let uploadName = file.name;
+          if (file.type.startsWith("image/") && file.type !== "image/gif") {
+            uploadBlob = await compressImage(file);
+            uploadName = file.name.replace(/\.(jpe?g|png|bmp|tiff?)$/i, ".webp") || file.name + ".webp";
+          }
+          const formData = new FormData();
+          formData.append("file", uploadBlob, uploadName);
+          const res = await fetch(API_URL + "/api/upload", { method: "POST", body: formData });
+          if (res.ok) {
+            const data = await res.json();
+            attachments.push({ url: data.url, type: file.type.startsWith("image/") && file.type !== "image/gif" ? "image/webp" : file.type, name: uploadName });
+          }
+        }
+      } catch (err) {
+        console.error("Upload failed:", err);
+      }
+      setUploading(false);
+    }
+    sendMessage(activeDm.id, content, attachments.length > 0 ? attachments : undefined, replyingTo?.id);
+    setReplyingTo(null);
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!message.trim() && pendingFiles.length === 0) return;
@@ -192,8 +227,26 @@ export function DMView() {
   return (
     <div className="flex flex-col flex-1 bg-background h-full min-w-0">
       {/* Header */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 z-10 bg-card/60 backdrop-blur">
-        <div className="flex items-center gap-3">
+      <div className="h-14 border-b border-border flex items-center justify-between px-4 md:px-5 shrink-0 z-10 bg-card/60 backdrop-blur">
+        <div className="flex items-center gap-2.5">
+          {isSidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="hidden md:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors mr-1"
+              title="Expand Sidebar"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="md:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors mr-1"
+            title="Channels & Servers"
+          >
+            <PanelLeft className="w-4 h-4" />
+          </button>
           <div className="relative">
             {friendAvatar ? (
               <img src={friendAvatar} alt={friendName} className="w-8 h-8 rounded-full object-cover" />
@@ -471,102 +524,18 @@ export function DMView() {
         </div>
       )}
 
-      {/* Input Area */}
-      <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
-        {/* Reply Tagged Banner */}
-        {replyingTo && (
-          <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
-              <Reply className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="truncate">Replying to <span className="font-semibold text-foreground">@{replyingTo.userName}</span></span>
-            </div>
-            <button 
-              onClick={() => setReplyingTo(null)} 
-              className="p-1 text-muted-foreground hover:text-foreground rounded transition-colors"
-              title="Cancel reply (Esc)"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {pendingFiles.length > 0 && (
-          <div className="mb-3 flex flex-wrap gap-2">
-            {pendingFiles.map((f, i) => (
-              <div key={i} className="relative w-16 h-16 rounded-md border border-border overflow-hidden bg-muted flex items-center justify-center group">
-                {f.type.startsWith("image/") ? (
-                  <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <ImageIcon className="w-6 h-6 text-muted-foreground" />
-                )}
-                <button
-                  onClick={() => setPendingFiles(prev => prev.filter((_, idx) => idx !== i))}
-                  className="absolute top-1 right-1 w-5 h-5 bg-black/60 rounded-full text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/80"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <form 
-          onSubmit={handleSend} 
-          className={`relative z-10 flex items-end gap-3 bg-card border border-border px-3 py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
-        >
-          <input
-            type="file"
-            multiple
-            className="hidden"
-            ref={fileInputRef}
-            onChange={handleFileSelect}
-            accept="image/*,.gif"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5"
-            title="Attach file"
-          >
-            <ImageIcon className="w-4 h-4" />
-          </button>
-          
-          <input
-            id="dm-message-input"
-            type="text"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && replyingTo) {
-                setReplyingTo(null);
-              }
-            }}
-            placeholder={uploading ? "Uploading..." : `Message @${friendName}...`}
-            disabled={uploading}
-            className="flex-1 bg-transparent text-sm px-2 py-2 focus:outline-none placeholder:text-muted-foreground max-h-32 overflow-y-auto min-h-[40px] resize-none"
-            autoFocus
-          />
-
-          <div className="hidden sm:flex items-center gap-1.5 self-center mr-1">
-            <kbd 
-              className="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
-              title="Press Tab anywhere to select this message bubble"
-            >
-              Tab
-            </kbd>
-          </div>
-
-          <button
-            type="submit"
-            disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
-            className="p-2 rounded-lg bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity mb-0.5"
-            title="Send"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
+      {/* Input Area (Unified Reference Design) */}
+      <div className="p-3 md:p-4 bg-background border-t border-border shrink-0">
+        <MessageInputBubble
+          placeholder={uploading ? "Uploading..." : `Message @${friendName}...`}
+          onSend={handleBubbleSend}
+          replyingTo={replyingTo}
+          onCancelReply={() => setReplyingTo(null)}
+          disabled={uploading}
+          isDM={true}
+        />
       </div>
-
+      
       {/* Lightbox */}
       {lightboxUrl && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-8" onClick={() => setLightboxUrl(null)}>

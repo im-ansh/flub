@@ -34,7 +34,7 @@ import { MobileBottomBar } from "@/components/mobile-bottom-bar";
 
 /* ─────────────────────────────── App Shell ─────────────────────────────── */
 function AppShell() {
-  const { activeServerId, activeView, activeThreadId } = useAppStore();
+  const { activeServerId, activeView, activeThreadId, isSidebarCollapsed } = useAppStore();
 
   const renderActiveView = () => {
     switch (activeView) {
@@ -86,9 +86,11 @@ function AppShell() {
               </main>
             ) : (
               <>
-                <div className="hidden md:flex shrink-0">
-                  <ChannelSidebar />
-                </div>
+                {!isSidebarCollapsed && (
+                  <div className="hidden md:flex shrink-0">
+                    <ChannelSidebar />
+                  </div>
+                )}
                 <main className="flex-1 flex min-w-0 bg-background relative overflow-hidden">
                   {renderActiveView()}
                   {(activeView === "chat" || activeView === "dm") && (

@@ -2,7 +2,8 @@
 import { EmojiPicker } from "@/components/emoji-picker";
 
 import { useAppStore } from "@/store/app-store";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2 } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft } from "lucide-react";
+import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -57,7 +58,11 @@ export function ChatArea() {
     markChannelAsRead,
     replyDrafts,
     setReplyDraft,
+    isSidebarCollapsed,
+    setSidebarCollapsed,
+    setMobileNavOpen,
   } = useAppStore();
+  const [openMessageOptionsId, setOpenMessageOptionsId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const replyingTo = activeChannelId && replyDrafts ? replyDrafts[activeChannelId] : null;
   const setReplyingTo = (val: any) => {
@@ -196,8 +201,26 @@ export function ChatArea() {
   return (
     <div className="flex flex-col flex-1 bg-background h-full min-w-0">
       {/* Header */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 z-10">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="h-14 border-b border-border flex items-center justify-between px-4 md:px-5 shrink-0 z-10">
+        <div className="flex items-center gap-2 min-w-0">
+          {isSidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="hidden md:flex p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors mr-1"
+              title="Expand Sidebar"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="md:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors mr-1"
+            title="Channels & Servers"
+          >
+            <PanelLeft className="w-4 h-4" />
+          </button>
           <div className="w-6 h-6 rounded-md bg-muted flex items-center justify-center shrink-0">
             {isVoice ? <Volume2 className="w-3.5 h-3.5 text-muted-foreground" /> : <Hash className="w-3.5 h-3.5 text-muted-foreground" />}
           </div>
@@ -305,30 +328,45 @@ export function ChatArea() {
                     )}
 
                     <div className="flex-1 min-w-0 relative">
-                      {/* Hover Actions */}
-                      <div className="absolute right-0 -top-4 opacity-0 group-hover:opacity-100 flex items-center gap-0.5 bg-card border border-border shadow-sm rounded-md px-1 py-0.5 z-10 transition-opacity">
-                        <button onClick={() => setReactionMessageId(reactionMessageId === msg.id ? null : msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3 h-3"/></button>
-                        <button onClick={() => setActiveThreadId(msg.id)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3 h-3"/></button>
-                        <button onClick={() => setReplyingTo(msg)} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3 h-3"/></button>
-                        <button onClick={() => toggleBookmark(msg.id)} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-emerald-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3 h-3"/></button>
-                      {(() => {
-                        const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
-                        const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
-                        const canManageMessages = currentRole?.permissions?.MANAGE_MESSAGES === true;
-                        const isCreator = (activeServer as any)?.creatorId === currentUser?.id;
-                        const canDelete = isMe || canManageMessages || isCreator;
-                        return (
-                          <>
-                            {isMe && (
-                              <button onClick={() => { setEditingMessageId(msg.id); setEditContent(msg.content); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Edit"><Edit2 className="w-3 h-3"/></button>
-                            )}
-                            {canDelete && (
-                              <button onClick={() => deleteMessage(activeChannel.id, msg.id)} className="p-1 hover:bg-muted text-red-500/70 hover:text-red-500 hover:bg-red-500/10 rounded" title="Delete"><Trash2 className="w-3 h-3"/></button>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </div>
+                      {/* Collapsible Message Options Bar */}
+                      <div className="absolute right-0 -top-3.5 z-20 flex items-center">
+                        {/* Toggle button */}
+                        <button
+                          type="button"
+                          onClick={() => setOpenMessageOptionsId(openMessageOptionsId === msg.id ? null : msg.id)}
+                          className="p-1 rounded-md bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted shadow-xs transition-opacity md:opacity-0 md:group-hover:opacity-100"
+                          title="Message Options"
+                        >
+                          <MoreHorizontal className="w-3.5 h-3.5" />
+                        </button>
+
+                        {/* Collapsible Action Menu */}
+                        {(openMessageOptionsId === msg.id) && (
+                          <div className="absolute right-7 top-0 flex items-center gap-0.5 bg-card border border-border shadow-lg rounded-lg p-0.5 z-30 animate-in fade-in zoom-in-95 duration-100">
+                            <button onClick={() => { setReactionMessageId(reactionMessageId === msg.id ? null : msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3.5 h-3.5"/></button>
+                            <button onClick={() => { setActiveThreadId(msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3.5 h-3.5"/></button>
+                            <button onClick={() => { setReplyingTo(msg); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3.5 h-3.5"/></button>
+                            <button onClick={() => { toggleBookmark(msg.id); setOpenMessageOptionsId(null); }} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-emerald-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3.5 h-3.5"/></button>
+                            {(() => {
+                              const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
+                              const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
+                              const canManageMessages = currentRole?.permissions?.MANAGE_MESSAGES === true;
+                              const isCreator = (activeServer as any)?.creatorId === currentUser?.id;
+                              const canDelete = isMe || canManageMessages || isCreator;
+                              return (
+                                <>
+                                  {isMe && (
+                                    <button onClick={() => { setEditingMessageId(msg.id); setEditContent(msg.content); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Edit"><Edit2 className="w-3.5 h-3.5"/></button>
+                                  )}
+                                  {canDelete && (
+                                    <button onClick={() => { deleteMessage(activeChannel.id, msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-destructive hover:bg-destructive/10 rounded" title="Delete"><Trash2 className="w-3.5 h-3.5"/></button>
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
+                        )}
+                      </div>
 
 
 

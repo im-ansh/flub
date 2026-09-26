@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore, type ViewTab } from "@/store/app-store";
-import { Hash, Plus, Settings, Volume2, BookOpen, MessageCircle, Mic, ListTodo } from "lucide-react";
+import { Hash, Plus, Settings, Volume2, BookOpen, MessageCircle, Mic, ListTodo, PanelLeftClose } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const VIEW_TABS: { id: ViewTab; label: string; icon: React.ElementType }[] = [
@@ -24,6 +24,7 @@ export function ChannelSidebar() {
     setServerSettingsOpen,
     setChannelSettingsOpen,
     readReceipts,
+    setSidebarCollapsed,
   } = useAppStore();
 
   const activeServer = servers.find((s) => s.id === activeServerId);
@@ -52,12 +53,22 @@ export function ChannelSidebar() {
             {activeServer.name}
           </h2>
         </div>
-        <button
-          onClick={() => setServerSettingsOpen(true)}
-          className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-        >
-          <Settings className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setServerSettingsOpen(true)}
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            title="Server Settings"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setSidebarCollapsed(true)}
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors hidden md:flex"
+            title="Collapse Sidebar"
+          >
+            <PanelLeftClose className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* View Tabs */}

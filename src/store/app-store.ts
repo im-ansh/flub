@@ -398,6 +398,11 @@ interface AppState {
   isMobileMembersOpen: boolean;
   setMobileMembersOpen: (open: boolean) => void;
 
+  // Sidebar Collapse
+  isSidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebar: () => void;
+
   // GitHub Repositories
   githubRepos: GitHubRepository[];
   activeGitHubRepo: GitHubRepository | null;
@@ -626,6 +631,10 @@ export const useAppStore = create<AppState>()(
   setMobileNavOpen: (open: boolean) => set({ isMobileNavOpen: open }),
   isMobileMembersOpen: false,
   setMobileMembersOpen: (open: boolean) => set({ isMobileMembersOpen: open }),
+
+  isSidebarCollapsed: false,
+  setSidebarCollapsed: (collapsed: boolean) => set({ isSidebarCollapsed: collapsed }),
+  toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
   setEditingCourseId: (id: string | null) => set({ editingCourseId: id }),
   setActivePlayableId: (id: string | null) => set({ activePlayableId: id }),
 
