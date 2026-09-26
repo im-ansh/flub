@@ -70,6 +70,7 @@ export function ServerSettingsModal() {
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [newRoleName, setNewRoleName] = useState("");
   const [newRoleColor, setNewRoleColor] = useState("#86efac");
+  const [rolePermSearch, setRolePermSearch] = useState("");
 
   // Members state
   const [memberSearch, setMemberSearch] = useState("");
@@ -200,45 +201,61 @@ export function ServerSettingsModal() {
 
   const PERMISSIONS_CATEGORIES = [
     {
-      category: "General Permissions",
+      category: "Anti-Spam & Integrations Guard",
+      highlight: true,
       items: [
-        { key: "MANAGE_SERVER", label: "Manage Flub Overview & Settings" },
-        { key: "MANAGE_ROLES", label: "Create & Edit Member Roles" },
-        { key: "MANAGE_CHANNELS", label: "Create, Edit & Delete Channels" },
-        { key: "VIEW_AUDIT_LOG", label: "View Administrative Audit Logs" },
+        { 
+          key: "SYNC_INTEGRATIONS", 
+          label: "Sync External Integrations (GitHub, Linear, Notion)",
+          description: "Allows members with this role to trigger 2-way sync with Linear, sync Notion databases, and pull GitHub issues into the Kanban board. When disabled, members cannot sync to prevent board spam.",
+          badge: "Anti-Spam"
+        },
+        { 
+          key: "MANAGE_INTEGRATIONS", 
+          label: "Connect & Disconnect Workspaces",
+          description: "Allows connecting OAuth integrations (Linear, Notion) and linking GitHub repositories to this server.",
+          badge: "Config"
+        },
+        { 
+          key: "PUSH_REPOSITORIES", 
+          label: "Push Commits & PRs to Shared GitHub Repos",
+          description: "Allows members to push code commits and open pull requests to repositories shared in discussions.",
+          badge: "Code Write"
+        },
       ]
     },
     {
-      category: "Anti-Spam & Integrations Guard",
+      category: "General Permissions",
       items: [
-        { key: "SYNC_INTEGRATIONS", label: "Sync External Integrations (GitHub, Linear, Notion to Kanban)" },
-        { key: "MANAGE_INTEGRATIONS", label: "Connect & Disconnect Workspaces & Repositories" },
-        { key: "PUSH_REPOSITORIES", label: "Push Commits & PRs to Shared GitHub Repositories" },
+        { key: "MANAGE_SERVER", label: "Manage Flub Overview & Settings", description: "Edit server name, icon, banner, and general configurations." },
+        { key: "MANAGE_ROLES", label: "Create & Edit Member Roles", description: "Create new roles and modify role permission assignments." },
+        { key: "MANAGE_CHANNELS", label: "Create, Edit & Delete Channels", description: "Manage discussion rooms, categories, and stages." },
+        { key: "VIEW_AUDIT_LOG", label: "View Administrative Audit Logs", description: "View recent moderation and server setting changes." },
       ]
     },
     {
       category: "Membership & Moderation",
       items: [
-        { key: "KICK_MEMBERS", label: "Kick Members from Flub" },
-        { key: "BAN_MEMBERS", label: "Ban Members from Flub" },
-        { key: "CREATE_INVITE", label: "Create & Share Server Invites" },
+        { key: "KICK_MEMBERS", label: "Kick Members from Flub", description: "Remove members from the server." },
+        { key: "BAN_MEMBERS", label: "Ban Members from Flub", description: "Permanently ban members from re-joining." },
+        { key: "CREATE_INVITE", label: "Create & Share Server Invites", description: "Generate invite links for new participants." },
       ]
     },
     {
       category: "Text, Media & GitHub Permissions",
       items: [
-        { key: "SEND_MESSAGES", label: "Send Messages in Channels" },
-        { key: "MANAGE_MESSAGES", label: "Delete & Pin Member Messages" },
-        { key: "ATTACH_FILES", label: "Upload Images, Videos & Docs" },
-        { key: "ACCESS_GITHUB", label: "Access GitHub Shortcuts (*g commands)" },
+        { key: "SEND_MESSAGES", label: "Send Messages in Channels", description: "Post text messages in discussion channels." },
+        { key: "MANAGE_MESSAGES", label: "Delete & Pin Member Messages", description: "Moderate room chats by pinning or deleting messages." },
+        { key: "ATTACH_FILES", label: "Upload Images, Videos & Docs", description: "Upload file attachments and screenshots." },
+        { key: "ACCESS_GITHUB", label: "Access GitHub Shortcuts (*g commands)", description: "Use inline GitHub lookup commands in chat." },
       ]
     },
     {
       category: "Voice Stage Permissions",
       items: [
-        { key: "CONNECT_VOICE", label: "Connect to Voice & Spatial Rooms" },
-        { key: "SPEAK_VOICE", label: "Speak & Broadcast on Stages" },
-        { key: "MUTE_MEMBERS", label: "Mute Other Participants" },
+        { key: "CONNECT_VOICE", label: "Connect to Voice & Spatial Rooms", description: "Join audio channels and live stages." },
+        { key: "SPEAK_VOICE", label: "Speak & Broadcast on Stages", description: "Transmit microphone audio to listeners." },
+        { key: "MUTE_MEMBERS", label: "Mute Other Participants", description: "Server-mute members during voice sessions." },
       ]
     }
   ];
@@ -517,42 +534,119 @@ export function ServerSettingsModal() {
 
                 {/* Permissions editor */}
                 {currentRole && (
-                  <div className="flex-1 pl-4 border-l border-border space-y-5">
+                  <div className="flex-1 pl-4 border-l border-border space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                          <span className="w-3 h-3 rounded-full" style={{ backgroundColor: currentRole.color }} />
-                          {currentRole.name}
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground">Adjust permissions assigned to this role.</p>
+                        <div className="flex items-center gap-2">
+                          <span className="w-3.5 h-3.5 rounded-full shadow-xs" style={{ backgroundColor: currentRole.color }} />
+                          <h4 className="text-base font-bold text-foreground">{currentRole.name}</h4>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-muted-foreground bg-muted border border-border">
+                            {Object.values(currentRole.permissions || {}).filter(Boolean).length} granted
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          Configure permissions for this role across server management, channels, and external integrations.
+                        </p>
                       </div>
                       <button 
                         onClick={() => deleteRole(activeServerId!, currentRole.id)} 
-                        className="text-xs text-destructive hover:underline"
+                        className="text-xs text-rose-400 hover:text-rose-300 hover:underline px-2 py-1"
                       >
                         Delete Role
                       </button>
                     </div>
 
-                    <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-2">
-                      {PERMISSIONS_CATEGORIES.map(cat => (
-                        <div key={cat.category} className="space-y-2">
-                          <h5 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{cat.category}</h5>
-                          <div className="space-y-2 bg-card p-3 rounded-xl border border-border shadow-xs">
-                            {cat.items.map(perm => (
-                              <div key={perm.key} className="flex items-center justify-between text-xs py-1">
-                                <span className="text-foreground/90 font-medium">{perm.label}</span>
-                                <button 
-                                  onClick={() => handleTogglePermission(currentRole.id, perm.key, currentRole.permissions[perm.key] || false)}
-                                  className={`w-8 h-4 rounded-full relative transition-colors ${currentRole.permissions[perm.key] ? "bg-primary" : "bg-muted"}`}
-                                >
-                                  <div className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white transition-transform ${currentRole.permissions[perm.key] ? "translate-x-4" : ""}`} />
-                                </button>
-                              </div>
-                            ))}
+                    {/* Permissions search */}
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <input
+                        type="text"
+                        value={rolePermSearch}
+                        onChange={(e) => setRolePermSearch(e.target.value)}
+                        placeholder="Search permissions (e.g. sync, github, manage, voice)..."
+                        className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+
+                    {/* Permissions Categories List */}
+                    <div className="space-y-4 max-h-[52vh] overflow-y-auto pr-2">
+                      {PERMISSIONS_CATEGORIES.map(cat => {
+                        const matchingItems = cat.items.filter(p => 
+                          !rolePermSearch.trim() ||
+                          p.label.toLowerCase().includes(rolePermSearch.toLowerCase()) ||
+                          p.description?.toLowerCase().includes(rolePermSearch.toLowerCase()) ||
+                          p.key.toLowerCase().includes(rolePermSearch.toLowerCase())
+                        );
+
+                        if (matchingItems.length === 0) return null;
+
+                        const isHighlighted = (cat as any).highlight;
+
+                        return (
+                          <div key={cat.category} className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <h5 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                {isHighlighted && <Shield className="w-3.5 h-3.5 text-amber-400" />}
+                                <span>{cat.category}</span>
+                              </h5>
+                              {isHighlighted && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                  Anti-Spam Controls
+                                </span>
+                              )}
+                            </div>
+
+                            <div className={`p-3 rounded-2xl border space-y-1.5 ${
+                              isHighlighted 
+                                ? "bg-amber-500/5 border-amber-500/30 shadow-xs" 
+                                : "bg-card border-border shadow-xs"
+                            }`}>
+                              {matchingItems.map(perm => {
+                                const permsObj = typeof currentRole.permissions === "object" && currentRole.permissions !== null ? currentRole.permissions : {};
+                                const isChecked = !!permsObj[perm.key];
+
+                                return (
+                                  <div 
+                                    key={perm.key} 
+                                    className="flex items-start justify-between gap-3 py-2 px-1 rounded-xl hover:bg-muted/30 transition-colors border-b border-border/30 last:border-0"
+                                  >
+                                    <div className="flex-1 min-w-0 pr-2">
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-foreground font-semibold text-xs leading-none">
+                                          {perm.label}
+                                        </span>
+                                        {(perm as any).badge && (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                            {(perm as any).badge}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {perm.description && (
+                                        <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
+                                          {perm.description}
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <button 
+                                      type="button"
+                                      onClick={() => handleTogglePermission(currentRole.id, perm.key, isChecked)}
+                                      className={`w-9 h-5 rounded-full relative transition-colors shrink-0 mt-0.5 ${
+                                        isChecked ? "bg-emerald-500" : "bg-muted border border-border"
+                                      }`}
+                                      title={isChecked ? "Click to Revoke" : "Click to Grant"}
+                                    >
+                                      <div className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                                        isChecked ? "translate-x-4" : ""
+                                      }`} />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}

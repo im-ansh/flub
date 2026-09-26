@@ -1898,6 +1898,13 @@ export const useAppStore = create<AppState>()(
     } catch (err) {}
   },
   updateRole: async (serverId, roleId, updates) => {
+    // Optimistic update
+    set((state) => ({
+      servers: state.servers.map((s) => s.id === serverId ? {
+        ...s,
+        roles: (s.roles || []).map((r) => r.id === roleId ? { ...r, ...updates } : r)
+      } : s)
+    }));
     try {
       await fetch(`${API_URL}/api/servers/${serverId}/roles/${roleId}`, {
         method: "PATCH",
