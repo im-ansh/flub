@@ -209,6 +209,14 @@ export function ServerSettingsModal() {
       ]
     },
     {
+      category: "Anti-Spam & Integrations Guard",
+      items: [
+        { key: "SYNC_INTEGRATIONS", label: "Sync External Integrations (GitHub, Linear, Notion to Kanban)" },
+        { key: "MANAGE_INTEGRATIONS", label: "Connect & Disconnect Workspaces & Repositories" },
+        { key: "PUSH_REPOSITORIES", label: "Push Commits & PRs to Shared GitHub Repositories" },
+      ]
+    },
+    {
       category: "Membership & Moderation",
       items: [
         { key: "KICK_MEMBERS", label: "Kick Members from Flub" },
@@ -691,6 +699,77 @@ export function ServerSettingsModal() {
                 <div>
                   <h3 className="text-xl font-bold text-foreground">Linear, GitHub & Webhook Integrations</h3>
                   <p className="text-xs text-muted-foreground mt-0.5">Manage 2-way Linear issue synchronization, push/pull error diagnostics, and GitHub repositories.</p>
+                </div>
+
+                {/* ANTI-SPAM & ROLE-BASED SYNC GUARD */}
+                <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/30 shadow-sm">
+                        <Shield className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-foreground">Anti-Spam & Role-Based Sync Guard</h4>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            Active Protection
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Control which member roles have permission to sync GitHub issues, Linear tickets, and Notion databases to prevent spam.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Roles List for Sync Permission */}
+                  <div className="space-y-2 pt-1">
+                    <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                      Member Roles Permitted to Sync External Services:
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {/* Admins & Owner (Always enabled) */}
+                      <div className="p-2.5 rounded-xl border border-border bg-card/60 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                          <span className="text-xs font-bold text-foreground">Admin & Server Owner</span>
+                        </div>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          Always Allowed
+                        </span>
+                      </div>
+
+                      {/* Dynamic Roles */}
+                      {activeServer.roles && activeServer.roles.length > 0 ? (
+                        activeServer.roles.map(role => {
+                          const hasSyncPerm = role.permissions?.SYNC_INTEGRATIONS === true;
+                          return (
+                            <div key={role.id} className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: role.color }} />
+                                <span className="text-xs font-semibold text-foreground truncate">{role.name}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePermission(role.id, "SYNC_INTEGRATIONS", hasSyncPerm)}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                                  hasSyncPerm
+                                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 font-bold"
+                                    : "bg-muted text-muted-foreground border border-border hover:text-foreground"
+                                }`}
+                              >
+                                {hasSyncPerm ? "Permitted" : "Restricted"}
+                              </button>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="p-3 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground sm:col-span-2">
+                          No custom roles created yet. Go to <strong className="text-foreground">Roles & Permissions</strong> tab to create specific roles (e.g. Developer, Contributor).
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {/* LINEAR INTEGRATION & DIAGNOSTICS */}

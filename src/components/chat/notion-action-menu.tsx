@@ -17,9 +17,11 @@ import {
   Activity,
   Sparkles,
   Layers,
-  AlertTriangle
+  AlertTriangle,
+  ShieldAlert
 } from "lucide-react";
 import { useAppStore, NotionPageItem, NotionDatabase, NotionSyncLog } from "@/store/app-store";
+import { canUserSyncIntegrations } from "@/lib/permissions";
 
 interface NotionActionMenuProps {
   query?: string | null;
@@ -38,6 +40,8 @@ export function NotionActionMenu({
 }: NotionActionMenuProps) {
   const { 
     activeServerId, 
+    servers, 
+    currentUser, 
     notionIntegration, 
     notionPages, 
     notionDatabases, 
@@ -64,6 +68,9 @@ export function NotionActionMenu({
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
 
   const serverId = activeServerId || "default";
+  const currentServer = servers.find(s => s.id === serverId);
+  const syncPerm = canUserSyncIntegrations(currentServer, currentUser);
+  const canSync = syncPerm.allowed;
 
   useEffect(() => {
     if (serverId) {
@@ -131,6 +138,10 @@ export function NotionActionMenu({
   };
 
   const handleTriggerSync = async () => {
+    if (!canSync && currentServer) {
+      alert(syncPerm.reason || "Anti-Spam Guard: Your role cannot sync Notion on this server.");
+      return;
+    }
     await syncNotionKanban(serverId);
   };
 
@@ -143,6 +154,14 @@ export function NotionActionMenu({
 
   return (
     <div className="w-full max-w-3xl mx-auto mb-3 bg-card/95 backdrop-blur-xl border border-border/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col z-30 transition-all duration-200 animate-in fade-in slide-in-from-bottom-2">
+      {/* Anti-Spam Guard Warning Banner */}
+      {!canSync && currentServer && (
+        <div className="mx-4 mt-3 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span>Anti-Spam Guard: Your role on <strong>{currentServer.name}</strong> cannot trigger Notion sync.</span>
+        </div>
+      )}
+
       {/* Top Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-muted/40 border-b border-border">
         <div className="flex items-center gap-2.5">

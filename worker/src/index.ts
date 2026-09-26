@@ -1370,6 +1370,11 @@ app.post("/api/servers/:serverId/github/push-repo", async (c) => {
   const body = await c.req.json();
   const { userId, repoName, path, message, content, branch, token: clientToken, sha } = body;
   
+  const permCheck = await checkServerSyncPermission(c.env.DB, serverId, userId, "PUSH_REPOSITORIES");
+  if (!permCheck.allowed) {
+    return c.json({ error: permCheck.reason, blocked: true }, 403);
+  }
+  
   if (!repoName || !path) {
     return c.json({ error: "repoName and path are required" }, 400);
   }
@@ -2962,10 +2967,70 @@ app.patch("/api/servers/:serverId/linear/issues/:issueId", async (c) => {
   }
 });
 
+
+// --------------------------------------------------------
+// Anti-Spam Integration & Sync Role Permissions Helper
+// --------------------------------------------------------
+async function checkServerSyncPermission(
+  db: any,
+  serverId: string,
+  userId?: string | null,
+  requiredPerm: string = "SYNC_INTEGRATIONS"
+): Promise<{ allowed: boolean; reason?: string }> {
+  if (!userId) return { allowed: true };
+  if (!serverId || serverId === "default" || serverId === "personal") return { allowed: true };
+
+  try {
+    // 1. Check if user is server owner
+    const server: any = await db.prepare("SELECT owner_id FROM servers WHERE id = ?").bind(serverId).first();
+    if (server && (server.owner_id === userId || server.creator_id === userId)) {
+      return { allowed: true };
+    }
+
+    // 2. Fetch member and role
+    const member: any = await db.prepare(`
+      SELECT sm.role, sm.role_id, sr.permissions
+      FROM server_members sm
+      LEFT JOIN server_roles sr ON sm.role_id = sr.id
+      WHERE sm.server_id = ? AND sm.user_id = ?
+    `).bind(serverId, userId).first();
+
+    if (!member) {
+      return { allowed: false, reason: "You are not a member of this server." };
+    }
+
+    if (member.role === "Admin" || member.role === "Owner") {
+      return { allowed: true };
+    }
+
+    if (member.permissions) {
+      try {
+        const perms = typeof member.permissions === "string" ? JSON.parse(member.permissions) : member.permissions;
+        if (perms.ADMINISTRATOR || perms.MANAGE_SERVER || perms[requiredPerm] || perms.SYNC_INTEGRATIONS) {
+          return { allowed: true };
+        }
+      } catch (e) {}
+    }
+
+    return { 
+      allowed: false, 
+      reason: "Anti-Spam Guard: Your role does not have permission to sync external integrations on this server." 
+    };
+  } catch (err) {
+    console.error("checkServerSyncPermission error:", err);
+    return { allowed: true };
+  }
+}
+
 // 10. Full 2-Way Sync between Flub Kanban and Linear
 app.post("/api/servers/:serverId/linear/sync-kanban", async (c) => {
   const serverId = c.req.param("serverId");
   const body = await c.req.json().catch(() => ({}));
+  const permCheck = await checkServerSyncPermission(c.env.DB, serverId, body.userId, "SYNC_INTEGRATIONS");
+  if (!permCheck.allowed) {
+    await logLinearAction(c.env.DB, serverId, "sync_blocked", "warning", "Sync blocked by Anti-Spam Guard", permCheck.reason);
+    return c.json({ error: permCheck.reason, blocked: true }, 403);
+  }
   const direction = body.direction || "both"; // "both", "pull", "push"
 
   const integration: any = await c.env.DB.prepare(
@@ -3666,6 +3731,11 @@ app.get("/api/servers/:serverId/notion/databases", async (c) => {
 app.post("/api/servers/:serverId/notion/sync-kanban", async (c) => {
   const serverId = c.req.param("serverId");
   const body = await c.req.json().catch(() => ({}));
+  const permCheck = await checkServerSyncPermission(c.env.DB, serverId, body.userId, "SYNC_INTEGRATIONS");
+  if (!permCheck.allowed) {
+    await logNotionAction(c.env.DB, serverId, "sync_blocked", "warning", "Sync blocked by Anti-Spam Guard", permCheck.reason);
+    return c.json({ error: permCheck.reason, blocked: true }, 403);
+  }
   const direction = body.direction || "both"; // "both", "pull", "push"
 
   const integration: any = await c.env.DB.prepare(

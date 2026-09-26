@@ -30,6 +30,7 @@ import {
   EyeOff
 } from "lucide-react";
 import { useAppStore } from "@/store/app-store";
+import { canUserPushRepos, canUserManageIntegrations } from "@/lib/permissions";
 
 interface GitHubActionMenuProps {
   repoString?: string; // e.g. "octocat/Hello-World:main" or ""

@@ -2495,10 +2495,11 @@ export const useAppStore = create<AppState>()(
   syncLinearKanban: async (serverId: string, direction = "both") => {
     set({ isLinearSyncing: true });
     try {
+      const user = get().currentUser;
       const res = await fetch(`${API_URL}/api/servers/${serverId}/linear/sync-kanban`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ direction })
+        body: JSON.stringify({ direction, userId: user?.id })
       });
       const data = await res.json();
       await get().fetchKanbanTasks(serverId);
@@ -2646,10 +2647,11 @@ export const useAppStore = create<AppState>()(
   syncNotionKanban: async (serverId: string, direction = "both", databaseId?: string) => {
     set({ isNotionSyncing: true });
     try {
+      const user = get().currentUser;
       const res = await fetch(`${API_URL}/api/servers/${serverId}/notion/sync-kanban`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ direction, databaseId })
+        body: JSON.stringify({ direction, databaseId, userId: user?.id })
       });
       const data = await res.json();
       await get().fetchKanbanTasks(serverId);

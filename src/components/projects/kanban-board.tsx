@@ -22,7 +22,8 @@ import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 import { NotionActionMenu } from "@/components/chat/notion-action-menu";
 import { FileText } from "lucide-react";
-import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink, AlertTriangle } from "lucide-react";
+import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink, AlertTriangle, Shield, ShieldAlert } from "lucide-react";
+import { canUserSyncIntegrations, canUserManageIntegrations } from "@/lib/permissions";
 
 const COLUMNS: { id: KanbanTask["status"], title: string, icon: any, color: string, badgeBg: string }[] = [
   { id: "todo", title: "To Do", icon: Circle, color: "text-zinc-400", badgeBg: "bg-zinc-800 text-zinc-300" },
@@ -105,10 +106,18 @@ export function KanbanBoard() {
 
   const currentMember = currentServer?.members?.find(m => m.id === currentUser?.id);
   const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner";
+  const syncPerm = canUserSyncIntegrations(currentServer, currentUser);
+  const canSync = syncPerm.allowed;
 
   const handleConnectRepo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!connectRepoInput.trim()) return;
+    const managePerm = canUserManageIntegrations(currentServer, currentUser);
+    if (!managePerm.allowed && currentServer) {
+      setSyncStatus(managePerm.reason || "Anti-Spam Guard: Only authorized roles can connect repositories.");
+      setTimeout(() => setSyncStatus(null), 5000);
+      return;
+    }
     await createGitHubRepo(selectedBoardId, {
       repoName: connectRepoInput.trim(),
       branch: connectBranchInput.trim() || "main",
@@ -124,6 +133,11 @@ export function KanbanBoard() {
   const notionConnected = notionIntegration?.connected || !!notionIntegration?.workspaceName;
 
   const handleSyncNotion = async () => {
+    if (!canSync && currentServer) {
+      setSyncStatus(syncPerm.reason || "Anti-Spam Guard: Your role cannot sync Notion.");
+      setTimeout(() => setSyncStatus(null), 5000);
+      return;
+    }
     setSyncStatus(null);
     const result = await syncNotionKanban(selectedBoardId, "both");
     if (result.success) {
@@ -135,6 +149,11 @@ export function KanbanBoard() {
   };
 
   const handleSyncLinear = async () => {
+    if (!canSync && currentServer) {
+      setSyncStatus(syncPerm.reason || "Anti-Spam Guard: Your role cannot sync Linear.");
+      setTimeout(() => setSyncStatus(null), 5000);
+      return;
+    }
     setSyncStatus(null);
     const result = await syncLinearKanban(selectedBoardId, "both");
     if (result.success) {
@@ -146,6 +165,11 @@ export function KanbanBoard() {
   };
 
   const handleSyncIssues = async () => {
+    if (!canSync && currentServer) {
+      setSyncStatus(syncPerm.reason || "Anti-Spam Guard: Your role cannot sync GitHub issues.");
+      setTimeout(() => setSyncStatus(null), 5000);
+      return;
+    }
     if (!connectedRepo) return;
     setIsSyncingIssues(true);
     setSyncStatus(null);
@@ -298,6 +322,17 @@ export function KanbanBoard() {
 
         {/* Header Right Actions */}
         <div className="flex items-center gap-2">
+          {/* Anti-Spam Guard Badge if restricted */}
+          {!canSync && currentServer && (
+            <div 
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"
+              title={syncPerm.reason}
+            >
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Role-Guarded Sync</span>
+            </div>
+          )}
+
           {/* Linear Integration Buttons */}
           {!linearConnected ? (
             <button

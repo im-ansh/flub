@@ -23,6 +23,8 @@ import {
   Copy
 } from "lucide-react";
 import { useAppStore, LinearIssue, LinearSyncLog } from "@/store/app-store";
+import { canUserSyncIntegrations, canUserManageIntegrations } from "@/lib/permissions";
+import { ShieldAlert } from "lucide-react";
 
 interface LinearActionMenuProps {
   query?: string | null;
@@ -79,6 +81,9 @@ export function LinearActionMenu({
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
 
   const serverId = activeServerId || "default";
+  const currentServer = servers.find(s => s.id === serverId);
+  const syncPerm = canUserSyncIntegrations(currentServer, currentUser);
+  const canSync = syncPerm.allowed;
 
   useEffect(() => {
     if (serverId) {
@@ -146,6 +151,10 @@ export function LinearActionMenu({
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
+    if (!canSync && currentServer) {
+      setCreateErrMsg(syncPerm.reason || "Anti-Spam Guard: Your role cannot create Linear issues on this server.");
+      return;
+    }
     setIsSubmitting(true);
     setCreateErrMsg(null);
     setCreateSuccessMsg(null);
@@ -175,6 +184,10 @@ export function LinearActionMenu({
   };
 
   const handleTriggerSync = async () => {
+    if (!canSync && currentServer) {
+      alert(syncPerm.reason || "Anti-Spam Guard: Your role cannot sync Linear on this server.");
+      return;
+    }
     await syncLinearKanban(serverId);
   };
 
@@ -203,6 +216,14 @@ export function LinearActionMenu({
 
   return (
     <div className="w-full max-w-3xl mx-auto mb-3 bg-card/95 backdrop-blur-xl border border-[#5E6AD2]/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col z-30 transition-all duration-200 animate-in fade-in slide-in-from-bottom-2">
+      {/* Anti-Spam Guard Warning Banner */}
+      {!canSync && currentServer && (
+        <div className="mx-4 mt-3 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span>Anti-Spam Guard: Your role on <strong>{currentServer.name}</strong> cannot trigger 2-way sync or issue creation.</span>
+        </div>
+      )}
+
       {/* Top Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-[#5E6AD2]/10 border-b border-[#5E6AD2]/20">
         <div className="flex items-center gap-2.5">
