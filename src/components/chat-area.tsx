@@ -709,6 +709,32 @@ export function ChatArea() {
                 </div>
               );
             })}
+            {typingUsers && typingUsers.length > 0 && (
+              <div className="flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                <div className="relative shrink-0 mt-0.5">
+                  <div className="flex -space-x-4">
+                    {typingUsers.slice(0, 3).map((u, i) => (
+                      <img key={i} src={u.userAvatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${u.userName}`} alt={u.userName} className="w-8 h-8 rounded-xl object-cover ring-2 ring-background relative z-10" />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline gap-2 mb-0.5">
+                    <span className="font-semibold text-sm text-foreground truncate">
+                      {typingUsers.length === 1 ? typingUsers[0].userName : typingUsers.length === 2 ? `${typingUsers[0].userName} and ${typingUsers[1].userName}` : `${typingUsers.length} people`}
+                    </span>
+                  </div>
+                  <div className="flex items-center">
+                    <div className="px-3 py-1.5 rounded-2xl rounded-tl-sm bg-muted text-foreground flex items-center gap-2">
+                      <div className="scale-[0.4] origin-left -ml-3 -mr-6 flex items-center">
+                        <ThinkingOrb state="listening" size={64} />
+                      </div>
+                      <span className="text-xs text-muted-foreground italic mr-2">{typingUsers.length === 1 ? "is" : "are"} typing...</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
         </ScrollArea>
@@ -836,23 +862,7 @@ export function ChatArea() {
       {/* Input */}
       {!isVoice && (
         <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
-          {typingUsers && typingUsers.length > 0 && (
-            <div className="absolute -top-8 left-6 flex items-center gap-2 z-10 animate-in fade-in slide-in-from-bottom-2">
-              <div className="flex -space-x-2">
-                {typingUsers.slice(0, 3).map((u, i) => (
-                  <img key={i} src={u.userAvatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${u.userName}`} alt={u.userName} className="w-6 h-6 rounded-full border-2 border-background" />
-                ))}
-              </div>
-              <div className="bg-card border border-border rounded-full px-3 py-1 flex items-center gap-2 shadow-sm">
-                <span className="text-xs font-medium text-muted-foreground truncate max-w-[150px]">
-                  {typingUsers.length === 1 ? typingUsers[0].userName : typingUsers.length === 2 ? `${typingUsers[0].userName} and ${typingUsers[1].userName}` : `${typingUsers.length} people`} {typingUsers.length === 1 ? "is" : "are"} typing
-                </span>
-                <div className="scale-50 origin-left -ml-2 -mr-4 flex items-center pt-1">
-                  <ThinkingOrb state="listening" size={32} />
-                </div>
-              </div>
-            </div>
-          )}
+
           {replyingTo && (
             <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">
               <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
