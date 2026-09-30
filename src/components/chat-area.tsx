@@ -1,5 +1,6 @@
 "use client";
 import { EmojiPicker } from "@/components/emoji-picker";
+import { ThinkingOrb } from "thinking-orbs";
 
 import { useAppStore } from "@/store/app-store";
 import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2 } from "lucide-react";
@@ -63,6 +64,8 @@ export function ChatArea() {
     isSidebarCollapsed,
     setSidebarCollapsed,
     setMobileNavOpen,
+    typingUsers,
+    sendTypingIndicator,
   } = useAppStore();
   const [openMessageOptionsId, setOpenMessageOptionsId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -102,6 +105,7 @@ export function ChatArea() {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const activeServer = servers.find((s) => s.id === activeServerId);
   const activeChannel = activeServer?.channels.find((c) => c.id === activeChannelId);
@@ -832,6 +836,23 @@ export function ChatArea() {
       {/* Input */}
       {!isVoice && (
         <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
+          {typingUsers && typingUsers.length > 0 && (
+            <div className="absolute -top-8 left-6 flex items-center gap-2 z-10 animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex -space-x-2">
+                {typingUsers.slice(0, 3).map((u, i) => (
+                  <img key={i} src={u.userAvatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${u.userName}`} alt={u.userName} className="w-6 h-6 rounded-full border-2 border-background" />
+                ))}
+              </div>
+              <div className="bg-card border border-border rounded-full px-3 py-1 flex items-center gap-2 shadow-sm">
+                <span className="text-xs font-medium text-muted-foreground truncate max-w-[150px]">
+                  {typingUsers.length === 1 ? typingUsers[0].userName : typingUsers.length === 2 ? `${typingUsers[0].userName} and ${typingUsers[1].userName}` : `${typingUsers.length} people`} {typingUsers.length === 1 ? "is" : "are"} typing
+                </span>
+                <div className="scale-50 origin-left -ml-2 -mr-4 flex items-center pt-1">
+                  <ThinkingOrb state="listening" size={32} />
+                </div>
+              </div>
+            </div>
+          )}
           {replyingTo && (
             <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">
               <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">
@@ -920,7 +941,19 @@ export function ChatArea() {
               id="chat-message-input"
               type="text"
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                if (e.target.value.trim() !== "") {
+                  sendTypingIndicator(true);
+                  if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                  typingTimeoutRef.current = setTimeout(() => {
+                    sendTypingIndicator(false);
+                  }, 2000);
+                } else {
+                  sendTypingIndicator(false);
+                  if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                }
+              }}
               placeholder={uploading ? "Uploading..." : `Message #${activeChannel.name}...`}
               className="flex-1 bg-transparent text-sm px-2 py-2 focus:outline-none placeholder:text-muted-foreground max-h-32 overflow-y-auto min-h-[40px] resize-none"
               disabled={uploading}

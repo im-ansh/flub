@@ -51,6 +51,12 @@ export interface Category {
   collapsed: boolean;
 }
 
+export interface TypingUser {
+  userId: string;
+  userName: string;
+  userAvatar: string;
+}
+
 export interface Member {
   id: string;
   name: string;
@@ -394,7 +400,9 @@ interface AppState {
   isServerSettingsOpen: boolean;
   channelSettingsOpenId: string | null;
   createChannelCategoryId: string | null;
-  typingUsers: string[];
+  typingUsers: TypingUser[];
+  sendTypingIndicator: (isTyping: boolean) => void;
+  clearTypingUser: (userId: string) => void;
   currentUser: Member;
   followers: Follower[];
   following: Follower[];
@@ -645,6 +653,19 @@ export const useAppStore = create<AppState>()(
   channelSettingsOpenId: null,
   createChannelCategoryId: null,
   typingUsers: [],
+  clearTypingUser: (userId) => set((state) => ({ typingUsers: state.typingUsers.filter(u => u.userId !== userId) })),
+  sendTypingIndicator: (isTyping) => {
+    const state = get();
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({
+        type: "USER_TYPING",
+        isTyping,
+        userId: state.currentUser.id,
+        userName: state.currentUser.name,
+        userAvatar: state.currentUser.avatar
+      }));
+    }
+  },
   currentUser: {
     id: "pending",
     name: "User",
@@ -1210,6 +1231,23 @@ export const useAppStore = create<AppState>()(
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+
+          if (msg.type === "USER_TYPING") {
+            const { userId, userName, userAvatar, isTyping } = msg;
+            if (userId === get().currentUser.id) return; // ignore self
+            set((s) => {
+              const currentTyping = s.typingUsers || [];
+              if (isTyping) {
+                if (!currentTyping.find(u => u.userId === userId)) {
+                  return { typingUsers: [...currentTyping, { userId, userName, userAvatar }] };
+                }
+                return {};
+              } else {
+                return { typingUsers: currentTyping.filter(u => u.userId !== userId) };
+              }
+            });
+            return;
+          }
 
           if (msg.type === "MESSAGE_EDIT") {
             const chId = msg.channelId;
