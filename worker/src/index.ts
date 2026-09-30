@@ -13,6 +13,8 @@ type Bindings = {
   CLOUDFLARE_REALTIME_KIT_ID?: string;
   TURN_KEY_ID?: string;
   TURN_API_TOKEN?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -1989,6 +1991,26 @@ app.patch("/api/users/:userId", async (c) => {
     updates.push("custom_status_emoji = ?");
     params.push(body.custom_status_emoji);
   }
+  if (body.org_name !== undefined) {
+    updates.push("org_name = ?");
+    params.push(body.org_name);
+  }
+  if (body.org_email !== undefined) {
+    updates.push("org_email = ?");
+    params.push(body.org_email);
+  }
+  if (body.google_calendar_token !== undefined) {
+    updates.push("google_calendar_token = ?");
+    params.push(body.google_calendar_token);
+  }
+  if (body.google_calendar_refresh_token !== undefined) {
+    updates.push("google_calendar_refresh_token = ?");
+    params.push(body.google_calendar_refresh_token);
+  }
+  if (body.google_calendar_connected !== undefined) {
+    updates.push("google_calendar_connected = ?");
+    params.push(body.google_calendar_connected ? 1 : 0);
+  }
   
   if (updates.length === 0) return c.json({ success: true });
   
@@ -1998,6 +2020,113 @@ app.patch("/api/users/:userId", async (c) => {
   return c.json({ success: true });
 });
 
+
+
+
+// --------------------------------------------------------
+// Google Calendar API
+// --------------------------------------------------------
+
+app.get("/api/users/:userId/calendar/events", async (c) => {
+  const userId = c.req.param("userId");
+  try {
+    const user: any = await c.env.DB.prepare(
+      "SELECT google_calendar_token, google_calendar_refresh_token, google_calendar_connected FROM users WHERE id = ?"
+    ).bind(userId).first();
+    
+    if (!user || !user.google_calendar_connected || !user.google_calendar_token) {
+      return c.json({ error: "Google Calendar not connected" }, 400);
+    }
+
+    let accessToken = user.google_calendar_token;
+
+    // Fetch today's events
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString();
+    
+    let res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(startOfDay)}&timeMax=${encodeURIComponent(endOfDay)}&singleEvents=true&orderBy=startTime`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+
+    // If token expired, try refresh
+    if (res.status === 401 && user.google_calendar_refresh_token) {
+      const refreshRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: c.env.GOOGLE_CLIENT_ID || "",
+          client_secret: c.env.GOOGLE_CLIENT_SECRET || "",
+          refresh_token: user.google_calendar_refresh_token,
+          grant_type: "refresh_token",
+        }),
+      });
+      if (refreshRes.ok) {
+        const tokenData: any = await refreshRes.json();
+        accessToken = tokenData.access_token;
+        // Update the stored access token
+        await c.env.DB.prepare(
+          "UPDATE users SET google_calendar_token = ? WHERE id = ?"
+        ).bind(accessToken, userId).run();
+        
+        // Retry the calendar request
+        res = await fetch(
+          `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(startOfDay)}&timeMax=${encodeURIComponent(endOfDay)}&singleEvents=true&orderBy=startTime`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          }
+        );
+      }
+    }
+
+    if (!res.ok) {
+      return c.json({ error: "Failed to fetch calendar events" }, 500);
+    }
+    
+    const data: any = await res.json();
+    const events = (data.items || []).map((evt: any) => ({
+      id: evt.id,
+      title: evt.summary || "Untitled Event",
+      start: evt.start?.dateTime || evt.start?.date || "",
+      end: evt.end?.dateTime || evt.end?.date || "",
+      location: evt.location || null,
+      description: evt.description || null,
+      status: evt.status,
+      htmlLink: evt.htmlLink,
+    }));
+
+    return c.json({ events, date: startOfDay });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+app.post("/api/users/:userId/calendar/connect", async (c) => {
+  const userId = c.req.param("userId");
+  const body = await c.req.json();
+  const { access_token, refresh_token } = body;
+  
+  if (!access_token) return c.json({ error: "Missing access_token" }, 400);
+  
+  await c.env.DB.prepare(
+    "UPDATE users SET google_calendar_token = ?, google_calendar_refresh_token = ?, google_calendar_connected = 1 WHERE id = ?"
+  ).bind(access_token, refresh_token || null, userId).run();
+  
+  return c.json({ success: true });
+});
+
+app.post("/api/users/:userId/calendar/disconnect", async (c) => {
+  const userId = c.req.param("userId");
+  
+  await c.env.DB.prepare(
+    "UPDATE users SET google_calendar_token = NULL, google_calendar_refresh_token = NULL, google_calendar_connected = 0 WHERE id = ?"
+  ).bind(userId).run();
+  
+  return c.json({ success: true });
+});
 
 // ==========================================
 // LINEAR INTEGRATION & 2-WAY SYNC APIS

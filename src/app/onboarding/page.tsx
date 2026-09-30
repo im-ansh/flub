@@ -3,11 +3,27 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Hexagon, CheckCircle2, User, Building, MapPin, Link2, Upload, Loader2, ArrowLeft } from "lucide-react";
+import { ArrowRight, Hexagon, CheckCircle2, User, Building, MapPin, Link2, Upload, Loader2, ArrowLeft, Mail, AlertCircle, ShieldCheck } from "lucide-react";
 import { useAppStore } from "@/store/app-store";
 import posthog from 'posthog-js';
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
+
+// Generic email domains that are NOT allowed
+const BLOCKED_EMAIL_DOMAINS = [
+  "gmail.com", "googlemail.com", "proton.me", "protonmail.com",
+  "icloud.com", "me.com", "mac.com", "outlook.com", "hotmail.com",
+  "live.com", "msn.com", "yahoo.com", "ymail.com", "aol.com",
+  "zoho.com", "mail.com", "gmx.com", "gmx.net", "yandex.com",
+  "yandex.ru", "tutanota.com", "fastmail.com", "hushmail.com",
+  "inbox.com", "rediffmail.com",
+];
+
+function isGenericEmail(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase();
+  if (!domain) return false;
+  return BLOCKED_EMAIL_DOMAINS.includes(domain);
+}
 
 async function compressImage(file: File, maxWidth = 512): Promise<Blob> {
   const quality = file.size > 2 * 1024 * 1024 ? 0.70 : file.size > 500 * 1024 ? 0.80 : 0.88;
@@ -29,7 +45,7 @@ async function compressImage(file: File, maxWidth = 512): Promise<Blob> {
 }
 
 export default function Onboarding() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0); // Start at step 0: Org Verification
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [institution, setInstitution] = useState("");
@@ -41,17 +57,69 @@ export default function Onboarding() {
   const [sessionUser, setSessionUser] = useState<any>(null);
   const router = useRouter();
 
+  // Organization verification state
+  const [orgName, setOrgName] = useState("");
+  const [orgEmail, setOrgEmail] = useState("");
+  const [orgError, setOrgError] = useState<string | null>(null);
+  const [isOAuthUser, setIsOAuthUser] = useState(false);
+  const [orgVerified, setOrgVerified] = useState(false);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         setSessionUser(session.user);
         setName(session.user.user_metadata?.displayName || session.user.email?.split("@")[0] || "");
         setAvatarPreview(session.user.user_metadata?.custom_avatar || session.user.user_metadata?.avatar_url || null);
+        
+        // Check if user came via OAuth (identities array)
+        const identities = session.user.identities || [];
+        const hasOAuth = identities.some((id: any) => id.provider !== "email");
+        setIsOAuthUser(hasOAuth);
+
+        // Pre-fill org data from metadata (set during email signup)
+        const meta = session.user.user_metadata;
+        if (meta?.org_name) {
+          setOrgName(meta.org_name);
+          setOrgVerified(true);
+        }
+        if (meta?.org_email) {
+          setOrgEmail(meta.org_email);
+        } else if (session.user.email && !isGenericEmail(session.user.email)) {
+          // If user email is already institutional, pre-fill it
+          setOrgEmail(session.user.email);
+        }
+
+        // If org is already verified (email signup with org_name), skip to step 1
+        if (meta?.org_name && meta?.org_email) {
+          setOrgVerified(true);
+          setStep(1);
+        }
       } else {
         router.push("/login");
       }
     });
   }, [router]);
+
+  const handleOrgVerify = () => {
+    setOrgError(null);
+    
+    if (!orgName.trim()) {
+      setOrgError("Organization name is required.");
+      return;
+    }
+    if (!orgEmail.trim() || !orgEmail.includes("@")) {
+      setOrgError("A valid institutional email is required.");
+      return;
+    }
+    if (isGenericEmail(orgEmail)) {
+      setOrgError("Personal emails (Gmail, Proton, iCloud, etc.) are not accepted. Please use your institutional email (e.g. name@yourcompany.com).");
+      return;
+    }
+
+    setOrgVerified(true);
+    setInstitution(orgName.trim()); // Pre-fill institution from org name
+    setStep(1);
+  };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -103,6 +171,8 @@ export default function Onboarding() {
           bio: bio.trim(),
           institution: institution.trim(),
           website: website.trim(),
+          org_name: orgName.trim(),
+          org_email: orgEmail.trim(),
         }),
       });
       if (!patchRes.ok) throw new Error("Failed to update profile details");
@@ -113,6 +183,8 @@ export default function Onboarding() {
           displayName: name.trim(),
           custom_avatar: avatarPreview || null,
           avatar_url: avatarPreview || null,
+          org_name: orgName.trim(),
+          org_email: orgEmail.trim(),
         }
       });
       
@@ -132,6 +204,8 @@ export default function Onboarding() {
 
   if (!sessionUser) return null;
 
+  const totalSteps = 4; // 0: Org, 1: Identity, 2: Professional, 3: Bio
+
   return (
     <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center font-sans p-6 relative overflow-hidden">
       {/* Abstract Background Elements */}
@@ -143,6 +217,7 @@ export default function Onboarding() {
         <div className="flex flex-col items-center mb-12">
           <Hexagon className="w-12 h-12 fill-white text-white mb-4" />
           <div className="flex items-center justify-center gap-3 w-full px-8">
+            <div className={`h-1 flex-1 rounded-full ${step >= 0 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
             <div className={`h-1 flex-1 rounded-full ${step >= 1 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
             <div className={`h-1 flex-1 rounded-full ${step >= 2 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
             <div className={`h-1 flex-1 rounded-full ${step >= 3 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
@@ -150,12 +225,96 @@ export default function Onboarding() {
         </div>
 
         <div className="bg-[#050505] border border-white/10 rounded-2xl p-8 shadow-2xl relative overflow-hidden">
+          
+          {/* ─── STEP 0: Organization Verification ─── */}
+          {step === 0 && (
+            <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
+              <div className="text-center">
+                <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-4">
+                  <ShieldCheck className="w-8 h-8 text-emerald-400" />
+                </div>
+                <h2 className="text-3xl font-bold tracking-tight mb-2">Verify Organization</h2>
+                <p className="text-zinc-400">
+                  {isOAuthUser 
+                    ? "Complete your registration with your institutional identity." 
+                    : "Confirm your organization details to proceed."}
+                </p>
+              </div>
+
+              {orgError && (
+                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-medium flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>{orgError}</span>
+                </div>
+              )}
+
+              <div className="space-y-5">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2">
+                    <Building className="w-4 h-4" /> Organization Name
+                  </label>
+                  <input 
+                    type="text" 
+                    value={orgName} 
+                    onChange={e => setOrgName(e.target.value)}
+                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all"
+                    placeholder="e.g. Acme Corp, MIT, Google"
+                    autoFocus
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2">
+                    <Mail className="w-4 h-4" /> Institutional Email
+                  </label>
+                  <input 
+                    type="email" 
+                    value={orgEmail} 
+                    onChange={e => { setOrgEmail(e.target.value); setOrgError(null); }}
+                    className={`w-full px-4 py-3 bg-white/5 border rounded-lg text-white focus:outline-none focus:bg-white/10 transition-all ${
+                      orgEmail && isGenericEmail(orgEmail) 
+                        ? "border-red-500/40 focus:border-red-500/60" 
+                        : "border-white/10 focus:border-white/30"
+                    }`}
+                    placeholder="name@yourorganization.com"
+                  />
+                  {orgEmail && isGenericEmail(orgEmail) && (
+                    <p className="text-xs text-amber-400 mt-1 flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      Personal emails are not accepted. Use your work/school email.
+                    </p>
+                  )}
+                  <p className="text-[11px] text-zinc-600 mt-1">
+                    Gmail, Proton, iCloud, Outlook, Yahoo, and other personal email providers are not accepted.
+                  </p>
+                </div>
+              </div>
+
+              <button 
+                onClick={handleOrgVerify}
+                disabled={!orgName.trim() || !orgEmail.trim()}
+                className="w-full py-4 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 disabled:opacity-50 transition-all flex items-center justify-center gap-2 mt-4"
+              >
+                Verify & Continue <ArrowRight className="w-5 h-5" />
+              </button>
+            </div>
+          )}
+
+          {/* ─── STEP 1: Configure Identity ─── */}
           {step === 1 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
               <div className="text-center">
                 <h2 className="text-3xl font-bold tracking-tight mb-2">Configure Identity</h2>
                 <p className="text-zinc-400">Establish your presence in the global network.</p>
               </div>
+
+              {/* Verified org badge */}
+              {orgVerified && (
+                <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span className="text-xs font-semibold text-emerald-400">{orgName}</span>
+                  <span className="text-xs text-emerald-400/60">&mdash; {orgEmail}</span>
+                </div>
+              )}
 
               <div className="flex flex-col items-center gap-4">
                 <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
@@ -186,16 +345,25 @@ export default function Onboarding() {
                 />
               </div>
 
-              <button 
-                onClick={() => setStep(2)}
-                disabled={!name.trim() || uploading}
-                className="w-full py-4 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 disabled:opacity-50 transition-all flex items-center justify-center gap-2 mt-4"
-              >
-                Continue <ArrowRight className="w-5 h-5" />
-              </button>
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setStep(0)}
+                  className="px-6 py-4 rounded-lg border border-white/10 text-white font-bold hover:bg-white/5 transition-colors flex items-center justify-center"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <button 
+                  onClick={() => setStep(2)}
+                  disabled={!name.trim() || uploading}
+                  className="flex-1 py-4 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+                >
+                  Continue <ArrowRight className="w-5 h-5" />
+                </button>
+              </div>
             </div>
           )}
 
+          {/* ─── STEP 2: Professional Context ─── */}
           {step === 2 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
               <div className="text-center">
@@ -244,6 +412,7 @@ export default function Onboarding() {
             </div>
           )}
 
+          {/* ─── STEP 3: Finalization ─── */}
           {step === 3 && (
             <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
               <div className="text-center">

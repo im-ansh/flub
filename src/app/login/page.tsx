@@ -3,13 +3,48 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, AlertCircle, Building } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import posthog from 'posthog-js';
 import type { Provider } from "@supabase/supabase-js";
 
 type OAuthProvider = "google" | "github" | "figma" | "notion" | "linkedin_oidc";
+
+// Generic email domains that are NOT allowed — only institutional/work emails
+const BLOCKED_EMAIL_DOMAINS = [
+  "gmail.com",
+  "googlemail.com",
+  "proton.me",
+  "protonmail.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "yahoo.com",
+  "ymail.com",
+  "aol.com",
+  "zoho.com",
+  "mail.com",
+  "gmx.com",
+  "gmx.net",
+  "yandex.com",
+  "yandex.ru",
+  "tutanota.com",
+  "fastmail.com",
+  "hushmail.com",
+  "inbox.com",
+  "rediffmail.com",
+];
+
+function isGenericEmail(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase();
+  if (!domain) return false;
+  return BLOCKED_EMAIL_DOMAINS.includes(domain);
+}
 
 const PROVIDERS: { id: OAuthProvider; name: string; icon: React.ReactNode }[] = [
   {
@@ -69,10 +104,12 @@ const PROVIDERS: { id: OAuthProvider; name: string; icon: React.ReactNode }[] = 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [orgName, setOrgName] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [emailWarning, setEmailWarning] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -87,8 +124,34 @@ export default function Login() {
     });
   }, [router]);
 
+  // Live email validation
+  useEffect(() => {
+    if (email && email.includes("@")) {
+      if (isGenericEmail(email)) {
+        setEmailWarning("Personal emails are not allowed. Please use your institutional or work email (e.g. name@yourcompany.com).");
+      } else {
+        setEmailWarning(null);
+      }
+    } else {
+      setEmailWarning(null);
+    }
+  }, [email]);
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Block generic emails
+    if (isGenericEmail(email)) {
+      setError("Personal email addresses (Gmail, Proton, iCloud, etc.) are not accepted. Please use your institutional or work email.");
+      return;
+    }
+
+    // Require org name for signup
+    if (isSignUp && !orgName.trim()) {
+      setError("Organization name is required to create an account.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -96,6 +159,12 @@ export default function Login() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            data: {
+              org_name: orgName.trim(),
+              org_email: email,
+            }
+          }
         });
         if (error) throw error;
         posthog.capture('user_signed_up');
@@ -129,11 +198,22 @@ export default function Login() {
     // Atlassian is a custom OIDC provider in Supabase
     const supabaseProvider = provider as any;
 
+    const oauthOptions: any = {
+      redirectTo: `${window.location.origin}/auth/callback`,
+    };
+
+    // Request Google Calendar scope for Google OAuth
+    if (provider === "google") {
+      oauthOptions.scopes = "https://www.googleapis.com/auth/calendar.readonly";
+      oauthOptions.queryParams = {
+        access_type: "offline",
+        prompt: "consent",
+      };
+    }
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: supabaseProvider as Provider,
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
+      options: oauthOptions,
     });
     if (error) {
       setError(error.message);
@@ -186,27 +266,56 @@ export default function Login() {
               {isSignUp ? "Create your account" : "Welcome back"}
             </h2>
             <p className="text-muted-foreground text-sm">
-              {isSignUp ? "Enter your details to deploy your workspace." : "Enter your credentials to access your workspace."}
+              {isSignUp ? "Use your institutional email to deploy your workspace." : "Enter your credentials to access your workspace."}
             </p>
           </div>
 
           <form onSubmit={handleAuth} className="space-y-4">
             {error && (
-              <div className="p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-500 text-sm font-medium">
-                {error}
+              <div className="p-3 rounded-md bg-red-500/10 border border-red-500/20 text-red-500 text-sm font-medium flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Organization Name — shown only during signup */}
+            {isSignUp && (
+              <div className="space-y-1">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Building className="w-3.5 h-3.5" />
+                  Organization Name
+                </label>
+                <input
+                  type="text"
+                  value={orgName}
+                  onChange={(e) => setOrgName(e.target.value)}
+                  className="w-full px-4 py-3 bg-muted/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-foreground transition-all"
+                  placeholder="Acme Corp / MIT / Stanford"
+                  required
+                />
               </div>
             )}
             
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Work Email</label>
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Institutional Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 bg-muted/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-foreground transition-all"
-                placeholder="name@company.com"
+                className={`w-full px-4 py-3 bg-muted/50 border rounded-lg text-sm focus:outline-none focus:ring-1 transition-all ${
+                  emailWarning 
+                    ? "border-amber-500/50 focus:ring-amber-500" 
+                    : "border-border focus:ring-foreground"
+                }`}
+                placeholder="name@yourorganization.com"
                 required
               />
+              {emailWarning && (
+                <div className="flex items-start gap-1.5 mt-1.5 text-amber-500">
+                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <p className="text-xs font-medium">{emailWarning}</p>
+                </div>
+              )}
             </div>
             
             <div className="space-y-1">
@@ -223,7 +332,7 @@ export default function Login() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !!emailWarning}
               className="w-full py-3 px-4 mt-2 bg-foreground text-background text-sm font-bold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2 shadow-lg"
             >
               {loading ? "Authenticating..." : isSignUp ? "Create Account" : "Sign In"} 
@@ -259,8 +368,16 @@ export default function Login() {
             ))}
           </div>
 
+          {/* Info banner about institutional emails */}
+          <div className="mt-6 p-3 rounded-lg bg-muted/50 border border-border">
+            <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
+              <span className="font-semibold text-foreground/70">Institutional emails only</span> — Personal emails (Gmail, Proton, iCloud, etc.) are not accepted.{" "}
+              {isSignUp && "After OAuth sign-up, you’ll verify your organization."}
+            </p>
+          </div>
+
           {/* Privacy Policy Consent */}
-          <p className="mt-8 text-center text-xs text-muted-foreground leading-relaxed">
+          <p className="mt-6 text-center text-xs text-muted-foreground leading-relaxed">
             By continuing, you agree to Flub&apos;s{" "}
             <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground transition-colors">
               Privacy Policy
@@ -275,7 +392,7 @@ export default function Login() {
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
             <button
-              onClick={() => setIsSignUp(!isSignUp)}
+              onClick={() => { setIsSignUp(!isSignUp); setError(null); setEmailWarning(null); }}
               className="font-bold text-foreground hover:underline transition-all"
             >
               {isSignUp ? "Sign In" : "Create one"}

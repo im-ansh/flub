@@ -4,7 +4,8 @@ import { useAppStore } from "@/store/app-store";
 import { 
   X, User, Upload, Loader2, Shield, Settings, Link as LinkIcon, Monitor, 
   Mic, Bell, Layout, Check, Trash2, Moon, Sun, Laptop, Volume2, VolumeX,
-  Sparkles, Key, ExternalLink, Radio, MessageSquare, AlertTriangle, Eye, Sliders
+  Sparkles, Key, ExternalLink, Radio, MessageSquare, AlertTriangle, Eye, Sliders,
+  Calendar, Unplug
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useState, useRef, useEffect } from "react";
@@ -95,6 +96,11 @@ export function UserSettingsModal() {
 
   // Account state
   const [passwordResetSent, setPasswordResetSent] = useState(false);
+
+  // Google Calendar state
+  const [calendarConnecting, setCalendarConnecting] = useState(false);
+  const [calendarDisconnecting, setCalendarDisconnecting] = useState(false);
+  const isCalendarConnected = currentUser.google_calendar_connected || false;
 
   useEffect(() => {
     if (isUserSettingsOpen) {
@@ -215,6 +221,66 @@ export function UserSettingsModal() {
       } catch (e) {
         console.error("Password reset error:", e);
       }
+    }
+  };
+
+  const handleConnectGoogleCalendar = async () => {
+    setCalendarConnecting(true);
+    try {
+      // Open Google OAuth consent for calendar scope
+      const clientId = "78730163191-35dlm2fsofvtq1k47vnoah2u8lc6top8.apps.googleusercontent.com"; // Will be configured via env
+      const redirectUri = `${window.location.origin}/auth/callback`;
+      const scope = "https://www.googleapis.com/auth/calendar.readonly";
+      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent&state=calendar_connect`;
+      
+      // For now, we can use the Supabase Google OAuth to get calendar access
+      // since we already request the calendar scope during Google login
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.provider_token) {
+        const res = await fetch(`${API_URL}/api/users/${currentUser.id}/calendar/connect`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            access_token: session.provider_token,
+            refresh_token: session.provider_refresh_token || null,
+          }),
+        });
+        if (res.ok) {
+          useAppStore.getState().setCurrentUser({ ...currentUser, google_calendar_connected: true });
+        }
+      } else {
+        // Trigger Google re-auth with calendar scope
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: `${window.location.origin}/auth/callback?next=/`,
+            scopes: "https://www.googleapis.com/auth/calendar.readonly",
+            queryParams: { access_type: "offline", prompt: "consent" },
+          },
+        });
+        if (error) console.error(error);
+      }
+    } catch (err) {
+      console.error("Failed to connect Google Calendar:", err);
+    } finally {
+      setCalendarConnecting(false);
+    }
+  };
+
+  const handleDisconnectGoogleCalendar = async () => {
+    setCalendarDisconnecting(true);
+    try {
+      const res = await fetch(`${API_URL}/api/users/${currentUser.id}/calendar/disconnect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      if (res.ok) {
+        useAppStore.getState().setCurrentUser({ ...currentUser, google_calendar_connected: false });
+      }
+    } catch (err) {
+      console.error("Failed to disconnect Google Calendar:", err);
+    } finally {
+      setCalendarDisconnecting(false);
     }
   };
 
@@ -1003,6 +1069,62 @@ export function UserSettingsModal() {
                     Manage Access
                   </button>
                 </div>
+
+                {/* Google Calendar */}
+                <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                      <Calendar className="w-5 h-5 text-blue-500" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-semibold text-foreground">Google Calendar</h4>
+                        {isCalendarConnected && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">Connected</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {isCalendarConnected 
+                          ? "Share today\u2019s events in chat using the *gm shortcut." 
+                          : "Connect to share your daily calendar events in chat via *gm."}
+                      </p>
+                    </div>
+                  </div>
+                  {isCalendarConnected ? (
+                    <button 
+                      onClick={handleDisconnectGoogleCalendar}
+                      disabled={calendarDisconnecting}
+                      className="px-3.5 py-1.5 rounded-lg border border-red-500/30 text-red-500 text-xs font-medium hover:bg-red-500/10 transition-colors flex items-center gap-1.5"
+                    >
+                      {calendarDisconnecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Unplug className="w-3.5 h-3.5" />}
+                      Disconnect
+                    </button>
+                  ) : (
+                    <button 
+                      onClick={handleConnectGoogleCalendar}
+                      disabled={calendarConnecting}
+                      className="px-3.5 py-1.5 rounded-lg bg-foreground text-background text-xs font-medium hover:opacity-90 transition-opacity flex items-center gap-1.5"
+                    >
+                      {calendarConnecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calendar className="w-3.5 h-3.5" />}
+                      Connect
+                    </button>
+                  )}
+                </div>
+
+                {/* *gm Shortcut Info */}
+                {isCalendarConnected && (
+                  <div className="p-3 rounded-lg bg-blue-500/5 border border-blue-500/15">
+                    <div className="flex items-start gap-2">
+                      <Calendar className="w-4 h-4 text-blue-400 mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-xs font-semibold text-foreground mb-0.5">Calendar Chat Shortcut</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Type <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px] text-foreground">*gm</code> in any chat to share your today&apos;s calendar events as a formatted card.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Google Workspace */}
                 <div className="p-4 rounded-xl border border-border bg-card flex items-center justify-between">

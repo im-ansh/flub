@@ -66,6 +66,9 @@ export interface Member {
   website?: string;
   public_profile?: boolean;
   social_links?: any;
+  org_name?: string;
+  org_email?: string;
+  google_calendar_connected?: boolean;
 }
 
 export interface Server {

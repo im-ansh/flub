@@ -2,7 +2,7 @@
 import { EmojiPicker } from "@/components/emoji-picker";
 
 import { useAppStore } from "@/store/app-store";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2 } from "lucide-react";
 import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -79,7 +79,7 @@ export function ChatArea() {
   const [activeGitHubTab, setActiveGitHubTab] = useState<"actions" | "pulls" | "push" | "access">("actions");
   const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
 
-  const gitHubInputMatch = message.match(/(?:^|\s)\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)?/i);
+  const gitHubInputMatch = message.match(/(?:^|\s)\*g(?!m(?:\s|$))([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)?/i);
   const isGitHubTriggered = activeGitHubString !== null || (gitHubInputMatch !== null);
   const activeRepoString = activeGitHubString !== null ? activeGitHubString : (gitHubInputMatch ? (gitHubInputMatch[1] || "") : "");
 
@@ -88,6 +88,13 @@ export function ChatArea() {
   const [activeNotionQuery, setActiveNotionQuery] = useState<string | null>(null);
   const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
   const showNotionMenu = activeNotionQuery !== null || notionInputMatch !== null;
+
+  // Google Calendar *gm shortcut
+  const calendarInputMatch = message.match(/(?:^|\s)\*gm(?:\s|$)/i);
+  const showCalendarPreview = calendarInputMatch !== null;
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarFetched, setCalendarFetched] = useState(false);
   const { toggleReaction } = useAppStore();
   const [copied, setCopied] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -126,6 +133,24 @@ export function ChatArea() {
     };
   }, [activeChannelId, fetchMessages, connectWebSocket]);
 
+  // Fetch calendar events when *gm is typed
+  useEffect(() => {
+    if (showCalendarPreview && !calendarFetched && currentUser.google_calendar_connected) {
+      setCalendarLoading(true);
+      fetch(`${API_URL}/api/users/${currentUser.id}/calendar/events`)
+        .then(res => res.json())
+        .then(data => {
+          setCalendarEvents(data.events || []);
+          setCalendarFetched(true);
+        })
+        .catch(() => setCalendarEvents([]))
+        .finally(() => setCalendarLoading(false));
+    }
+    if (!showCalendarPreview) {
+      setCalendarFetched(false);
+    }
+  }, [showCalendarPreview, currentUser.id, currentUser.google_calendar_connected]);
+
   if (!activeChannel) {
     return (
       <div className="flex-1 bg-background flex flex-col items-center justify-center text-muted-foreground p-8 text-center">
@@ -141,6 +166,13 @@ export function ChatArea() {
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!message.trim() && pendingFiles.length === 0) return;
+
+    // If message contains *gm and we have calendar events, embed them
+    let finalMessage = message.trim();
+    if (/(?:^|\s)\*gm(?:\s|$)/i.test(finalMessage) && calendarEvents.length >= 0 && calendarFetched) {
+      const eventsJson = JSON.stringify(calendarEvents);
+      finalMessage = finalMessage + " [CALENDAR_EVENTS]" + eventsJson + "[/CALENDAR_EVENTS]";
+    }
 
     let attachments: { url: string; type: string; name: string }[] = [];
 
@@ -174,7 +206,7 @@ export function ChatArea() {
       setPendingFiles([]);
     }
 
-    sendMessage(activeChannel.id, message.trim(), attachments.length > 0 ? attachments : undefined, replyingTo?.id);
+    sendMessage(activeChannel.id, finalMessage, attachments.length > 0 ? attachments : undefined, replyingTo?.id);
     setReplyingTo(null);
     setMessage("");
   };
@@ -439,7 +471,7 @@ export function ChatArea() {
                           return null;
                         })()}
                         {(() => {
-                          const ghMatch = msg.content.match(/(?:^|\s)\*g\s*([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/i);
+                          const ghMatch = msg.content.match(/(?:^|\s)\*g(?!m(?:\s|$))\s*([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)/i);
                           if (ghMatch && ghMatch[1]) {
                             const fullRepo = ghMatch[1];
                             const [repoPath, repoBranch] = fullRepo.includes(":") ? fullRepo.split(":") : [fullRepo, "main"];
@@ -527,6 +559,64 @@ export function ChatArea() {
                                   <span className="font-semibold">{notMatch[1] ? `Notion: ${notMatch[1]}` : "Notion Docs"}</span>
                                   <span className="text-[10px] text-muted-foreground font-sans ml-1">Search Pages</span>
                                 </button>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
+                        {/* Calendar Event Card (*gm) */}
+                        {(() => {
+                          const calMatch = msg.content.match(/(?:^|\s)\*gm(?:\s|$)/i);
+                          if (calMatch) {
+                            // Parse embedded calendar data from content if present
+                            const calDataMatch = msg.content.match(/\[CALENDAR_EVENTS\]([\s\S]*?)\[\/CALENDAR_EVENTS\]/);
+                            if (calDataMatch) {
+                              try {
+                                const events = JSON.parse(calDataMatch[1]);
+                                const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+                                return (
+                                  <div className="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-blue-500/5 to-indigo-500/5 border border-blue-500/20 shadow-xs max-w-md">
+                                    <div className="flex items-center gap-2 mb-2.5">
+                                      <div className="w-7 h-7 rounded-lg bg-blue-500 text-white flex items-center justify-center shrink-0">
+                                        <Calendar className="w-3.5 h-3.5" />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <span className="font-bold text-xs text-foreground block">Today&apos;s Calendar</span>
+                                        <span className="text-[10px] text-muted-foreground">{today}</span>
+                                      </div>
+                                      <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20">
+                                        {events.length} event{events.length !== 1 ? "s" : ""}
+                                      </span>
+                                    </div>
+                                    {events.length === 0 ? (
+                                      <p className="text-xs text-muted-foreground italic pl-9">No events scheduled for today.</p>
+                                    ) : (
+                                      <div className="space-y-1.5 pl-9">
+                                        {events.slice(0, 8).map((evt: any, i: number) => {
+                                          const startTime = evt.start ? new Date(evt.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "All day";
+                                          const endTime = evt.end ? new Date(evt.end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+                                          return (
+                                            <div key={i} className="flex items-center gap-2 text-xs">
+                                              <Clock className="w-3 h-3 text-blue-400 shrink-0" />
+                                              <span className="font-mono text-muted-foreground w-[100px] shrink-0">{startTime}{endTime ? ` – ${endTime}` : ""}</span>
+                                              <span className="font-medium text-foreground truncate">{evt.title}</span>
+                                            </div>
+                                          );
+                                        })}
+                                        {events.length > 8 && (
+                                          <p className="text-[10px] text-muted-foreground">+{events.length - 8} more events</p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              } catch (e) {}
+                            }
+                            // Fallback: just show a placeholder card
+                            return (
+                              <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-500/10 border border-blue-500/25 text-blue-500 text-xs font-mono">
+                                <Calendar className="w-3.5 h-3.5" />
+                                <span className="font-semibold">Calendar Shared</span>
                               </div>
                             );
                           }
@@ -698,6 +788,47 @@ export function ChatArea() {
         </div>
       )}
 
+      {/* Calendar Preview (*gm) */}
+      {showCalendarPreview && (
+        <div className="px-6 pb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500/5 to-indigo-500/5 border border-blue-500/20 shadow-sm max-w-md">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-6 h-6 rounded-lg bg-blue-500 text-white flex items-center justify-center shrink-0">
+                <Calendar className="w-3 h-3" />
+              </div>
+              <span className="font-bold text-xs text-foreground">Today&apos;s Calendar Preview</span>
+              {calendarLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400 ml-auto" />}
+            </div>
+            {!currentUser.google_calendar_connected ? (
+              <p className="text-xs text-muted-foreground pl-8">
+                Google Calendar is not connected. Go to <span className="font-semibold text-foreground">Settings → Connected Apps</span> to enable *gm.
+              </p>
+            ) : calendarLoading ? (
+              <p className="text-xs text-muted-foreground pl-8">Fetching today&apos;s events...</p>
+            ) : calendarEvents.length === 0 ? (
+              <p className="text-xs text-muted-foreground pl-8 italic">No events scheduled for today. Sending *gm will share an empty schedule.</p>
+            ) : (
+              <div className="space-y-1 pl-8">
+                {calendarEvents.slice(0, 5).map((evt: any, i: number) => {
+                  const startTime = evt.start ? new Date(evt.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "All day";
+                  return (
+                    <div key={i} className="flex items-center gap-2 text-xs">
+                      <Clock className="w-3 h-3 text-blue-400 shrink-0" />
+                      <span className="font-mono text-muted-foreground w-[80px] shrink-0">{startTime}</span>
+                      <span className="font-medium text-foreground truncate">{evt.title}</span>
+                    </div>
+                  );
+                })}
+                {calendarEvents.length > 5 && (
+                  <p className="text-[10px] text-muted-foreground">+{calendarEvents.length - 5} more events</p>
+                )}
+                <p className="text-[10px] text-blue-400 font-semibold mt-1">Press Enter to share in chat ↵</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Input */}
       {!isVoice && (
         <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
@@ -765,6 +896,24 @@ export function ChatArea() {
               <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                 <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
               </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (showCalendarPreview) {
+                  setMessage(prev => prev.replace(/\*gm/gi, "").trim());
+                } else {
+                  setMessage(prev => prev ? `${prev} *gm` : "*gm");
+                }
+              }}
+              className={`p-2 rounded-lg transition-colors mb-0.5 ${
+                showCalendarPreview 
+                  ? "text-blue-500 bg-blue-500/10" 
+                  : "text-muted-foreground hover:text-blue-500 hover:bg-muted"
+              }`}
+              title="Share Calendar Events (*gm)"
+            >
+              <Calendar className="w-4 h-4" />
             </button>
 
             <input
