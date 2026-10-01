@@ -31,7 +31,7 @@ export function ChannelSidebar() {
 
   if (!activeServer) {
     return (
-      <div className="w-60 bg-card flex-shrink-0 border-r border-border p-4 flex items-center justify-center text-xs text-muted-foreground">
+      <div className="w-60 bg-sidebar flex-shrink-0 border-r border-border p-4 flex items-center justify-center text-xs text-muted-foreground">
         No flub selected
       </div>
     );
@@ -42,7 +42,7 @@ export function ChannelSidebar() {
     : [{ id: "cat-default", name: "Channels", collapsed: false }];
 
   return (
-    <div className="w-60 bg-card flex-shrink-0 border-r border-border flex flex-col select-none">
+    <div className="w-60 bg-sidebar flex-shrink-0 border-r border-border flex flex-col select-none">
       {/* Flub Header */}
       <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
         <div className="flex items-center gap-2 min-w-0">

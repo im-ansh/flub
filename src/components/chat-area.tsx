@@ -330,8 +330,8 @@ export function ChatArea() {
                 <div
                   key={msg.id}
                   id={`message-${msg.id}`}
-                  className={`flex flex-col group px-4 py-0.5 transition-all duration-200 rounded-md hover:bg-muted/40 ${
-                    msg.reply_to_id ? "mt-3.5" : (isConsecutive ? "mt-[2px]" : "mt-3.5")
+                  className={`flex flex-col group px-4 py-1 md:py-1.5 transition-all duration-200 rounded-md hover:bg-muted/40 ${
+                    msg.reply_to_id ? "mt-4" : (isConsecutive ? "mt-[2px]" : "mt-4")
                   }`}
                 >
                   {/* Discord-style Tagged Reply Header */}
@@ -874,7 +874,7 @@ export function ChatArea() {
           )}
           <form
             onSubmit={handleSend}
-            className={`relative z-10 flex items-end gap-2 md:gap-3 bg-card border border-border px-2 md:px-3 py-1.5 md:py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
+            className={`relative z-10 flex items-end gap-2 md:gap-3 bg-card border border-border/60 px-2 md:px-3 py-1.5 md:py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/20 transition-all ${replyingTo ? 'rounded-b-2xl rounded-t-none' : 'rounded-2xl'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
             <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5" title="Upload Image">

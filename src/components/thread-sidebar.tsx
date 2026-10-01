@@ -27,7 +27,7 @@ export function ThreadSidebar() {
 
   if (!rootMessage) {
     return (
-      <div className="w-full md:w-[360px] lg:w-[420px] border-l border-border bg-card flex flex-col flex-shrink-0 z-50 shadow-2xl lg:shadow-none fixed inset-0 md:absolute md:right-0 md:inset-y-0 lg:relative">
+      <div className="w-full md:w-[360px] lg:w-[420px] border-l border-border bg-card flex flex-col flex-shrink-0 z-50 shadow-2xl md:shadow-none fixed inset-0 md:static">
         <div className="p-4 border-b border-border flex justify-between items-center">
           <div className="flex items-center gap-2">
             <GitBranch className="w-4 h-4 text-emerald-400" />
@@ -66,7 +66,7 @@ export function ThreadSidebar() {
   };
 
   return (
-    <div className="w-full md:w-[360px] lg:w-[430px] border-l border-border bg-card/95 backdrop-blur flex flex-col flex-shrink-0 z-50 shadow-2xl lg:shadow-none fixed inset-0 md:absolute md:right-0 md:inset-y-0 lg:relative animate-in slide-in-from-right-8 duration-200">
+    <div className="w-full md:w-[360px] lg:w-[430px] border-l border-border bg-card/95 backdrop-blur flex flex-col flex-shrink-0 z-50 shadow-2xl md:shadow-none fixed inset-0 md:static animate-in slide-in-from-right-8 duration-200">
       
       {/* Header */}
       <div className="h-14 border-b border-border flex items-center justify-between px-4 bg-background/80 shrink-0">

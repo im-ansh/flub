@@ -31,7 +31,7 @@ export function TopNav() {
   };
 
   return (
-    <header className="h-14 border-b border-border bg-card flex items-center px-4 md:px-5 shrink-0 z-30 select-none">
+    <header className="h-14 border-b border-border/50 bg-background/80 backdrop-blur-md flex items-center px-4 md:px-5 shrink-0 z-30 select-none">
       {/* Mobile Drawer Hamburger Button */}
       <button
         onClick={() => setMobileNavOpen(!isMobileNavOpen)}

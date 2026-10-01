@@ -66,7 +66,7 @@ export function UserProfilePanel() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 md:static md:w-80 md:inset-auto bg-background md:border-l md:border-border flex flex-col h-full animate-in slide-in-from-right md:animate-fade-slide-right shrink-0 shadow-2xl md:shadow-xl">
+    <div className="fixed inset-0 z-50 md:static md:w-80 md:inset-auto bg-background md:border-l md:border-border flex flex-col h-full animate-in slide-in-from-right md:animate-fade-slide-right shrink-0 shadow-2xl md:shadow-none">
       <div className="h-14 border-b border-border flex items-center justify-between px-5 shrink-0 bg-background/50 backdrop-blur-sm">
         <h2 className="font-semibold text-sm text-foreground">Profile</h2>
         <button onClick={() => setProfilePanelUserId(null)} className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
