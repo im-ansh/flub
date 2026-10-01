@@ -5,7 +5,7 @@ import {
   X, User, Upload, Loader2, Shield, Settings, Link as LinkIcon, Monitor, 
   Mic, Bell, Layout, Check, Trash2, Moon, Sun, Laptop, Volume2, VolumeX,
   Sparkles, Key, ExternalLink, Radio, MessageSquare, AlertTriangle, Eye, Sliders,
-  Calendar, Unplug
+  Calendar, Unplug, Palette
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useState, useRef, useEffect } from "react";
@@ -307,10 +307,47 @@ export function UserSettingsModal() {
   );
 
   return (
-    <div className="fixed inset-0 z-[100] flex bg-background animate-in fade-in duration-200">
-      {/* Left Sidebar */}
-      <div className="w-[30%] min-w-[240px] max-w-[280px] bg-muted/30 border-r border-border h-full overflow-y-auto flex justify-end">
-        <div className="w-full max-w-[240px] py-10 px-4 pr-5 space-y-6">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background md:bg-black/60 md:backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="w-full h-full md:w-[90vw] md:max-w-5xl md:h-[85vh] md:rounded-2xl bg-background flex flex-col md:flex-row overflow-hidden md:shadow-2xl animate-in zoom-in-95 duration-200">
+        
+        {/* Mobile Header & Tabs */}
+        <div className="md:hidden flex flex-col shrink-0 border-b border-border bg-muted/10">
+          <div className="flex items-center justify-between p-4 pb-2">
+            <h2 className="font-bold text-lg">Settings</h2>
+            <button
+              onClick={() => setUserSettingsOpen(false)}
+              className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex overflow-x-auto px-4 pb-3 gap-2 snap-x scrollbar-none">
+            {[
+              { id: "profiles", label: "Profile", icon: Layout },
+              { id: "account", label: "Account", icon: User },
+              { id: "privacy", label: "Privacy", icon: Shield },
+              { id: "appearance", label: "Theme", icon: Palette },
+              { id: "connected", label: "Apps", icon: LinkIcon }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as TabId)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap snap-start transition-colors ${
+                  activeTab === tab.id
+                    ? "bg-foreground text-background"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                <tab.icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Desktop Left Sidebar */}
+        <div className="hidden md:flex w-[280px] shrink-0 bg-muted/30 border-r border-border h-full overflow-y-auto flex-col">
+          <div className="w-full py-10 px-4 space-y-6">
           
           <div>
             <h3 className="px-3 mb-2 text-[11px] font-bold text-muted-foreground tracking-wider uppercase">User Settings</h3>
@@ -1226,6 +1263,7 @@ export function UserSettingsModal() {
 
         </div>
       </div>
+    </div>
     </div>
   );
 }

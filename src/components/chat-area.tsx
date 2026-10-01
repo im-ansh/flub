@@ -726,7 +726,7 @@ export function ChatArea() {
                   </div>
                   <div className="flex items-center">
                     <div className="px-3 py-1.5 rounded-2xl rounded-tl-sm bg-muted text-foreground flex items-center gap-2">
-                      <div className="scale-[0.4] origin-left -ml-3 -mr-6 flex items-center">
+                      <div className="scale-[0.35] md:scale-[0.4] origin-left -ml-3 -mr-6 flex items-center">
                         <ThinkingOrb state="listening" size={64} />
                       </div>
                       <span className="text-xs text-muted-foreground italic mr-2">{typingUsers.length === 1 ? "is" : "are"} typing...</span>
@@ -861,7 +861,7 @@ export function ChatArea() {
 
       {/* Input */}
       {!isVoice && (
-        <div className="p-4 px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-6">
+        <div className="p-3 md:p-4 md:px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-4 md:pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 
           {replyingTo && (
             <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">
@@ -874,7 +874,7 @@ export function ChatArea() {
           )}
           <form
             onSubmit={handleSend}
-            className={`relative z-10 flex items-end gap-3 bg-card border border-border px-3 py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
+            className={`relative z-10 flex items-end gap-2 md:gap-3 bg-card border border-border px-2 md:px-3 py-1.5 md:py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-xl rounded-t-none' : 'rounded-xl'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
             <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5" title="Upload Image">
