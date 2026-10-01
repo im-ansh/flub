@@ -63,7 +63,7 @@ export function TopNav() {
         {isInstallable && (
           <button
             onClick={installApp}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/25 rounded-md transition-all shadow-sm active:scale-95"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/25 rounded-md transition-all shadow-sm active:scale-95"
             title="Download & Install Flub App"
           >
             <Download className="w-3.5 h-3.5 animate-bounce" />
@@ -74,7 +74,7 @@ export function TopNav() {
         <Tooltip>
           <TooltipTrigger
             onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            className="hidden sm:flex p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             aria-label="Toggle theme"
           >
             {theme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-400" />}
@@ -85,7 +85,7 @@ export function TopNav() {
         <Tooltip>
           <TooltipTrigger
             onClick={() => setActiveView("bookmarks")}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            className="hidden sm:flex p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           >
               <Bookmark className="w-4 h-4" />
           </TooltipTrigger>
@@ -139,7 +139,7 @@ export function TopNav() {
         <Tooltip>
           <TooltipTrigger
             onClick={handleLogout}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            className="hidden sm:flex p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           >
               <LogOut className="w-3.5 h-3.5" />
           </TooltipTrigger>
