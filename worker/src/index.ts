@@ -1361,7 +1361,7 @@ app.post("/api/github/repos/:repoId/push", async (c) => {
       return c.json({ error: (pushData as any).message || "Failed to push file", details: pushData }, pushRes.status as any);
     }
 
-    return c.json({ success: true, commit: pushData.commit, content: pushData.content });
+    return c.json({ success: true, commit: (pushData as any).commit, content: (pushData as any).content });
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
@@ -1427,7 +1427,7 @@ app.post("/api/servers/:serverId/github/push-repo", async (c) => {
       return c.json({ error: (pushData as any).message || "Failed to push file to GitHub", details: pushData }, pushRes.status as any);
     }
 
-    return c.json({ success: true, commit: pushData.commit, content: pushData.content });
+    return c.json({ success: true, commit: (pushData as any).commit, content: (pushData as any).content });
   } catch (err: any) {
     return c.json({ error: err.message }, 500);
   }
@@ -3971,12 +3971,12 @@ app.post("/api/servers/:serverId/notion/sync-kanban", async (c) => {
             }
           });
 
-          if (newPage?.id) {
+          if ((newPage as any)?.id) {
             await c.env.DB.prepare(`
               UPDATE kanban_tasks 
               SET notion_page_id = ?, notion_page_url = ? 
               WHERE id = ?
-            `).bind(newPage.id, newPage.url, (task as any).id).run();
+            `).bind((newPage as any).id, (newPage as any).url, (task as any).id).run();
             pushedCount++;
           }
         } catch (pushErr: any) {
