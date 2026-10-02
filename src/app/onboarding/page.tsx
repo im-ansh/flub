@@ -207,24 +207,24 @@ export default function Onboarding() {
   const totalSteps = 4; // 0: Org, 1: Identity, 2: Professional, 3: Bio
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center font-sans p-6 relative overflow-hidden">
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center font-sans p-6 relative overflow-hidden">
       {/* Abstract Background Elements */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-emerald-900/10 rounded-full blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-zinc-900/40 rounded-full blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] -z-10" />
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] -z-10 pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-foreground/5 rounded-full blur-[120px] -z-10 pointer-events-none" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] -z-10" />
 
       <div className="w-full max-w-xl z-10">
         <div className="flex flex-col items-center mb-12">
-          <Hexagon className="w-12 h-12 fill-white text-white mb-4" />
+          <Hexagon className="w-14 h-14 fill-foreground text-foreground mb-6 drop-shadow-sm" />
           <div className="flex items-center justify-center gap-3 w-full px-8">
-            <div className={`h-1 flex-1 rounded-full ${step >= 0 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
-            <div className={`h-1 flex-1 rounded-full ${step >= 1 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
-            <div className={`h-1 flex-1 rounded-full ${step >= 2 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
-            <div className={`h-1 flex-1 rounded-full ${step >= 3 ? 'bg-white' : 'bg-white/10'} transition-colors duration-500`} />
+            <div className={`h-1 flex-1 rounded-full ${step >= 0 ? 'bg-primary' : 'bg-primary/20'} transition-colors duration-500`} />
+            <div className={`h-1 flex-1 rounded-full ${step >= 1 ? 'bg-primary' : 'bg-primary/20'} transition-colors duration-500`} />
+            <div className={`h-1 flex-1 rounded-full ${step >= 2 ? 'bg-primary' : 'bg-primary/20'} transition-colors duration-500`} />
+            <div className={`h-1 flex-1 rounded-full ${step >= 3 ? 'bg-primary' : 'bg-primary/20'} transition-colors duration-500`} />
           </div>
         </div>
 
-        <div className="bg-[#050505] border border-white/10 rounded-2xl p-8 shadow-2xl relative overflow-hidden">
+        <div className="bg-card/80 backdrop-blur-xl border border-border/60 rounded-3xl p-8 md:p-10 shadow-2xl relative overflow-hidden">
           
           {/* ─── STEP 0: Organization Verification ─── */}
           {step === 0 && (
@@ -234,7 +234,7 @@ export default function Onboarding() {
                   <ShieldCheck className="w-8 h-8 text-emerald-400" />
                 </div>
                 <h2 className="text-3xl font-bold tracking-tight mb-2">Verify Organization</h2>
-                <p className="text-zinc-400">
+                <p className="text-muted-foreground">
                   {isOAuthUser 
                     ? "Complete your registration with your institutional identity." 
                     : "Confirm your organization details to proceed."}
@@ -250,30 +250,30 @@ export default function Onboarding() {
 
               <div className="space-y-5">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                     <Building className="w-4 h-4" /> Organization Name
                   </label>
                   <input 
                     type="text" 
                     value={orgName} 
                     onChange={e => setOrgName(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all"
+                    className="w-full px-4 py-3.5 bg-background border border-border/60 rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all shadow-sm"
                     placeholder="e.g. Acme Corp, MIT, Google"
                     autoFocus
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                     <Mail className="w-4 h-4" /> Institutional Email
                   </label>
                   <input 
                     type="email" 
                     value={orgEmail} 
                     onChange={e => { setOrgEmail(e.target.value); setOrgError(null); }}
-                    className={`w-full px-4 py-3 bg-white/5 border rounded-lg text-white focus:outline-none focus:bg-white/10 transition-all ${
+                    className={`w-full px-4 py-3.5 bg-background border rounded-xl text-foreground focus:outline-none focus:ring-2 transition-all shadow-sm ${
                       orgEmail && isGenericEmail(orgEmail) 
-                        ? "border-red-500/40 focus:border-red-500/60" 
-                        : "border-white/10 focus:border-white/30"
+                        ? "border-destructive/60 focus:ring-destructive focus:border-transparent" 
+                        : "border-border/60 focus:ring-ring focus:border-transparent"
                     }`}
                     placeholder="name@yourorganization.com"
                   />
@@ -283,7 +283,7 @@ export default function Onboarding() {
                       Personal emails are not accepted. Use your work/school email.
                     </p>
                   )}
-                  <p className="text-[11px] text-zinc-600 mt-1">
+                  <p className="text-[11px] text-muted-foreground/80 mt-1">
                     Gmail, Proton, iCloud, Outlook, Yahoo, and other personal email providers are not accepted.
                   </p>
                 </div>
@@ -292,7 +292,7 @@ export default function Onboarding() {
               <button 
                 onClick={handleOrgVerify}
                 disabled={!orgName.trim() || !orgEmail.trim()}
-                className="w-full py-4 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 disabled:opacity-50 transition-all flex items-center justify-center gap-2 mt-4"
+                className="w-full py-4 bg-primary text-primary-foreground font-bold rounded-xl hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 mt-4 shadow-md"
               >
                 Verify & Continue <ArrowRight className="w-5 h-5" />
               </button>
@@ -304,7 +304,7 @@ export default function Onboarding() {
             <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
               <div className="text-center">
                 <h2 className="text-3xl font-bold tracking-tight mb-2">Configure Identity</h2>
-                <p className="text-zinc-400">Establish your presence in the global network.</p>
+                <p className="text-muted-foreground">Establish your presence in the global network.</p>
               </div>
 
               {/* Verified org badge */}
@@ -319,10 +319,10 @@ export default function Onboarding() {
               <div className="flex flex-col items-center gap-4">
                 <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
                   {avatarPreview ? (
-                    <img src={avatarPreview} alt="Avatar" className="w-28 h-28 rounded-full object-cover border-4 border-[#050505] shadow-xl group-hover:opacity-75 transition-opacity" />
+                    <img src={avatarPreview} alt="Avatar" className="w-28 h-28 rounded-full object-cover border-4 border-card shadow-xl group-hover:opacity-75 transition-opacity" />
                   ) : (
-                    <div className="w-28 h-28 rounded-full bg-white/5 flex items-center justify-center border border-white/10 shadow-xl group-hover:bg-white/10 transition-colors">
-                      <User className="w-12 h-12 text-zinc-500 group-hover:text-white transition-colors" />
+                    <div className="w-28 h-28 rounded-full bg-muted flex items-center justify-center border border-border/60 shadow-xl group-hover:bg-muted/80 transition-colors">
+                      <User className="w-12 h-12 text-muted-foreground group-hover:text-white transition-colors" />
                     </div>
                   )}
                   <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -330,16 +330,16 @@ export default function Onboarding() {
                   </div>
                 </div>
                 <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileSelect} />
-                <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Profile Photo</span>
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Profile Photo</span>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Display Name</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Display Name</label>
                 <input 
                   type="text" 
                   value={name} 
                   onChange={e => setName(e.target.value)}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all text-center font-medium text-lg"
+                  className="w-full px-4 py-3.5 bg-background border border-border/60 rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all shadow-sm text-center font-medium text-lg"
                   placeholder="e.g. John Doe"
                   autoFocus
                 />
@@ -348,14 +348,14 @@ export default function Onboarding() {
               <div className="flex gap-4">
                 <button 
                   onClick={() => setStep(0)}
-                  className="px-6 py-4 rounded-lg border border-white/10 text-white font-bold hover:bg-white/5 transition-colors flex items-center justify-center"
+                  className="px-6 py-4 rounded-xl border border-border/60 bg-background text-foreground font-bold hover:bg-muted transition-colors flex items-center justify-center shadow-sm"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={() => setStep(2)}
                   disabled={!name.trim() || uploading}
-                  className="flex-1 py-4 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-4 bg-primary text-primary-foreground font-bold rounded-xl hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 shadow-md"
                 >
                   Continue <ArrowRight className="w-5 h-5" />
                 </button>
@@ -368,28 +368,28 @@ export default function Onboarding() {
             <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
               <div className="text-center">
                 <h2 className="text-3xl font-bold tracking-tight mb-2">Professional Context</h2>
-                <p className="text-zinc-400">Where are you operating from?</p>
+                <p className="text-muted-foreground">Where are you operating from?</p>
               </div>
 
               <div className="space-y-6">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2"><Building className="w-4 h-4" /> Organization / University</label>
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2"><Building className="w-4 h-4" /> Organization / University</label>
                   <input 
                     type="text" 
                     value={institution} 
                     onChange={e => setInstitution(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all"
+                    className="w-full px-4 py-3.5 bg-background border border-border/60 rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all shadow-sm"
                     placeholder="e.g. Acme Corp"
                     autoFocus
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2"><Link2 className="w-4 h-4" /> Personal Website</label>
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2"><Link2 className="w-4 h-4" /> Personal Website</label>
                   <input 
                     type="url" 
                     value={website} 
                     onChange={e => setWebsite(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all"
+                    className="w-full px-4 py-3.5 bg-background border border-border/60 rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all shadow-sm"
                     placeholder="https://example.com"
                   />
                 </div>
@@ -398,13 +398,13 @@ export default function Onboarding() {
               <div className="flex gap-4 pt-4">
                 <button 
                   onClick={() => setStep(1)}
-                  className="px-6 py-4 rounded-lg border border-white/10 text-white font-bold hover:bg-white/5 transition-colors flex items-center justify-center"
+                  className="px-6 py-4 rounded-xl border border-border/60 bg-background text-foreground font-bold hover:bg-muted transition-colors flex items-center justify-center shadow-sm"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={() => setStep(3)}
-                  className="flex-1 py-4 bg-white text-black font-bold rounded-lg hover:bg-zinc-200 transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-4 bg-primary text-primary-foreground font-bold rounded-xl hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-md"
                 >
                   Continue <ArrowRight className="w-5 h-5" />
                 </button>
@@ -417,15 +417,15 @@ export default function Onboarding() {
             <div className="space-y-8 animate-in fade-in slide-in-from-right-8 duration-500">
               <div className="text-center">
                 <h2 className="text-3xl font-bold tracking-tight mb-2">Finalization</h2>
-                <p className="text-zinc-400">Briefly introduce yourself to the network.</p>
+                <p className="text-muted-foreground">Briefly introduce yourself to the network.</p>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-2"><User className="w-4 h-4" /> Bio</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2"><User className="w-4 h-4" /> Bio</label>
                 <textarea 
                   value={bio} 
                   onChange={e => setBio(e.target.value)}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-white/30 focus:bg-white/10 transition-all resize-none"
+                  className="w-full px-4 py-3.5 bg-background border border-border/60 rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all shadow-sm resize-none"
                   placeholder="I specialize in high-performance distributed systems..."
                   rows={5}
                   autoFocus
@@ -435,14 +435,14 @@ export default function Onboarding() {
               <div className="flex gap-4 pt-4">
                 <button 
                   onClick={() => setStep(2)}
-                  className="px-6 py-4 rounded-lg border border-white/10 text-white font-bold hover:bg-white/5 transition-colors flex items-center justify-center"
+                  className="px-6 py-4 rounded-xl border border-border/60 bg-background text-foreground font-bold hover:bg-muted transition-colors flex items-center justify-center shadow-sm"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={handleComplete}
                   disabled={loading}
-                  className="flex-1 py-4 bg-emerald-500 text-black font-bold rounded-lg hover:bg-emerald-400 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-4 bg-primary text-primary-foreground font-bold rounded-xl hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 shadow-md"
                 >
                   {loading ? "Deploying..." : "Initialize Workspace"} {!loading && <ArrowRight className="w-5 h-5" />}
                 </button>
