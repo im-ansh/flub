@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { PostHogProvider } from "@/providers/posthog-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,6 +7,11 @@ import { PWAProvider } from "@/providers/pwa-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -43,7 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -57,7 +62,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           }}
         />
       </head>
-      <body className="bg-background text-foreground font-sans min-h-screen overscroll-none">
+      <body className="bg-background text-foreground font-inter md:font-sans min-h-screen overscroll-none">
         <PostHogProvider>
           <PWAProvider>
             <TooltipProvider delay={200}>
