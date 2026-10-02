@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, AlertCircle, Building } from "lucide-react";
+import { ArrowRight, Loader2, AlertCircle, Building, MessageCircle, Video, Kanban, Sparkles, Network } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import posthog from 'posthog-js';
@@ -228,9 +228,28 @@ export default function Login() {
         {/* Subtle grid pattern */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
         
+        {/* Animated Orbs */}
+        <div className="absolute top-1/4 -left-20 w-96 h-96 bg-emerald-500/20 rounded-full blur-[100px] animate-float pointer-events-none" />
+        <div className="absolute bottom-1/4 right-0 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px] animate-float delay-500 pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-purple-500/5 rounded-full blur-[150px] animate-pulse delay-700 pointer-events-none" />
+
+        {/* Floating Glass Widgets */}
+        <div className="absolute top-1/3 right-1/4 w-14 h-14 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center animate-float delay-200 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer">
+          <MessageCircle className="w-6 h-6 text-emerald-400" />
+        </div>
+        <div className="absolute bottom-1/3 left-1/4 w-20 h-20 bg-white/5 border border-white/10 rounded-3xl flex items-center justify-center animate-float delay-700 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer">
+          <Video className="w-8 h-8 text-blue-400" />
+        </div>
+        <div className="absolute top-2/3 right-1/3 w-12 h-12 bg-white/5 border border-white/10 rounded-full flex items-center justify-center animate-float delay-500 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer">
+          <Network className="w-5 h-5 text-purple-400" />
+        </div>
+        <div className="absolute top-1/4 left-1/3 w-10 h-10 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center animate-float delay-300 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer">
+          <Sparkles className="w-4 h-4 text-amber-400" />
+        </div>
+        
         <div className="relative z-10">
           <Link href="/" className="font-bold text-2xl tracking-tighter flex items-center gap-3 text-white">
-            <Image src="/flub-icon.png" alt="Flub" width={36} height={36} className="rounded-lg" />
+            <Image src="/flub-icon.png" alt="Flub" width={36} height={36} className="rounded-lg shadow-lg hover:rotate-6 transition-transform" />
             FLUB
           </Link>
         </div>

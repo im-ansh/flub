@@ -209,9 +209,21 @@ export default function Onboarding() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center font-sans p-6 relative overflow-hidden">
       {/* Abstract Background Elements */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] -z-10 pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-foreground/5 rounded-full blur-[120px] -z-10 pointer-events-none" />
+      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/15 rounded-full blur-[120px] -z-10 pointer-events-none animate-float delay-700" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px] -z-10 pointer-events-none animate-float delay-200" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-purple-500/5 rounded-full blur-[150px] -z-10 pointer-events-none animate-pulse delay-500" />
       <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] -z-10" />
+      
+      {/* Floating Interactive Elements */}
+      <div className="hidden md:flex absolute top-1/4 left-[10%] w-16 h-16 bg-card/40 border border-border/60 rounded-3xl items-center justify-center animate-float delay-300 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer -z-10">
+        <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center"><ShieldCheck className="w-4 h-4 text-emerald-500" /></div>
+      </div>
+      <div className="hidden md:flex absolute bottom-1/4 right-[10%] w-20 h-20 bg-card/40 border border-border/60 rounded-[40px] items-center justify-center animate-float delay-700 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer -z-10">
+        <User className="w-8 h-8 text-blue-500/70" />
+      </div>
+      <div className="hidden md:flex absolute top-1/3 right-[15%] w-12 h-12 bg-card/40 border border-border/60 rounded-full items-center justify-center animate-float delay-500 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer -z-10">
+        <Link2 className="w-5 h-5 text-purple-500/70" />
+      </div>
 
       <div className="w-full max-w-xl z-10">
         <div className="flex flex-col items-center mb-12">
