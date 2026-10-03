@@ -26,7 +26,7 @@ import { GitPullRequest, UploadCloud, Users, RefreshCw, Link as LinkIcon, Unlink
 import { canUserSyncIntegrations, canUserManageIntegrations } from "@/lib/permissions";
 
 const COLUMNS: { id: KanbanTask["status"], title: string, icon: any, color: string, badgeBg: string }[] = [
-  { id: "todo", title: "To Do", icon: Circle, color: "text-zinc-400", badgeBg: "bg-zinc-800 text-zinc-300" },
+  { id: "todo", title: "To Do", icon: Circle, color: "text-muted-foreground", badgeBg: "bg-muted text-foreground/80" },
   { id: "in_progress", title: "In Progress", icon: Clock, color: "text-amber-400", badgeBg: "bg-amber-500/10 text-amber-400 border border-amber-500/20" },
   { id: "review", title: "In Review", icon: Layers, color: "text-sky-400", badgeBg: "bg-sky-500/10 text-sky-400 border border-sky-500/20" },
   { id: "done", title: "Done", icon: CheckCircle2, color: "text-emerald-400", badgeBg: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" }
@@ -281,7 +281,7 @@ export function KanbanBoard() {
       {/* Top Header */}
       <div className="h-14 border-b border-border flex items-center justify-between px-6 shrink-0 bg-card/60 backdrop-blur z-10">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
+          <div className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
             <ListTodo className="w-4 h-4" />
           </div>
           <div>
@@ -306,7 +306,7 @@ export function KanbanBoard() {
                     setActiveServer(newId);
                   }
                 }}
-                className="appearance-none bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 pr-8 text-xs font-medium text-zinc-200 focus:outline-none focus:border-zinc-700 cursor-pointer"
+                className="appearance-none bg-card border border-border rounded-lg px-3 py-1.5 pr-8 text-xs font-medium text-foreground/90 focus:outline-none focus:border-border/50 cursor-pointer"
               >
                 {servers.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -315,7 +315,7 @@ export function KanbanBoard() {
                 ))}
                 <option value={currentUser?.id || "personal"}>Personal Workspace</option>
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -420,7 +420,7 @@ export function KanbanBoard() {
           {!connectedRepo ? (
             <button
               onClick={() => setShowConnectRepo(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition-all shadow-xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-card hover:bg-muted text-foreground/90 border border-border/50 transition-all shadow-xs"
             >
               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
@@ -431,14 +431,14 @@ export function KanbanBoard() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setActiveGitHubModalRepo(connectedRepo.repoName)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition-all shadow-xs"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-card hover:bg-muted text-foreground/90 border border-border/50 transition-all shadow-xs"
                 title="Manage Connected GitHub Repository"
               >
                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
                 </svg>
                 <span className="font-semibold">{connectedRepo.repoName}</span>
-                <span className="text-[10px] text-zinc-400">({connectedRepo.branch})</span>
+                <span className="text-[10px] text-muted-foreground">({connectedRepo.branch})</span>
               </button>
 
               <button
@@ -608,7 +608,7 @@ export function KanbanBoard() {
             return (
               <div 
                 key={col.id} 
-                className={`flex-shrink-0 w-80 bg-muted/40 dark:bg-zinc-950/70 border rounded-2xl flex flex-col max-h-full transition-all shadow-xs ${
+                className={`flex-shrink-0 w-80 bg-muted/40 dark:bg-background/70 border rounded-2xl flex flex-col max-h-full transition-all shadow-xs ${
                   isDraggingOver 
                     ? "border-emerald-500/80 bg-emerald-950/15 shadow-[0_0_20px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/50" 
                     : "border-border hover:border-border/80"
@@ -698,7 +698,7 @@ export function KanbanBoard() {
                         }`}
                       >
                         <div className="flex items-start gap-2">
-                          <div className="opacity-0 group-hover:opacity-60 transition-opacity mt-0.5 text-zinc-500 cursor-grab">
+                          <div className="opacity-0 group-hover:opacity-60 transition-opacity mt-0.5 text-muted-foreground cursor-grab">
                             <GripVertical className="w-3.5 h-3.5" />
                           </div>
                           <div className="flex-1 min-w-0 pr-6">
@@ -756,15 +756,15 @@ export function KanbanBoard() {
                         {/* Top Right Delete Button */}
                         <button 
                           onClick={() => deleteKanbanTask(task.id)}
-                          className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-red-400 transition-all p-1 rounded-md hover:bg-zinc-800"
+                          className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-red-400 transition-all p-1 rounded-md hover:bg-muted"
                           title="Delete task"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
 
                         {/* Bottom Card Controls: Move Left/Right */}
-                        <div className="mt-3 pt-2 border-t border-zinc-800/60 flex items-center justify-between text-[10px] text-zinc-400">
-                          <span className="font-mono text-[9px] text-zinc-500">
+                        <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-[10px] text-muted-foreground">
+                          <span className="font-mono text-[9px] text-muted-foreground">
                             {task.created_at ? new Date(task.created_at).toLocaleDateString([], { month: "short", day: "numeric" }) : "Today"}
                           </span>
 
@@ -772,7 +772,7 @@ export function KanbanBoard() {
                             {prevStatus && (
                               <button
                                 onClick={() => updateKanbanTaskStatus(task.id, prevStatus)}
-                                className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
+                                className="p-1 rounded bg-muted hover:bg-accent text-foreground/80 hover:text-white transition-colors"
                                 title={`Move to ${prevStatus.replace("_", " ")}`}
                               >
                                 <ArrowLeft className="w-3 h-3" />
@@ -781,7 +781,7 @@ export function KanbanBoard() {
                             {nextStatus && (
                               <button
                                 onClick={() => updateKanbanTaskStatus(task.id, nextStatus)}
-                                className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
+                                className="p-1 rounded bg-muted hover:bg-accent text-foreground/80 hover:text-white transition-colors"
                                 title={`Move to ${nextStatus.replace("_", " ")}`}
                               >
                                 <ArrowRight className="w-3 h-3" />
@@ -820,14 +820,14 @@ export function KanbanBoard() {
             className="w-full max-w-md bg-card border border-border rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
+            <div className="flex items-center justify-between pb-3 border-b border-border/80">
               <div className="flex items-center gap-2">
                 <ListTodo className="w-4 h-4 text-emerald-400" />
-                <h3 className="font-semibold text-sm text-zinc-100">Create New Task</h3>
+                <h3 className="font-semibold text-sm text-foreground">Create New Task</h3>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
-                className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded-lg"
+                className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -835,7 +835,7 @@ export function KanbanBoard() {
 
             <form onSubmit={handleCreateModal} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">Task Title *</label>
+                <label className="block text-xs font-medium text-foreground/80 mb-1.5">Task Title *</label>
                 <input
                   type="text"
                   value={newTaskTitle}
@@ -847,7 +847,7 @@ export function KanbanBoard() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">Description (optional)</label>
+                <label className="block text-xs font-medium text-foreground/80 mb-1.5">Description (optional)</label>
                 <textarea
                   value={newTaskDescription}
                   onChange={(e) => setNewTaskDescription(e.target.value)}
@@ -857,7 +857,7 @@ export function KanbanBoard() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1.5">Initial Status</label>
+                <label className="block text-xs font-medium text-foreground/80 mb-1.5">Initial Status</label>
                 <div className="grid grid-cols-2 gap-2">
                   {COLUMNS.map((c) => (
                     <button
@@ -866,8 +866,8 @@ export function KanbanBoard() {
                       onClick={() => setModalStatus(c.id)}
                       className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all ${
                         modalStatus === c.id
-                          ? "bg-zinc-800 border-emerald-500/80 text-emerald-400 shadow-sm"
-                          : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                          ? "bg-muted border-emerald-500/80 text-emerald-400 shadow-sm"
+                          : "bg-card/60 border-border text-muted-foreground hover:text-foreground/90"
                       }`}
                     >
                       <c.icon className="w-3.5 h-3.5" />
@@ -881,7 +881,7 @@ export function KanbanBoard() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground/90 transition-colors"
                 >
                   Cancel
                 </button>

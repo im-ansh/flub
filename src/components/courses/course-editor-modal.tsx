@@ -198,20 +198,20 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 md:p-8 animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl h-[88vh] bg-zinc-950 border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-4xl h-[88vh] bg-background border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         
         {/* Header Titlebar */}
-        <div className="h-14 bg-zinc-900/90 border-b border-zinc-800 px-5 flex items-center justify-between shrink-0">
+        <div className="h-14 bg-card/90 border-b border-border px-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-bold">
               <Edit3 className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="font-bold text-sm text-zinc-100 flex items-center gap-2">
+              <h2 className="font-bold text-sm text-foreground flex items-center gap-2">
                 <span>Course Studio</span>
-                <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">Editor</span>
+                <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Editor</span>
               </h2>
-              <p className="text-[10px] text-zinc-400 truncate max-w-md">{course?.title || "Editing Course"}</p>
+              <p className="text-[10px] text-muted-foreground truncate max-w-md">{course?.title || "Editing Course"}</p>
             </div>
           </div>
 
@@ -225,7 +225,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors"
+              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -233,11 +233,11 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
         </div>
 
         {/* Tab Navigation */}
-        <div className="h-11 bg-zinc-900/50 border-b border-zinc-800 px-5 flex items-center gap-2 shrink-0">
+        <div className="h-11 bg-card/50 border-b border-border px-5 flex items-center gap-2 shrink-0">
           <button
             onClick={() => setActiveTab("info")}
             className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === "info" ? "bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+              activeTab === "info" ? "bg-muted text-emerald-400 border border-border/50 shadow-sm" : "text-muted-foreground hover:text-foreground/90"
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" /> Course Details
@@ -245,7 +245,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           <button
             onClick={() => setActiveTab("lectures")}
             className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === "lectures" ? "bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+              activeTab === "lectures" ? "bg-muted text-emerald-400 border border-border/50 shadow-sm" : "text-muted-foreground hover:text-foreground/90"
             }`}
           >
             <Layers className="w-3.5 h-3.5" /> Lectures ({lectures.length})
@@ -253,7 +253,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           <button
             onClick={() => setActiveTab("playables")}
             className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-              activeTab === "playables" ? "bg-zinc-800 text-emerald-400 border border-zinc-700 shadow-sm" : "text-zinc-400 hover:text-zinc-200"
+              activeTab === "playables" ? "bg-muted text-emerald-400 border border-border/50 shadow-sm" : "text-muted-foreground hover:text-foreground/90"
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" /> Playables ({playables.length})
@@ -267,24 +267,24 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           {activeTab === "info" && (
             <div className="max-w-2xl space-y-6">
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-2">Course Title</label>
+                <label className="block text-xs font-semibold text-foreground/80 mb-2">Course Title</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Master Modern Fullstack Systems"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500 transition-colors"
+                  className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-emerald-500 transition-colors"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-300 mb-2">Course Overview / Description</label>
+                <label className="block text-xs font-semibold text-foreground/80 mb-2">Course Overview / Description</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Explain what learners will build, master, and discover in this course..."
                   rows={5}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500 transition-colors resize-none leading-relaxed"
+                  className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-xs text-foreground focus:outline-none focus:border-emerald-500 transition-colors resize-none leading-relaxed"
                 />
               </div>
 
@@ -305,7 +305,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           {activeTab === "lectures" && (
             <div className="space-y-6">
               {/* Add New Lecture Form */}
-              <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+              <div className="p-4 rounded-xl bg-card/60 border border-border space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                   <Plus className="w-3.5 h-3.5" /> Add New Lecture
                 </h3>
@@ -315,21 +315,21 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                     value={newLectureTitle}
                     onChange={(e) => setNewLectureTitle(e.target.value)}
                     placeholder="Lecture title..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500"
                   />
                   <textarea
                     value={newLectureDesc}
                     onChange={(e) => setNewLectureDesc(e.target.value)}
                     placeholder="Lecture description or notes..."
                     rows={2}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500 resize-none"
+                    className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500 resize-none"
                   />
                   <input
                     type="text"
                     value={newLectureVideo}
                     onChange={(e) => setNewLectureVideo(e.target.value)}
                     placeholder="Video URL (optional, e.g. MP4 or YouTube embed)..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500"
                   />
                   <button
                     type="submit"
@@ -343,25 +343,25 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
 
               {/* Lecture List */}
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-zinc-400">Existing Lectures ({lectures.length})</h3>
+                <h3 className="text-xs font-semibold text-muted-foreground">Existing Lectures ({lectures.length})</h3>
                 {lectures.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-zinc-500 bg-zinc-900/30 rounded-xl border border-zinc-800/60">
+                  <div className="p-6 text-center text-xs text-muted-foreground bg-card/30 rounded-xl border border-border/60">
                     No lectures created yet. Use the form above to add your first lecture.
                   </div>
                 ) : (
                   lectures.map((lec, idx) => (
                     <div
                       key={lec.id}
-                      className="p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex items-start justify-between gap-3 group hover:border-zinc-700 transition-colors"
+                      className="p-3.5 rounded-xl bg-card/80 border border-border flex items-start justify-between gap-3 group hover:border-border/50 transition-colors"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-7 h-7 rounded-lg bg-muted text-foreground/80 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </div>
                         <div>
-                          <h4 className="font-semibold text-xs text-zinc-200">{lec.title}</h4>
+                          <h4 className="font-semibold text-xs text-foreground/90">{lec.title}</h4>
                           {lec.description && (
-                            <p className="text-[11px] text-zinc-400 mt-0.5 line-clamp-2">{lec.description}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">{lec.description}</p>
                           )}
                           {lec.video_url && (
                             <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1 font-mono">
@@ -373,7 +373,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
 
                       <button
                         onClick={() => handleDeleteLecture(lec.id)}
-                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0"
+                        className="p-1.5 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0"
                         title="Delete lecture"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -389,12 +389,12 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
           {activeTab === "playables" && (
             <div className="space-y-6">
               {/* Add New Playable Form */}
-              <div className="p-5 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-4">
+              <div className="p-5 rounded-xl bg-card/60 border border-border space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" /> Code Interactive "Playable"
                   </h3>
-                  <div className="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                  <div className="flex items-center gap-1 bg-card p-0.5 rounded-lg border border-border">
                     {(["html", "javascript", "python"] as const).map((lang) => (
                       <button
                         key={lang}
@@ -406,7 +406,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-all ${
                           newPlayableLang === lang
                             ? "bg-emerald-500 text-white"
-                            : "text-zinc-400 hover:text-zinc-200"
+                            : "text-muted-foreground hover:text-foreground/90"
                         }`}
                       >
                         {lang}
@@ -422,20 +422,20 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                       value={newPlayableTitle}
                       onChange={(e) => setNewPlayableTitle(e.target.value)}
                       placeholder="Playable Title (e.g. Interactive Audio Synthesizer, CSS 3D Cube)..."
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500"
                     />
                     <input
                       type="text"
                       value={newPlayableDesc}
                       onChange={(e) => setNewPlayableDesc(e.target.value)}
                       placeholder="Instructions or challenge prompt..."
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500"
+                      className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[10px] font-mono text-zinc-400">Interactive Source Code ({newPlayableLang.toUpperCase()}):</label>
+                      <label className="text-[10px] font-mono text-muted-foreground">Interactive Source Code ({newPlayableLang.toUpperCase()}):</label>
                       <button
                         type="button"
                         onClick={() => setNewPlayableCode(DEFAULT_PLAYABLE_TEMPLATES[newPlayableLang] || "")}
@@ -448,7 +448,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                       value={newPlayableCode}
                       onChange={(e) => setNewPlayableCode(e.target.value)}
                       rows={8}
-                      className="w-full bg-zinc-950 font-mono text-xs text-zinc-200 p-3 rounded-lg border border-zinc-800 focus:outline-none focus:border-emerald-500 resize-none leading-relaxed"
+                      className="w-full bg-background font-mono text-xs text-foreground/90 p-3 rounded-lg border border-border focus:outline-none focus:border-emerald-500 resize-none leading-relaxed"
                       spellCheck={false}
                     />
                   </div>
@@ -466,16 +466,16 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
 
               {/* Playables List */}
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-zinc-400">Course Playables ({playables.length})</h3>
+                <h3 className="text-xs font-semibold text-muted-foreground">Course Playables ({playables.length})</h3>
                 {playables.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-zinc-500 bg-zinc-900/30 rounded-xl border border-zinc-800/60">
+                  <div className="p-6 text-center text-xs text-muted-foreground bg-card/30 rounded-xl border border-border/60">
                     No playables yet. Create code playables above to allow learners to interact and experiment live!
                   </div>
                 ) : (
                   playables.map((p) => (
                     <div
                       key={p.id}
-                      className="p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800 flex items-start justify-between gap-3 group hover:border-zinc-700 transition-colors"
+                      className="p-3.5 rounded-xl bg-card/80 border border-border flex items-start justify-between gap-3 group hover:border-border/50 transition-colors"
                     >
                       <div className="flex items-start gap-3">
                         <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0 mt-0.5">
@@ -483,15 +483,15 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <h4 className="font-semibold text-xs text-zinc-200">{p.title}</h4>
-                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                            <h4 className="font-semibold text-xs text-foreground/90">{p.title}</h4>
+                            <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                               {p.language || "html"}
                             </span>
                           </div>
                           {p.description && (
-                            <p className="text-[11px] text-zinc-400 mt-0.5">{p.description}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">{p.description}</p>
                           )}
-                          <div className="text-[10px] font-mono text-zinc-500 mt-1 line-clamp-1">
+                          <div className="text-[10px] font-mono text-muted-foreground mt-1 line-clamp-1">
                             {p.code ? p.code.slice(0, 100) + "..." : ""}
                           </div>
                         </div>
@@ -499,7 +499,7 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
 
                       <button
                         onClick={() => handleDeletePlayable(p.id)}
-                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0"
+                        className="p-1.5 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors shrink-0"
                         title="Delete playable"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -516,18 +516,18 @@ export function CourseEditorModal({ courseId, onClose }: { courseId: string; onC
         {/* Delete Confirmation Modal */}
         {showDeleteConfirm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+            <div className="bg-card border border-border rounded-xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
               <div className="flex items-center gap-3 text-red-400">
                 <AlertTriangle className="w-6 h-6" />
-                <h3 className="font-bold text-sm text-zinc-100">Delete Course?</h3>
+                <h3 className="font-bold text-sm text-foreground">Delete Course?</h3>
               </div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 This action is permanent and will delete all lectures, tests, and playables associated with this course.
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-muted text-foreground/80 hover:bg-accent"
                 >
                   Cancel
                 </button>

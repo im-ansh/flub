@@ -64,13 +64,13 @@ export function JoinInviteModal() {
               <Link2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-base text-zinc-100">Join a Flub</h2>
-              <p className="text-xs text-zinc-400">Enter an invite code or link below</p>
+              <h2 className="font-bold text-base text-foreground">Join a Flub</h2>
+              <p className="text-xs text-muted-foreground">Enter an invite code or link below</p>
             </div>
           </div>
           <button
             onClick={() => setJoinInviteModalOpen(false)}
-            className="p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-lg transition-colors"
+            className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -79,7 +79,7 @@ export function JoinInviteModal() {
         {/* Form */}
         <form onSubmit={handleJoin} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 mb-2 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-foreground/80 mb-2 uppercase tracking-wider">
               Invite Link or Code
             </label>
             <input
@@ -93,8 +93,8 @@ export function JoinInviteModal() {
               className="w-full bg-background border border-border rounded-xl px-4 py-3 text-xs text-foreground focus:outline-none focus:border-emerald-500 transition-colors placeholder:text-muted-foreground"
               autoFocus
             />
-            <p className="text-[11px] text-zinc-500 mt-1.5">
-              Invites look like <code className="text-zinc-400 font-mono text-[10px]">https://domain/join/id</code> or a unique Flub ID.
+            <p className="text-[11px] text-muted-foreground mt-1.5">
+              Invites look like <code className="text-muted-foreground font-mono text-[10px]">https://domain/join/id</code> or a unique Flub ID.
             </p>
           </div>
 

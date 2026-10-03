@@ -161,7 +161,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
           {attachedRepoName && (
             <button
               onClick={() => setActiveGitHubString(activeGitHubString ? null : attachedRepoName)}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 hover:text-white hover:border-zinc-700 text-xs font-mono transition-all shadow-xs"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-card border border-border text-foreground/90 hover:text-white hover:border-border/50 text-xs font-mono transition-all shadow-xs"
               title="Open Attached GitHub Repository"
             >
               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
@@ -541,7 +541,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
                   setMessage(prev => prev ? `${prev} *g` : "*g");
                 }
               }}
-              className="absolute left-2.5 p-1 text-muted-foreground hover:text-white rounded-lg hover:bg-zinc-800 transition-colors z-10"
+              className="absolute left-2.5 p-1 text-muted-foreground hover:text-white rounded-lg hover:bg-muted transition-colors z-10"
               title="GitHub Action (*g)"
             >
               <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
@@ -559,7 +559,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
             />
             <div className="absolute right-3 hidden sm:flex items-center">
               <kbd 
-                className="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+                className="text-[10px] font-mono text-muted-foreground bg-card border border-border px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
                 title="Press Tab anywhere to select this message bubble"
               >
                 Tab

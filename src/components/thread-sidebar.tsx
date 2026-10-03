@@ -137,9 +137,9 @@ export function ThreadSidebar() {
 
           {replies.length === 0 ? (
             <div className="py-8 text-center text-xs text-muted-foreground pl-2">
-              <CornerDownRight className="w-6 h-6 mx-auto mb-2 text-zinc-500/60" />
+              <CornerDownRight className="w-6 h-6 mx-auto mb-2 text-muted-foreground/60" />
               <p>No replies in this branch yet.</p>
-              <p className="text-[10px] text-zinc-500 mt-1">Be the first to reply below!</p>
+              <p className="text-[10px] text-muted-foreground mt-1">Be the first to reply below!</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -152,7 +152,7 @@ export function ThreadSidebar() {
                   <div className="absolute -left-[14px] top-[18px] w-2 h-2 rounded-full bg-zinc-600 group-hover/reply:bg-emerald-400 transition-colors ring-2 ring-card pointer-events-none" />
 
                   {/* Reply Card */}
-                  <div className="p-3 rounded-xl bg-card border border-border/70 hover:border-zinc-700 hover:bg-muted/30 transition-all shadow-sm">
+                  <div className="p-3 rounded-xl bg-card border border-border/70 hover:border-border/50 hover:bg-muted/30 transition-all shadow-sm">
                     <div className="flex items-start gap-2.5">
                       <img 
                         src={r.userAvatar || "https://github.com/shadcn.png"} 
@@ -206,7 +206,7 @@ export function ThreadSidebar() {
 
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
             <kbd 
-              className="hidden sm:inline-flex text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+              className="hidden sm:inline-flex text-[10px] font-mono text-muted-foreground bg-card border border-border px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
               title="Press Tab anywhere to select this message bubble"
             >
               Tab

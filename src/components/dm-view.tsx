@@ -486,13 +486,13 @@ export function DMView() {
                       <div className="w-5 h-4 border-l-2 border-b-2 border-zinc-600/50 rounded-bl-[8px] -mt-2 ml-1 shrink-0" />
                       <button 
                         onClick={() => setActiveThreadId(msg.id)} 
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/90 border border-zinc-700/70 text-xs text-zinc-200 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-accent/90 border border-border/50/70 text-xs text-foreground/90 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
                         <span className="font-semibold text-emerald-400">
                           {threadReplies.length} {threadReplies.length === 1 ? "reply" : "replies"}
                         </span>
-                        <span className="text-[10px] text-zinc-400">
+                        <span className="text-[10px] text-muted-foreground">
                           Last reply {formatDate(threadReplies[threadReplies.length - 1]?.timestamp || Date.now())}
                         </span>
                         <span className="text-[10px] text-emerald-400/90 font-bold ml-1">View thread →</span>

@@ -135,14 +135,14 @@ export function CodeRunner({ code, language }: CodeRunnerProps) {
       </div>
       
       <div className="p-3 overflow-x-auto">
-        <pre className="text-xs font-mono text-zinc-300 leading-relaxed">
+        <pre className="text-xs font-mono text-foreground/80 leading-relaxed">
           <code>{code}</code>
         </pre>
       </div>
 
       {output !== null && (
         <div className="border-t border-border bg-[#050505] p-3 animate-in fade-in slide-in-from-top-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Output</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Output</div>
           <pre className="text-xs font-mono text-emerald-400 whitespace-pre-wrap">{output}</pre>
         </div>
       )}

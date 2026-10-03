@@ -237,14 +237,14 @@ export function DiscoverView() {
 
             {/* Quick Joined Status Indicator */}
             {servers.length === 0 && (
-              <div className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-3 text-zinc-300 text-xs font-medium">
+              <div className="p-4 rounded-xl bg-card/90 border border-border flex items-center justify-between gap-3 text-foreground/80 text-xs font-medium">
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>You have not joined any Flubs yet! Browse the marketplace below to join your first community, or join with an invite code.</span>
                 </div>
                 <button
                   onClick={() => setJoinInviteModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 font-bold shrink-0 transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-muted hover:bg-accent text-foreground border border-border/50 font-bold shrink-0 transition-colors"
                 >
                   Enter Invite Code
                 </button>
@@ -283,7 +283,7 @@ export function DiscoverView() {
                     return (
                       <div
                         key={flub.id}
-                        className="rounded-2xl border border-border bg-card/90 hover:border-zinc-700/80 transition-all flex flex-col overflow-hidden shadow-sm hover:shadow-lg group"
+                        className="rounded-2xl border border-border bg-card/90 hover:border-border/50/80 transition-all flex flex-col overflow-hidden shadow-sm hover:shadow-lg group"
                       >
                         {/* Flub Banner */}
                         <div className="h-28 bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 relative border-b border-border/60">
@@ -296,7 +296,7 @@ export function DiscoverView() {
                           )}
 
                           {/* Member count pill */}
-                          <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] font-bold text-zinc-300 border border-white/10 flex items-center gap-1.5">
+                          <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] font-bold text-foreground/80 border border-white/10 flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                             <span>{flub.memberCount || 1} members</span>
                           </div>
@@ -306,7 +306,7 @@ export function DiscoverView() {
                         <div className="p-4 pt-0 flex-1 flex flex-col relative">
                           {/* Flub Avatar overlapping banner */}
                           <div className="-mt-7 mb-3 relative flex items-center justify-between">
-                            <div className="w-14 h-14 rounded-2xl bg-zinc-950 border-2 border-background shadow-md overflow-hidden flex items-center justify-center text-foreground font-black text-lg">
+                            <div className="w-14 h-14 rounded-2xl bg-background border-2 border-background shadow-md overflow-hidden flex items-center justify-center text-foreground font-black text-lg">
                               {flub.icon ? (
                                 <img src={flub.icon} alt={flub.name} className="w-full h-full object-cover" />
                               ) : (
@@ -328,7 +328,7 @@ export function DiscoverView() {
                           {/* Stats row */}
                           <div className="flex items-center gap-3 text-[11px] text-muted-foreground mt-1 mb-4">
                             <span className="flex items-center gap-1">
-                              <Hash className="w-3 h-3 text-zinc-400" />
+                              <Hash className="w-3 h-3 text-muted-foreground" />
                               <span>{(flub as any).channelCount || 1} channels</span>
                             </span>
                             <span>•</span>
@@ -443,7 +443,7 @@ export function DiscoverView() {
                   <div
                     key={u.id}
                     onClick={() => setProfilePanelUserId(u.id)}
-                    className="p-4 rounded-xl border border-border bg-card/80 hover:border-zinc-700 transition-all cursor-pointer flex flex-col justify-between group shadow-sm"
+                    className="p-4 rounded-xl border border-border bg-card/80 hover:border-border/50 transition-all cursor-pointer flex flex-col justify-between group shadow-sm"
                   >
                     <div className="flex items-start gap-3">
                       <div className="w-11 h-11 rounded-full bg-muted overflow-hidden flex items-center justify-center text-foreground font-bold shrink-0">

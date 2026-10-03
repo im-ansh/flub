@@ -27,31 +27,31 @@ export function AppSidebar() {
   )
 
   return (
-    <div className="w-56 bg-zinc-900 flex flex-col shrink-0 h-full text-zinc-300">
+    <div className="w-56 bg-sidebar flex flex-col shrink-0 h-full text-sidebar-foreground/80">
       {/* Server Header */}
       <div className="relative">
         <button
           onClick={() => setServerDropdownOpen(!serverDropdownOpen)}
-          className="h-10 border-b border-zinc-800 flex items-center px-3 shadow-sm cursor-pointer hover:bg-zinc-800/60 transition-colors w-full"
+          className="h-10 border-b border-sidebar-border flex items-center px-3 shadow-sm cursor-pointer hover:bg-sidebar-accent/50 transition-colors w-full"
         >
-          <h2 className="font-bold truncate text-zinc-100 flex-1 text-left text-[14px]">{activeServer.name}</h2>
-          <ChevronDown className={cn("h-4 w-4 text-zinc-400 transition-transform", serverDropdownOpen && "rotate-180")} />
+          <h2 className="font-bold truncate text-sidebar-foreground flex-1 text-left text-[14px]">{activeServer.name}</h2>
+          <ChevronDown className={cn("h-4 w-4 text-sidebar-foreground/60 transition-transform", serverDropdownOpen && "rotate-180")} />
         </button>
 
         {/* Dropdown */}
         {serverDropdownOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setServerDropdownOpen(false)} />
-            <div className="absolute top-14 left-2 right-2 bg-zinc-950 rounded-lg shadow-xl z-50 p-1.5 border border-zinc-800">
-              <button onClick={() => { setServerSettingsOpen(true); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-zinc-300 transition-colors">
+            <div className="absolute top-14 left-2 right-2 bg-popover rounded-lg shadow-xl z-50 p-1.5 border border-sidebar-border">
+              <button onClick={() => { setServerSettingsOpen(true); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-sidebar-foreground/80 transition-colors">
                 <span className="flex-1 text-left">Server Settings</span>
                 <Cog className="h-4 w-4" />
               </button>
-              <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-zinc-300 transition-colors">
+              <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-sidebar-foreground/80 transition-colors">
                 <span className="flex-1 text-left">Create Channel</span>
                 <Plus className="h-4 w-4" />
               </button>
-              <div className="h-px bg-zinc-800 my-1" />
+              <div className="h-px bg-sidebar-accent my-1" />
               <button 
                 onClick={async () => {
                   try {
@@ -66,7 +66,7 @@ export function AppSidebar() {
                 <span className="flex-1 text-left">Leave Server</span>
                 <Close className="h-4 w-4" />
               </button>
-              <div className="h-px bg-zinc-800 my-1" />
+              <div className="h-px bg-sidebar-accent my-1" />
               <button onClick={() => setServerDropdownOpen(false)} className="w-full flex items-center px-2 py-1 hover:bg-red-500 hover:text-white rounded text-sm text-red-400 transition-colors">
                 <span className="flex-1 text-left">Close Menu</span>
                 <Close className="h-4 w-4" />
@@ -77,7 +77,7 @@ export function AppSidebar() {
       </div>
 
       {/* Channels List */}
-      <div className="flex-1 overflow-y-auto py-2 px-1.5 space-y-3 [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-zinc-800 [&::-webkit-scrollbar-thumb]:rounded-full">
+      <div className="flex-1 overflow-y-auto py-2 px-1.5 space-y-3 [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-sidebar-accent [&::-webkit-scrollbar-thumb]:rounded-full">
         {activeServer.categories.map((category) => {
           const channels = activeServer.channels.filter((ch) => ch.categoryId === category.id)
           if (channels.length === 0) return null
@@ -86,7 +86,7 @@ export function AppSidebar() {
             <div key={category.id}>
               <div
                 onClick={() => toggleCategory(category.id)}
-                className="group flex items-center text-[11px] font-bold uppercase text-zinc-500 hover:text-zinc-300 cursor-pointer px-0.5 mb-0.5 w-full tracking-wide"
+                className="group flex items-center text-[11px] font-bold uppercase text-sidebar-foreground/50 hover:text-sidebar-foreground/80 cursor-pointer px-0.5 mb-0.5 w-full tracking-wide"
               >
                 {category.collapsed
                   ? <ChevronRight className="h-3 w-3 mr-0.5 shrink-0" />
@@ -97,12 +97,12 @@ export function AppSidebar() {
                   <TooltipTrigger>
                     <span
                       onClick={(e) => { e.stopPropagation(); setCreateChannelModalOpen(true, category.id); }}
-                      className="opacity-0 group-hover:opacity-100 hover:text-zinc-200"
+                      className="opacity-0 group-hover:opacity-100 hover:text-sidebar-foreground/90"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Create Channel</TooltipContent>
+                  <TooltipContent className="bg-sidebar text-sidebar-foreground border-sidebar-border text-xs">Create Channel</TooltipContent>
                 </Tooltip>
               </div>
 
@@ -115,25 +115,25 @@ export function AppSidebar() {
                       className={cn(
                         "w-full flex items-center px-2 py-1 rounded cursor-pointer group transition-colors text-left",
                         activeChannelId === channel.id
-                          ? "bg-zinc-800/80 text-zinc-100"
-                          : "hover:bg-zinc-800/40 text-zinc-400 hover:text-zinc-200"
+                          ? "bg-sidebar-accent/80 text-sidebar-foreground"
+                          : "hover:bg-sidebar-accent/40 text-sidebar-foreground/60 hover:text-sidebar-foreground/90"
                       )}
                     >
                       {channel.type === "text" ? (
                         <span className={cn(
                           "mr-1.5",
-                          activeChannelId === channel.id ? "text-zinc-300" : "text-zinc-500 group-hover:text-zinc-400"
+                          activeChannelId === channel.id ? "text-sidebar-foreground/80" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/60"
                         )}>
                           {textChannelIcon}
                         </span>
                       ) : (
-                        <span className={cn("mr-1.5", activeChannelId === channel.id ? "text-zinc-300" : "text-zinc-500 group-hover:text-zinc-400")}>
+                        <span className={cn("mr-1.5", activeChannelId === channel.id ? "text-sidebar-foreground/80" : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/60")}>
                           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M12 3C10.34 3 9 4.37 9 6.07V12c0 1.66 1.34 3 3 3s3-1.34 3-3V6.07C15 4.37 13.66 3 12 3zm5.5 9c0 3.03-2.47 5.5-5.5 5.5S6.5 15.03 6.5 12H5c0 3.53 2.61 6.43 6 6.92V21h2v-2.08c3.39-.49 6-3.39 6-6.92h-1.5z" /></svg>
                         </span>
                       )}
                       <span className={cn(
                         "text-sm flex-1 truncate",
-                        channel.unread && activeChannelId !== channel.id ? "font-bold text-zinc-100" : "font-medium"
+                        channel.unread && activeChannelId !== channel.id ? "font-bold text-sidebar-foreground" : "font-medium"
                       )}>
                         {channel.name}
                       </span>
@@ -150,8 +150,8 @@ export function AppSidebar() {
       </div>
 
       {/* User Panel */}
-      <div className="h-12 bg-zinc-950/80 flex items-center px-2 shrink-0 border-t border-zinc-800">
-        <div className="flex items-center flex-1 hover:bg-zinc-800/50 px-1 py-1 rounded cursor-pointer min-w-0">
+      <div className="h-12 bg-popover/80 flex items-center px-2 shrink-0 border-t border-sidebar-border">
+        <div className="flex items-center flex-1 hover:bg-sidebar-accent/50 px-1 py-1 rounded cursor-pointer min-w-0">
           <div className="relative shrink-0">
             <Avatar className="h-7 w-7">
               <AvatarImage src={currentUser.avatar} />
@@ -160,34 +160,34 @@ export function AppSidebar() {
             <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-[2.5px] border-zinc-950" />
           </div>
           <div className="ml-2 flex-1 min-w-0">
-            <div className="text-[13px] font-semibold text-zinc-100 truncate leading-tight">{currentUser.name}</div>
-            <div className="text-[11px] text-zinc-400 truncate leading-tight">Online</div>
+            <div className="text-[13px] font-semibold text-sidebar-foreground truncate leading-tight">{currentUser.name}</div>
+            <div className="text-[11px] text-sidebar-foreground/60 truncate leading-tight">Online</div>
           </div>
         </div>
         <div className="flex items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger>
-              <div role="button" className="p-1.5 hover:bg-zinc-800 rounded text-zinc-400 hover:text-zinc-200 transition-colors">
+              <div role="button" className="p-1.5 hover:bg-sidebar-accent rounded text-sidebar-foreground/60 hover:text-sidebar-foreground/90 transition-colors">
                 <Microphone className="h-4 w-4" />
               </div>
             </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Mute</TooltipContent>
+            <TooltipContent className="bg-sidebar text-sidebar-foreground border-sidebar-border text-xs">Mute</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger>
-              <div role="button" className="p-1.5 hover:bg-zinc-800 rounded text-zinc-400 hover:text-zinc-200 transition-colors">
+              <div role="button" className="p-1.5 hover:bg-sidebar-accent rounded text-sidebar-foreground/60 hover:text-sidebar-foreground/90 transition-colors">
                 <Headphones className="h-4 w-4" />
               </div>
             </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">Deafen</TooltipContent>
+            <TooltipContent className="bg-sidebar text-sidebar-foreground border-sidebar-border text-xs">Deafen</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger>
-              <div role="button" onClick={() => setUserSettingsOpen(true)} className="p-1.5 hover:bg-zinc-800 rounded text-zinc-400 hover:text-zinc-200 transition-colors">
+              <div role="button" onClick={() => setUserSettingsOpen(true)} className="p-1.5 hover:bg-sidebar-accent rounded text-sidebar-foreground/60 hover:text-sidebar-foreground/90 transition-colors">
                 <Cog className="h-4 w-4" />
               </div>
             </TooltipTrigger>
-            <TooltipContent className="bg-zinc-900 text-zinc-100 border-zinc-800 text-xs">User Settings</TooltipContent>
+            <TooltipContent className="bg-sidebar text-sidebar-foreground border-sidebar-border text-xs">User Settings</TooltipContent>
           </Tooltip>
         </div>
       </div>

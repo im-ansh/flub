@@ -618,19 +618,19 @@ export function UserSettingsModal() {
                         : "border-border bg-card/50 hover:border-foreground/30 hover:bg-card"
                     }`}
                   >
-                    <div className="h-16 rounded-lg bg-[#09090b] border border-zinc-800 p-2 flex flex-col justify-between">
+                    <div className="h-16 rounded-lg bg-[#09090b] border border-border p-2 flex flex-col justify-between">
                       <div className="flex items-center gap-1.5">
                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                        <div className="w-12 h-1.5 rounded-full bg-zinc-800" />
+                        <div className="w-12 h-1.5 rounded-full bg-muted" />
                       </div>
                       <div className="space-y-1">
-                        <div className="w-full h-1.5 rounded-full bg-zinc-800" />
-                        <div className="w-2/3 h-1.5 rounded-full bg-zinc-700" />
+                        <div className="w-full h-1.5 rounded-full bg-muted" />
+                        <div className="w-2/3 h-1.5 rounded-full bg-accent" />
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-semibold">
-                        <Moon className="w-3.5 h-3.5 text-zinc-400" />
+                        <Moon className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>Dark Theme</span>
                       </div>
                       {theme === "dark" && <Check className="w-3.5 h-3.5 text-primary" />}
@@ -646,7 +646,7 @@ export function UserSettingsModal() {
                         : "border-border bg-card/50 hover:border-foreground/30 hover:bg-card"
                     }`}
                   >
-                    <div className="h-16 rounded-lg bg-zinc-50 border border-zinc-200 p-2 flex flex-col justify-between shadow-xs">
+                    <div className="h-16 rounded-lg bg-zinc-50 border border-border/50 p-2 flex flex-col justify-between shadow-xs">
                       <div className="flex items-center gap-1.5">
                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                         <div className="w-12 h-1.5 rounded-full bg-zinc-200" />
@@ -720,7 +720,7 @@ export function UserSettingsModal() {
                           className="w-7 h-7 rounded-full shadow-xs flex items-center justify-center border border-black/10" 
                           style={{ backgroundColor: item.color }}
                         >
-                          {isSelected && <Check className="w-3.5 h-3.5 text-zinc-900" />}
+                          {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
                         </div>
                         <span className="text-[11px] font-semibold text-foreground truncate w-full">{item.name}</span>
                       </button>

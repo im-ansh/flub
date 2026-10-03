@@ -77,27 +77,27 @@ export default function JoinFlubPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
         <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mb-3" />
-        <div className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Loading invite...</div>
+        <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Loading invite...</div>
       </div>
     );
   }
 
   if (error || !serverInfo) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-800 p-8 text-center space-y-4 shadow-2xl">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-2xl bg-card border border-border p-8 text-center space-y-4 shadow-2xl">
           <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 mx-auto flex items-center justify-center font-bold">
             !
           </div>
-          <h2 className="text-lg font-bold text-zinc-100">Invalid Invite</h2>
-          <p className="text-xs text-zinc-400">
+          <h2 className="text-lg font-bold text-foreground">Invalid Invite</h2>
+          <p className="text-xs text-muted-foreground">
             {error || "This invite link is invalid or may have expired."}
           </p>
           <button
             onClick={() => router.push("/")}
-            className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 text-zinc-200 hover:bg-zinc-700 text-xs font-bold"
+            className="w-full py-2.5 px-4 rounded-xl bg-muted text-foreground/90 hover:bg-accent text-xs font-bold"
           >
             Back to Home
           </button>
@@ -107,14 +107,14 @@ export default function JoinFlubPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-950 p-4 select-none">
-      <div className="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-8 shadow-2xl text-center relative overflow-hidden">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4 select-none">
+      <div className="w-full max-w-md rounded-2xl bg-card border border-border p-8 shadow-2xl text-center relative overflow-hidden">
         
         {/* Subtle background glow */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.12),transparent_70%)] pointer-events-none" />
 
         {/* Server Icon */}
-        <div className="relative z-10 w-20 h-20 rounded-2xl bg-zinc-950 border-2 border-zinc-800 text-foreground flex items-center justify-center mx-auto mb-4 overflow-hidden shadow-lg">
+        <div className="relative z-10 w-20 h-20 rounded-2xl bg-background border-2 border-border text-foreground flex items-center justify-center mx-auto mb-4 overflow-hidden shadow-lg">
           {serverInfo.icon ? (
             <img src={serverInfo.icon} alt="" className="w-full h-full object-cover" />
           ) : (
@@ -128,25 +128,25 @@ export default function JoinFlubPage() {
           <Sparkles className="w-3 h-3" /> Community Invitation
         </span>
 
-        <h2 className="relative z-10 text-xl font-extrabold text-zinc-100 tracking-tight mt-1 mb-2">
+        <h2 className="relative z-10 text-xl font-extrabold text-foreground tracking-tight mt-1 mb-2">
           {serverInfo.name}
         </h2>
 
         {/* Stats */}
-        <div className="relative z-10 flex items-center justify-center gap-4 text-xs text-zinc-400 mb-6">
+        <div className="relative z-10 flex items-center justify-center gap-4 text-xs text-muted-foreground mb-6">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>{serverInfo.member_count || 1} members</span>
           </span>
           <span>•</span>
           <span className="flex items-center gap-1">
-            <Hash className="w-3.5 h-3.5 text-zinc-500" />
+            <Hash className="w-3.5 h-3.5 text-muted-foreground" />
             <span>{serverInfo.channel_count || 1} channels</span>
           </span>
         </div>
 
-        <p className="relative z-10 text-xs text-zinc-400 mb-6 leading-relaxed">
-          You have been invited to join <strong className="text-zinc-200">{serverInfo.name}</strong>. Accept the invite to enter the chat rooms, share ideas, and explore courses!
+        <p className="relative z-10 text-xs text-muted-foreground mb-6 leading-relaxed">
+          You have been invited to join <strong className="text-foreground/90">{serverInfo.name}</strong>. Accept the invite to enter the chat rooms, share ideas, and explore courses!
         </p>
 
         <div className="relative z-10 space-y-2.5">
@@ -175,7 +175,7 @@ export default function JoinFlubPage() {
 
           <button
             onClick={() => router.push("/")}
-            className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground/90 hover:bg-muted transition-colors"
           >
             No thanks, return home
           </button>

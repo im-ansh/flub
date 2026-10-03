@@ -139,12 +139,12 @@ export function ShortcutsModal() {
                   Custom Keys
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 mt-0.5">Quickly navigate Flub and control messaging hands-free.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Quickly navigate Flub and control messaging hands-free.</p>
             </div>
           </div>
           <button
             onClick={() => setShortcutsModalOpen(false)}
-            className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 rounded-lg transition-colors"
+            className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-lg transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -152,17 +152,17 @@ export function ShortcutsModal() {
 
         {/* Search input */}
         <div className="px-5 py-3 border-b border-border bg-card flex items-center gap-2.5">
-          <Search className="w-4 h-4 text-zinc-500 shrink-0" />
+          <Search className="w-4 h-4 text-muted-foreground shrink-0" />
           <input
             type="text"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder="Search shortcuts (e.g. Tab, chat, bookmarks)..."
-            className="w-full bg-transparent text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
+            className="w-full bg-transparent text-xs text-foreground/90 placeholder:text-muted-foreground focus:outline-none"
             autoFocus
           />
           {searchFilter && (
-            <button onClick={() => setSearchFilter("")} className="text-xs text-zinc-500 hover:text-zinc-300">
+            <button onClick={() => setSearchFilter("")} className="text-xs text-muted-foreground hover:text-foreground/80">
               Clear
             </button>
           )}
@@ -171,7 +171,7 @@ export function ShortcutsModal() {
         {/* Content list */}
         <div className="flex-1 overflow-y-auto p-5 space-y-6 divide-y divide-zinc-800/40">
           {filteredSections.length === 0 ? (
-            <div className="py-12 text-center text-xs text-zinc-500">
+            <div className="py-12 text-center text-xs text-muted-foreground">
               No shortcuts found matching &ldquo;{searchFilter}&rdquo;
             </div>
           ) : (
@@ -179,8 +179,8 @@ export function ShortcutsModal() {
               const Icon = section.icon;
               return (
                 <div key={section.title} className={idx > 0 ? "pt-5 space-y-3" : "space-y-3"}>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-                    <Icon className="w-3.5 h-3.5 text-zinc-400" />
+                  <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    <Icon className="w-3.5 h-3.5 text-muted-foreground" />
                     <span>{section.title}</span>
                   </div>
 
@@ -190,7 +190,7 @@ export function ShortcutsModal() {
                         key={i}
                         className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-muted border border-border/50 transition-colors"
                       >
-                        <div className="flex items-center gap-2 text-xs text-zinc-300 font-medium">
+                        <div className="flex items-center gap-2 text-xs text-foreground/80 font-medium">
                           <span>{sc.description}</span>
                           {sc.badge && (
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
@@ -205,7 +205,7 @@ export function ShortcutsModal() {
                               className={`min-w-[24px] text-center px-2 py-1 rounded-md text-[11px] font-mono font-medium shadow-xs select-none ${
                                 k === "Tab"
                                   ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-semibold"
-                                  : "bg-zinc-800/90 text-zinc-200 border border-zinc-700/70"
+                                  : "bg-muted/90 text-foreground/90 border border-border/50/70"
                               }`}
                             >
                               {k}
@@ -225,11 +225,11 @@ export function ShortcutsModal() {
         <div className="p-4 bg-muted/30 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-emerald-400">Tab</kbd> anytime outside typing to jump straight to chat input.</span>
+            <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border/50 font-mono text-[11px] text-emerald-400">Tab</kbd> anytime outside typing to jump straight to chat input.</span>
           </div>
           <button
             onClick={() => setShortcutsModalOpen(false)}
-            className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-muted hover:bg-accent text-foreground/90 font-medium text-xs transition-colors"
           >
             Got it
           </button>

@@ -26,7 +26,7 @@ export function LandingPage() {
             FLUB
           </Link>
           
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-400">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             <a href="#studio" className="hover:text-white transition-colors">Curriculum Studio</a>
             <a href="#voice" className="hover:text-white transition-colors flex items-center gap-1">Spatial Voice <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold">BETA</span></a>
             <a href="#architecture" className="hover:text-white transition-colors">Architecture</a>
@@ -35,11 +35,11 @@ export function LandingPage() {
         </div>
 
         <div className="flex items-center gap-6">
-          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-zinc-300">
+          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-foreground/80">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             EDGE NETWORK OPERATIONAL • 0.12ms
           </div>
-          <Link href="/login" className="text-sm font-medium text-zinc-300 hover:text-white transition-colors">Log in</Link>
+          <Link href="/login" className="text-sm font-medium text-foreground/80 hover:text-white transition-colors">Log in</Link>
           <Link href="/login" className="px-4 py-2 rounded-md bg-white text-black text-sm font-bold hover:bg-zinc-200 transition-colors">Get Started Free</Link>
         </div>
       </header>
@@ -53,14 +53,14 @@ export function LandingPage() {
           
           <div className="text-center max-w-4xl mx-auto mt-20">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-zinc-300 mb-8">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-foreground/80 mb-8">
                 <Database className="w-3.5 h-3.5" /> v2.0 Architecture Released
               </div>
               <h1 className="text-5xl md:text-7xl font-bold tracking-tighter leading-tight mb-8">
                 The Precision Learning <br className="hidden md:block" />
-                <span className="text-zinc-500">& Collaboration Engine.</span>
+                <span className="text-muted-foreground">& Collaboration Engine.</span>
               </h1>
-              <p className="text-lg md:text-xl text-zinc-400 mb-10 max-w-2xl mx-auto leading-relaxed">
+              <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto leading-relaxed">
                 A highly optimized, zero-bloat environment combining world-class curriculum authoring, sub-15ms spatial voice, and real-time network topology. Built for cohorts that demand performance.
               </p>
               
@@ -80,16 +80,16 @@ export function LandingPage() {
             <div className="rounded-xl border border-white/10 bg-[#0a0a0a] shadow-2xl overflow-hidden ring-1 ring-white/5">
               <div className="flex items-center gap-2 px-4 h-12 border-b border-white/10 bg-black/50">
                 <div className="flex gap-2">
-                  <div className="w-3 h-3 rounded-full bg-zinc-800" />
-                  <div className="w-3 h-3 rounded-full bg-zinc-800" />
-                  <div className="w-3 h-3 rounded-full bg-zinc-800" />
+                  <div className="w-3 h-3 rounded-full bg-muted" />
+                  <div className="w-3 h-3 rounded-full bg-muted" />
+                  <div className="w-3 h-3 rounded-full bg-muted" />
                 </div>
                 <div className="flex-1 flex justify-center gap-4">
                   {['curriculum', 'voice', 'network'].map(tab => (
                     <button 
                       key={tab}
                       onClick={() => setActiveTab(tab)}
-                      className={`text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-md transition-colors ${activeTab === tab ? 'bg-white text-black' : 'text-zinc-500 hover:text-zinc-300'}`}
+                      className={`text-xs font-medium uppercase tracking-wider px-3 py-1 rounded-md transition-colors ${activeTab === tab ? 'bg-white text-black' : 'text-muted-foreground hover:text-foreground/80'}`}
                     >
                       {tab}
                     </button>
@@ -158,7 +158,7 @@ export function LandingPage() {
         <section id="specs" className="px-6 md:px-12 max-w-7xl mx-auto py-24 border-y border-white/10 bg-black">
           <div className="mb-16">
             <h2 className="text-3xl font-bold tracking-tight mb-4">Specifications of Excellence</h2>
-            <p className="text-zinc-400 max-w-2xl">Engineered for absolute performance. No unnecessary abstractions, no bloated runtimes.</p>
+            <p className="text-muted-foreground max-w-2xl">Engineered for absolute performance. No unnecessary abstractions, no bloated runtimes.</p>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
@@ -169,9 +169,9 @@ export function LandingPage() {
               { icon: Globe, title: "Real-time Topology", desc: "WebSocket multiplexing over Cloudflare Workers. Instant state synchronization across clients." }
             ].map((spec, i) => (
               <div key={i} className="space-y-4">
-                <spec.icon className="w-6 h-6 text-zinc-300" />
+                <spec.icon className="w-6 h-6 text-foreground/80" />
                 <h3 className="text-lg font-semibold">{spec.title}</h3>
-                <p className="text-sm text-zinc-500 leading-relaxed">{spec.desc}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">{spec.desc}</p>
               </div>
             ))}
           </div>
@@ -182,20 +182,20 @@ export function LandingPage() {
           
           <div className="grid md:grid-cols-2 gap-12 items-center">
             <div className="space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-white/5 text-xs font-mono text-zinc-400">PILLAR 01</div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-white/5 text-xs font-mono text-muted-foreground">PILLAR 01</div>
               <h2 className="text-4xl font-bold tracking-tight">The Curriculum & Assessment Studio</h2>
-              <p className="text-lg text-zinc-400 leading-relaxed">
+              <p className="text-lg text-muted-foreground leading-relaxed">
                 A desktop-class authoring environment right in the browser. Build complex multi-module courses, upload video assets, and design interactive quizzes with automated grading mechanisms.
               </p>
               <ul className="space-y-3 pt-4">
                 {['Notion-style rich text authoring', 'Drag-and-drop module sequencing', 'Live interactive question simulators'].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-zinc-300">
-                    <CheckCircle2 className="w-4 h-4 text-zinc-500" /> {item}
+                  <li key={item} className="flex items-center gap-3 text-sm text-foreground/80">
+                    <CheckCircle2 className="w-4 h-4 text-muted-foreground" /> {item}
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="aspect-square bg-zinc-900 rounded-2xl border border-white/10 flex items-center justify-center relative overflow-hidden">
+            <div className="aspect-square bg-card rounded-2xl border border-white/10 flex items-center justify-center relative overflow-hidden">
                <BookOpen className="w-32 h-32 text-white/5 absolute" />
                <div className="w-3/4 h-3/4 bg-black border border-white/10 rounded-xl shadow-2xl p-6 flex flex-col gap-4">
                  <div className="h-6 w-1/3 bg-white/10 rounded" />
@@ -208,7 +208,7 @@ export function LandingPage() {
           </div>
 
           <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="aspect-square bg-zinc-900 rounded-2xl border border-white/10 flex items-center justify-center order-2 md:order-1 relative overflow-hidden">
+            <div className="aspect-square bg-card rounded-2xl border border-white/10 flex items-center justify-center order-2 md:order-1 relative overflow-hidden">
                <Mic className="w-32 h-32 text-white/5 absolute" />
                <div className="w-64 h-64 border border-white/10 rounded-full flex items-center justify-center relative">
                  <div className="absolute inset-0 rounded-full border border-emerald-500/20 animate-ping" style={{ animationDuration: '3s' }} />
@@ -218,15 +218,15 @@ export function LandingPage() {
                </div>
             </div>
             <div className="space-y-6 order-1 md:order-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-white/5 text-xs font-mono text-zinc-400">PILLAR 02</div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-white/5 text-xs font-mono text-muted-foreground">PILLAR 02</div>
               <h2 className="text-4xl font-bold tracking-tight flex items-center gap-3">Spatial Voice Stages <span className="px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-sm font-bold border border-emerald-500/20">BETA</span></h2>
-              <p className="text-lg text-zinc-400 leading-relaxed">
+              <p className="text-lg text-muted-foreground leading-relaxed">
                 Engineered for clarity and density. Join ephemeral voice channels that establish peer-to-peer WebRTC connections instantly, bypassing central server bottlenecks.
               </p>
               <ul className="space-y-3 pt-4">
                 {['Zero-latency P2P mesh networking', 'Crystal clear 320kbps Opus encoding', 'Hardware-accelerated noise suppression'].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-zinc-300">
-                    <CheckCircle2 className="w-4 h-4 text-zinc-500" /> {item}
+                  <li key={item} className="flex items-center gap-3 text-sm text-foreground/80">
+                    <CheckCircle2 className="w-4 h-4 text-muted-foreground" /> {item}
                   </li>
                 ))}
               </ul>
@@ -239,11 +239,11 @@ export function LandingPage() {
         <section className="px-6 md:px-12 max-w-5xl mx-auto py-24">
           <div className="text-center mb-16">
             <h2 className="text-3xl font-bold tracking-tight mb-4">The Monolithic Advantage</h2>
-            <p className="text-zinc-400">Why duct-tape disparate tools when you can have a unified engine?</p>
+            <p className="text-muted-foreground">Why duct-tape disparate tools when you can have a unified engine?</p>
           </div>
 
           <div className="border border-white/10 rounded-xl overflow-hidden bg-[#050505]">
-            <div className="grid grid-cols-3 border-b border-white/10 bg-white/5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+            <div className="grid grid-cols-3 border-b border-white/10 bg-white/5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
               <div className="p-4 border-r border-white/10">Feature Layer</div>
               <div className="p-4 border-r border-white/10">Fragmented Stack</div>
               <div className="p-4 text-white">Flub Platform</div>
@@ -257,8 +257,8 @@ export function LandingPage() {
               ['Data Residency', 'Scattered across 4+ silos', 'Unified edge SQLite (D1)']
             ].map((row, i) => (
               <div key={i} className="grid grid-cols-3 border-b border-white/5 text-sm">
-                <div className="p-4 border-r border-white/10 text-zinc-300 font-medium">{row[0]}</div>
-                <div className="p-4 border-r border-white/10 text-zinc-500">{row[1]}</div>
+                <div className="p-4 border-r border-white/10 text-foreground/80 font-medium">{row[0]}</div>
+                <div className="p-4 border-r border-white/10 text-muted-foreground">{row[1]}</div>
                 <div className="p-4 text-white font-medium bg-white/[0.02] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {row[2]}
                 </div>
@@ -277,19 +277,19 @@ export function LandingPage() {
               <Hexagon className="w-6 h-6 fill-white text-white" />
               FLUB
             </Link>
-            <p className="text-zinc-400 text-sm max-w-sm leading-relaxed">
+            <p className="text-muted-foreground text-sm max-w-sm leading-relaxed">
               The Precision Learning & Collaboration Engine. <br/>
               Built for performance, designed for clarity. 
             </p>
             <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-white/5 border border-white/10 w-fit">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="text-xs font-mono text-zinc-400">All systems operational</span>
+              <span className="text-xs font-mono text-muted-foreground">All systems operational</span>
             </div>
           </div>
           
           <div>
             <h4 className="text-sm font-bold mb-6">Platform</h4>
-            <ul className="space-y-3 text-sm text-zinc-500">
+            <ul className="space-y-3 text-sm text-muted-foreground">
               <li><a href="#" className="hover:text-white transition-colors">Curriculum Studio</a></li>
               <li><a href="#" className="hover:text-white transition-colors">WebRTC Voice</a></li>
               <li><a href="#" className="hover:text-white transition-colors">Network Directory</a></li>
@@ -299,7 +299,7 @@ export function LandingPage() {
 
           <div>
             <h4 className="text-sm font-bold mb-6">Resources</h4>
-            <ul className="space-y-3 text-sm text-zinc-500">
+            <ul className="space-y-3 text-sm text-muted-foreground">
               <li><a href="#" className="hover:text-white transition-colors">Documentation</a></li>
               <li><a href="#" className="hover:text-white transition-colors">Engineering Blog</a></li>
               <li><a href="#" className="hover:text-white transition-colors">Security Manifesto</a></li>
@@ -311,9 +311,9 @@ export function LandingPage() {
         <div className="max-w-7xl mx-auto pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-600">
           <p>© {new Date().getFullYear()} Flub Technologies Inc. All rights reserved.</p>
           <div className="flex gap-4">
-            <a href="#" className="hover:text-zinc-400">Privacy Policy</a>
-            <a href="#" className="hover:text-zinc-400">Terms of Service</a>
-            <a href="#" className="hover:text-zinc-400">Telemetry Data</a>
+            <a href="#" className="hover:text-muted-foreground">Privacy Policy</a>
+            <a href="#" className="hover:text-muted-foreground">Terms of Service</a>
+            <a href="#" className="hover:text-muted-foreground">Telemetry Data</a>
           </div>
         </div>
       </footer>

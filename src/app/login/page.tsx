@@ -259,10 +259,10 @@ export default function Login() {
             The workspace for <br/>
             high-velocity teams.
           </h1>
-          <p className="text-zinc-400 text-lg leading-relaxed mb-8">
+          <p className="text-muted-foreground text-lg leading-relaxed mb-8">
             Stop switching between chat apps, whiteboards, and project trackers. Flub brings everything into one unified, edge-optimized environment.
           </p>
-          <div className="flex items-center gap-3 text-sm font-mono text-zinc-500">
+          <div className="flex items-center gap-3 text-sm font-mono text-muted-foreground">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             Operational Edge Network
           </div>

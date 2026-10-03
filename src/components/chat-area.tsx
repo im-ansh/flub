@@ -355,7 +355,7 @@ export function ChatArea() {
                       </button>
                       <span
                         onClick={() => scrollToMessage(msg.reply_to_id!)}
-                        className="text-zinc-400 hover:text-zinc-200 cursor-pointer truncate max-w-lg text-[11px]"
+                        className="text-muted-foreground hover:text-foreground/90 cursor-pointer truncate max-w-lg text-[11px]"
                       >
                         {repliedMsg ? repliedMsg.content : "Original message unavailable"}
                       </span>
@@ -639,7 +639,7 @@ export function ChatArea() {
                             <div className="w-5 h-4 border-l-2 border-b-2 border-zinc-600/50 rounded-bl-[8px] -mt-2 ml-1 shrink-0" />
                             <button 
                               onClick={() => setActiveThreadId(msg.id)} 
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700/90 border border-zinc-700/70 text-xs text-zinc-200 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-accent/90 border border-border/50/70 text-xs text-foreground/90 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
                             >
                               {uniqueAvatars.length > 0 && (
                                 <div className="flex -space-x-1.5 overflow-hidden">
@@ -651,7 +651,7 @@ export function ChatArea() {
                               <span className="font-semibold text-emerald-400">
                                 {replyCount} {replyCount === 1 ? "reply" : "replies"}
                               </span>
-                              <span className="text-[10px] text-zinc-400">
+                              <span className="text-[10px] text-muted-foreground">
                                 Last reply {formatDate(replies[replies.length - 1]?.timestamp || Date.now())}
                               </span>
                               <span className="text-[10px] text-emerald-400/90 font-bold ml-1">View thread →</span>
@@ -890,7 +890,7 @@ export function ChatArea() {
                   setMessage(prev => prev ? `${prev} *g` : "*g");
                 }
               }}
-              className="p-2 text-muted-foreground hover:text-white rounded-lg transition-colors hover:bg-zinc-800 mb-0.5"
+              className="p-2 text-muted-foreground hover:text-white rounded-lg transition-colors hover:bg-muted mb-0.5"
               title="Access GitHub Repository (*g)"
             >
               <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
@@ -973,7 +973,7 @@ export function ChatArea() {
 
             <div className="hidden sm:flex items-center gap-1.5 self-center mr-1">
               <kbd 
-                className="text-[10px] font-mono text-zinc-500 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
+                className="text-[10px] font-mono text-muted-foreground bg-card border border-border px-1.5 py-0.5 rounded shadow-xs select-none cursor-default"
                 title="Press Tab anywhere to select this message bubble"
               >
                 Tab

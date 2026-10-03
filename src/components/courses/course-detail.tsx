@@ -85,7 +85,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
             <>
               <button
                 onClick={() => setShowEditor(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-zinc-700 transition-colors shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-muted text-foreground hover:bg-accent border border-border/50 transition-colors shadow-sm"
               >
                 <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Edit Course</span>
@@ -198,7 +198,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                             <h4 className="font-semibold text-sm text-foreground group-hover:text-emerald-400 transition-colors truncate">
                               {p.title}
                             </h4>
-                            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-muted text-foreground/80">
                               {p.language || "html"}
                             </span>
                           </div>
@@ -238,7 +238,7 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
                   <button
                     key={lecture.id}
                     onClick={() => setActiveLectureId(lecture.id)}
-                    className="w-full text-left p-3.5 rounded-xl border border-border bg-card hover:bg-accent/50 hover:border-zinc-700 transition-all group flex items-center gap-3.5 shadow-sm"
+                    className="w-full text-left p-3.5 rounded-xl border border-border bg-card hover:bg-accent/50 hover:border-border/50 transition-all group flex items-center gap-3.5 shadow-sm"
                   >
                     <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-xs font-bold text-muted-foreground group-hover:bg-foreground group-hover:text-background transition-colors">
                       {idx + 1}
@@ -281,18 +281,18 @@ export function CourseDetail({ onBack }: { onBack: () => void }) {
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
+          <div className="bg-card border border-border rounded-xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
             <div className="flex items-center gap-3 text-red-400">
               <AlertTriangle className="w-6 h-6" />
-              <h3 className="font-bold text-sm text-zinc-100">Delete Course?</h3>
+              <h3 className="font-bold text-sm text-foreground">Delete Course?</h3>
             </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              Are you sure you want to permanently delete <strong className="text-zinc-200">"{course.title}"</strong>? All lectures, tests, and playables will be deleted.
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Are you sure you want to permanently delete <strong className="text-foreground/90">"{course.title}"</strong>? All lectures, tests, and playables will be deleted.
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-muted text-foreground/80 hover:bg-accent"
               >
                 Cancel
               </button>
