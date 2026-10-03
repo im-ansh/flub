@@ -24,6 +24,7 @@ export function ServerSettingsModal() {
     updateRole, 
     deleteRole, 
     assignRole,
+    transferOwnership,
     githubRepos,
     linearIntegration,
     linearSyncLogs,

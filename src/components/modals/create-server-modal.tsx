@@ -6,7 +6,7 @@ import { X, Image as ImageIcon } from "lucide-react";
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL : "https://flub-api.anshbhardwaj-student.workers.dev";
 
 export function CreateServerModal() {
-  const { isCreateServerModalOpen, setCreateServerModalOpen, createServer } = useAppStore();
+  const { isCreateServerModalOpen, setCreateServerModalOpen, createServer, importDiscordServer } = useAppStore();
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [iconFile, setIconFile] = useState<File | null>(null);
@@ -14,6 +14,27 @@ export function CreateServerModal() {
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
+
+  const [importMode, setImportMode] = useState(false);
+  const [jsonFile, setJsonFile] = useState<File | null>(null);
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jsonFile) return;
+    setLoading(true);
+    try {
+      const text = await jsonFile.text();
+      const parsed = JSON.parse(text);
+      await importDiscordServer(parsed);
+      setCreateServerModalOpen(false);
+      setJsonFile(null);
+      setImportMode(false);
+    } catch (err: any) {
+      alert("Import failed: " + err.message);
+    }
+    setLoading(false);
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setIconFile(e.target.files[0]);
@@ -66,6 +87,23 @@ export function CreateServerModal() {
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        <div className="flex gap-2 mb-6 p-1 bg-muted rounded-lg">
+          <button 
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-md ${!importMode ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            onClick={() => setImportMode(false)}
+          >
+            Create New
+          </button>
+          <button 
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-md ${importMode ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            onClick={() => setImportMode(true)}
+          >
+            Import JSON
+          </button>
+        </div>
+
+        {!importMode ? (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex flex-col items-center gap-2 mb-4">
             <div 
@@ -115,6 +153,19 @@ export function CreateServerModal() {
             </button>
           </div>
         </form>
+        ) : (
+        <form onSubmit={handleImportSubmit} className="space-y-4">
+          <div className="border-2 border-dashed border-border rounded-lg p-8 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors" onClick={() => document.getElementById('json-upload')?.click()}>
+            <ImageIcon className="w-8 h-8 text-muted-foreground mb-2" />
+            <span className="text-sm font-semibold text-foreground">{jsonFile ? jsonFile.name : "Select Discord JSON File"}</span>
+            <span className="text-xs text-muted-foreground mt-1 text-center">Exported from DiscordChatExporter</span>
+            <input id="json-upload" type="file" className="hidden" accept=".json" onChange={(e) => { if (e.target.files) setJsonFile(e.target.files[0]) }} />
+          </div>
+          <button type="submit" disabled={!jsonFile || loading} className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity">
+            {loading ? "Importing..." : "Import Server"}
+          </button>
+        </form>
+        )}
       </div>
     </div>
   );

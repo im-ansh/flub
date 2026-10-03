@@ -471,6 +471,8 @@ interface AppState {
   toggleReaction: (channelId: string, messageId: string, emoji: string) => Promise<void>;
 
   createServer: (name: string, icon?: string, banner?: string) => Promise<Server>;
+  importDiscordServer: (serverData: any) => Promise<void>;
+  transferOwnership: (serverId: string, newOwnerId: string) => Promise<void>;
   addServer: (serverData: Partial<Server>) => Promise<Server>;
   createChannel: (serverId: string, name: string, type: "text" | "voice", categoryId?: string) => Promise<void>;
   updateChannel: (channelId: string, updates: Partial<Channel>) => Promise<void>;
@@ -1767,6 +1769,44 @@ export const useAppStore = create<AppState>()(
         }),
       ]);
     } catch (e) {}
+  },
+
+
+
+
+
+
+
+
+
+  importDiscordServer: async (serverData: any) => {
+    const { currentUser } = get();
+    if (!currentUser) return;
+    const res = await fetch(`${API_URL}/api/servers/import-discord`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ creatorId: currentUser.id, creatorName: currentUser.name, serverData })
+    });
+    if (!res.ok) {
+      const e = await res.json();
+      throw new Error(e.error || "Failed to import");
+    }
+    await get().fetchServers();
+  },
+
+  transferOwnership: async (serverId: string, newOwnerId: string) => {
+    const { currentUser } = get();
+    if (!currentUser) return;
+    const res = await fetch(`${API_URL}/api/servers/${serverId}/transfer-ownership`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: currentUser.id, newOwnerId })
+    });
+    if (!res.ok) {
+      const e = await res.json();
+      throw new Error(e.error || "Failed to transfer ownership");
+    }
+    await get().fetchServers();
   },
 
   createServer: async (name, icon, banner) => {

@@ -12,7 +12,7 @@ export function AppSidebar() {
     servers, activeServerId, activeChannelId,
     setActiveChannel, toggleCategory,
     setCreateChannelModalOpen, setServerSettingsOpen, setUserSettingsOpen,
-    currentUser,
+    currentUser, leaveServer,
   } = useAppStore()
 
   const [serverDropdownOpen, setServerDropdownOpen] = useState(false)
@@ -50,6 +50,21 @@ export function AppSidebar() {
               <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-zinc-300 transition-colors">
                 <span className="flex-1 text-left">Create Channel</span>
                 <Plus className="h-4 w-4" />
+              </button>
+              <div className="h-px bg-zinc-800 my-1" />
+              <button 
+                onClick={async () => {
+                  try {
+                    await leaveServer(activeServer.id);
+                    setServerDropdownOpen(false);
+                  } catch (err: any) {
+                    alert(err.message);
+                  }
+                }} 
+                className="w-full flex items-center px-2 py-1 hover:bg-red-500 hover:text-white rounded text-sm text-red-400 transition-colors"
+              >
+                <span className="flex-1 text-left">Leave Server</span>
+                <Close className="h-4 w-4" />
               </button>
               <div className="h-px bg-zinc-800 my-1" />
               <button onClick={() => setServerDropdownOpen(false)} className="w-full flex items-center px-2 py-1 hover:bg-red-500 hover:text-white rounded text-sm text-red-400 transition-colors">

@@ -136,9 +136,67 @@ app.post("/api/servers/:serverId/leave", async (c) => {
   const userId = body.userId;
   if (!userId) return c.json({ error: "User required" }, 400);
 
+  const member = await c.env.DB.prepare("SELECT role FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).first();
+  if (member && member.role === "Owner") {
+    return c.json({ error: "You cannot leave this server because you are the Owner. Please transfer ownership first." }, 403);
+  }
+
   await c.env.DB.prepare("DELETE FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).run();
   return c.json({ success: true });
 });
+
+app.post("/api/servers/:serverId/transfer-ownership", async (c) => {
+  const serverId = c.req.param("serverId");
+  const body = await c.req.json();
+  const { userId, newOwnerId } = body;
+  if (!userId || !newOwnerId) return c.json({ error: "userId and newOwnerId required" }, 400);
+
+  const member = await c.env.DB.prepare("SELECT role FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).first();
+  if (!member || member.role !== "Owner") {
+    return c.json({ error: "Only the owner can transfer ownership" }, 403);
+  }
+
+  const newMember = await c.env.DB.prepare("SELECT user_id FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, newOwnerId).first();
+  if (!newMember) return c.json({ error: "New owner must be a member of the server" }, 400);
+
+  await c.env.DB.prepare("UPDATE server_members SET role = 'Admin' WHERE server_id = ? AND user_id = ?").bind(serverId, userId).run();
+  await c.env.DB.prepare("UPDATE server_members SET role = 'Owner' WHERE server_id = ? AND user_id = ?").bind(serverId, newOwnerId).run();
+
+  return c.json({ success: true });
+});
+
+app.post("/api/servers/import-discord", async (c) => {
+  const body = await c.req.json();
+  const { creatorId, creatorName, serverData } = body;
+  
+  if (!creatorId || !serverData || !serverData.guild) {
+    return c.json({ error: "Invalid payload" }, 400);
+  }
+
+  const serverId = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO servers (id, name) VALUES (?, ?)").bind(serverId, serverData.guild.name || "Imported Server").run();
+  await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(creatorId, creatorName || "Creator").run();
+  await c.env.DB.prepare("INSERT INTO server_members (server_id, user_id, role) VALUES (?, ?, 'Owner')").bind(serverId, creatorId).run();
+
+  const channels = serverData.channels || [];
+  for (const channel of channels) {
+    const channelId = crypto.randomUUID();
+    const cleanName = (channel.name || "general").toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    await c.env.DB.prepare("INSERT INTO channels (id, server_id, name, type) VALUES (?, ?, ?, ?)").bind(channelId, serverId, cleanName, 'text').run();
+    
+    if (channel.messages && Array.isArray(channel.messages)) {
+      for (const msg of channel.messages.slice(-50)) {
+         const msgId = crypto.randomUUID();
+         const content = `**${msg.author?.name || 'Imported User'}**: ${msg.content || ''}`;
+         const ts = msg.timestamp || new Date().toISOString();
+         await c.env.DB.prepare("INSERT INTO messages (id, channel_id, user_id, content, created_at) VALUES (?, ?, ?, ?, ?)").bind(msgId, channelId, creatorId, content, ts).run();
+      }
+    }
+  }
+
+  return c.json({ success: true, serverId });
+});
+
 
 app.delete("/api/servers/:serverId", async (c) => {
   const serverId = c.req.param("serverId");
@@ -173,7 +231,7 @@ app.post("/api/servers", async (c) => {
   // Auto-add creator to server
   if (body.creatorId) {
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)").bind(body.creatorId, body.creatorName || "Creator").run();
-    await c.env.DB.prepare("INSERT INTO server_members (server_id, user_id, role) VALUES (?, ?, 'Admin')").bind(id, body.creatorId).run();
+    await c.env.DB.prepare("INSERT INTO server_members (server_id, user_id, role) VALUES (?, ?, 'Owner')").bind(id, body.creatorId).run();
   }
 
   return c.json({ id, name: body.name, icon: body.icon, banner: body.banner, description: body.description || null, defaultChannelId: channelId }, 201);
