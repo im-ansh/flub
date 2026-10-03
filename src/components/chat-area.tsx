@@ -3,6 +3,7 @@ import { EmojiPicker } from "@/components/emoji-picker";
 import { ThinkingOrb } from "thinking-orbs";
 
 import { useAppStore } from "@/store/app-store";
+import { triggerHaptic } from "@/lib/utils";
 import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2 } from "lucide-react";
 import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -672,7 +673,7 @@ export function ChatArea() {
                           return Object.entries(grouped).map(([emoji, userIds]) => (
                             <button
                               key={emoji}
-                              onClick={() => toggleReaction(activeChannel.id, msg.id, emoji)}
+                              onClick={() => { triggerHaptic("light"); toggleReaction(activeChannel.id, msg.id, emoji); }}
                               className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
                                 userIds.includes(currentUser.id) 
                                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" 

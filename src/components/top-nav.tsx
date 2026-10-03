@@ -5,23 +5,36 @@ import { Plus, Search, User, Settings, LogOut, Bookmark, Keyboard, Menu, Downloa
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
+import { triggerHaptic } from "@/lib/utils";
 import { usePWA } from "@/providers/pwa-provider";
 
 export function TopNav() {
   const { 
     servers, 
     activeServerId, 
+    activeChannelId,
+    activeView,
     setActiveServer, 
     currentUser, 
     setCreateServerModalOpen, 
     setUserSettingsOpen, 
-    setActiveView, 
+    setActiveView: setActiveViewFn, 
     setShortcutsModalOpen,
     isMobileNavOpen,
     setMobileNavOpen,
     theme,
     setTheme
   } = useAppStore();
+  
+  const activeServer = servers.find((s) => s.id === activeServerId);
+  const activeChannel = activeServer?.channels?.find((c) => c.id === activeChannelId);
+
+  let mobileTitle = "flub";
+  if (activeView === "dm") mobileTitle = "Direct Messages";
+  else if (activeView === "discover") mobileTitle = "Discover";
+  else if (activeChannel) mobileTitle = `# ${activeChannel.name}`;
+  else if (activeServer) mobileTitle = activeServer.name;
+
   const { isInstallable, installApp } = usePWA();
   const router = useRouter();
 
@@ -34,17 +47,17 @@ export function TopNav() {
     <header className="h-14 border-b border-border/50 bg-background/80 backdrop-blur-md flex items-center px-4 md:px-5 shrink-0 z-30 select-none">
       {/* Mobile Drawer Hamburger Button */}
       <button
-        onClick={() => setMobileNavOpen(!isMobileNavOpen)}
+        onClick={() => { triggerHaptic("medium"); setMobileNavOpen(!isMobileNavOpen); }}
         className="md:hidden mr-2.5 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus:outline-none"
         aria-label="Toggle navigation menu"
       >
         <Menu className="w-5 h-5" />
       </button>
 
-      {/* Brand */}
+      {/* Brand (Desktop) */}
       <div
-        className="flex items-center gap-2.5 mr-4 md:mr-8 cursor-pointer group"
-        onClick={() => setActiveServer(null)}
+        className="hidden md:flex items-center gap-2.5 mr-4 md:mr-8 cursor-pointer group"
+        onClick={() => { triggerHaptic("light"); setActiveServer(null); }}
       >
         <div className="w-8 h-8 rounded-lg bg-foreground text-background flex items-center justify-center font-bold text-sm tracking-tight">
           F
@@ -53,9 +66,16 @@ export function TopNav() {
           flub
         </span>
       </div>
+      
+      {/* Mobile Title (Discord Style) */}
+      <div className="flex md:hidden items-center justify-center flex-1 pr-4">
+        <span className="text-foreground font-bold text-base tracking-tight truncate max-w-[200px]">
+          {mobileTitle}
+        </span>
+      </div>
 
       {/* Flub Tabs / Spacer */}
-      <div className="flex-1"></div>
+      <div className="hidden md:flex flex-1"></div>
 
       {/* Utilities */}
       <div className="flex items-center gap-1.5 sm:gap-2 ml-2 sm:ml-4 shrink-0">
@@ -84,7 +104,7 @@ export function TopNav() {
 
         <Tooltip>
           <TooltipTrigger
-            onClick={() => setActiveView("bookmarks")}
+            onClick={() => setActiveViewFn("bookmarks")}
             className="hidden sm:flex p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           >
               <Bookmark className="w-4 h-4" />
@@ -117,7 +137,7 @@ export function TopNav() {
         {/* User */}
         <Tooltip>
           <TooltipTrigger
-            onClick={() => setUserSettingsOpen(true)}
+            onClick={() => { triggerHaptic("medium"); setUserSettingsOpen(true); }}
             className="flex items-center gap-2 py-1 px-1.5 sm:px-2 rounded-md hover:bg-accent transition-colors"
           >
               <div className="w-7 h-7 rounded-md bg-foreground text-background flex items-center justify-center font-medium text-xs overflow-hidden shrink-0">

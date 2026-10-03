@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useAppStore } from "@/store/app-store";
+import { triggerHaptic } from "@/lib/utils";
 import { ServersSidebar } from "@/components/servers-sidebar";
 import { ChannelSidebar } from "@/components/channel-sidebar";
 import { X, MessageSquare, Compass, ListTodo, BookOpen, Layers } from "lucide-react";
@@ -55,7 +56,7 @@ export function MobileDrawer() {
               <div className="p-4 space-y-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Direct Hubs</div>
                 <button
-                  onClick={() => {
+                  onClick={() => { triggerHaptic("light");
                     setActiveServer(null);
                     setActiveView("dm");
                     setMobileNavOpen(false);
@@ -72,7 +73,7 @@ export function MobileDrawer() {
                 </button>
 
                 <button
-                  onClick={() => {
+                  onClick={() => { triggerHaptic("light");
                     setActiveServer(null);
                     setActiveView("discover");
                     setMobileNavOpen(false);
@@ -89,7 +90,7 @@ export function MobileDrawer() {
                 </button>
 
                 <button
-                  onClick={() => {
+                  onClick={() => { triggerHaptic("light");
                     setActiveServer(null);
                     setActiveView("projects");
                     setMobileNavOpen(false);
