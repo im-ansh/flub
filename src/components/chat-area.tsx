@@ -1,10 +1,11 @@
 "use client";
 import { EmojiPicker } from "@/components/emoji-picker";
+import { VoiceBeam } from 'voice-glow';
 import { ThinkingOrb } from "thinking-orbs";
 
 import { useAppStore } from "@/store/app-store";
 import { triggerHaptic } from "@/lib/utils";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2 } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Square, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2 } from "lucide-react";
 import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -107,6 +108,11 @@ export function ChatArea() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const activeServer = servers.find((s) => s.id === activeServerId);
   const activeChannel = activeServer?.channels.find((c) => c.id === activeChannelId);
@@ -191,17 +197,18 @@ export function ChatArea() {
           }
           let uploadBlob: Blob = file;
           let uploadName = file.name;
+          let attachmentType = file.type;
           if (file.type.startsWith("image/") && file.type !== "image/gif") {
             uploadBlob = await compressImage(file);
-            // Always .webp extension after compression
             uploadName = file.name.replace(/\.(jpe?g|png|bmp|tiff?)$/i, ".webp") || file.name + ".webp";
+            attachmentType = "image/webp";
           }
           const formData = new FormData();
           formData.append("file", uploadBlob, uploadName);
           const res = await fetch(API_URL + "/api/upload", { method: "POST", body: formData });
           if (res.ok) {
             const data = await res.json();
-            attachments.push({ url: data.url, type: "image/webp", name: uploadName });
+            attachments.push({ url: data.url, type: attachmentType, name: uploadName });
           }
         }
       } catch (err) {
@@ -244,6 +251,61 @@ export function ChatArea() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioContextRef.current = new AudioContext();
+      const analyser = audioContextRef.current.createAnalyser();
+      const source = audioContextRef.current.createMediaStreamSource(stream);
+      source.connect(analyser);
+      analyser.fftSize = 256;
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      const updateLevel = () => {
+        if (!mediaRecorderRef.current || mediaRecorderRef.current.state === "inactive") return;
+        analyser.getByteFrequencyData(dataArray);
+        const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+        setAudioLevel(avg / 255);
+        requestAnimationFrame(updateLevel);
+      };
+
+      const recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const file = new File([audioBlob], `voice-message-${Date.now()}.webm`, { type: 'audio/webm' });
+        setPendingFiles(prev => [...prev, file]);
+        audioChunksRef.current = [];
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      
+      // small delay to let state settle before frame loop
+      setTimeout(updateLevel, 100);
+      triggerHaptic("medium");
+    } catch (err) {
+      console.error("Failed to start recording", err);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach(t => t.stop());
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+      }
+      setIsRecording(false);
+      setAudioLevel(0);
+      triggerHaptic("light");
+    }
+  };
+
 
 
   return (
@@ -697,12 +759,21 @@ export function ChatArea() {
 
                     {/* Render attachments */}
                     {msg.attachments && msg.attachments.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-1.5">
-                        {msg.attachments.map((att, i) => (
-                          <button key={i} onClick={() => setLightboxUrl(att.url)} className="block rounded-md overflow-hidden border border-border hover:border-foreground/20 transition-colors max-w-xs">
-                            <img src={att.url} alt={att.name} className="max-h-60 object-cover" loading="lazy" />
-                          </button>
-                        ))}
+                      <div className="flex flex-col gap-2 mt-2">
+                        {msg.attachments.map((att, i) => {
+                          if (att.type?.startsWith("audio/")) {
+                            return (
+                              <div key={i} className="flex items-center w-full max-w-sm rounded-2xl bg-card border border-border/60 p-2 shadow-xs group/audio">
+                                <audio controls src={att.url} className="h-10 w-full outline-none opacity-90 group-hover/audio:opacity-100 transition-opacity" />
+                              </div>
+                            );
+                          }
+                          return (
+                            <button key={i} onClick={() => setLightboxUrl(att.url)} className="block rounded-xl overflow-hidden border border-border hover:border-foreground/20 transition-colors max-w-xs shadow-sm">
+                              <img src={att.url} alt={att.name} className="max-h-60 object-cover" loading="lazy" />
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -873,6 +944,23 @@ export function ChatArea() {
               <button onClick={() => setReplyingTo(null)} className="p-1 text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5" /></button>
             </div>
           )}
+          {isRecording ? (
+            <div className="flex gap-2 relative max-w-4xl mx-auto items-center justify-center py-1 w-full">
+               <div className="w-full">
+                 <VoiceBeam level={() => audioLevel * 100}>
+                   <div className="flex items-center justify-between w-full px-6 py-4 rounded-2xl bg-card border border-red-500/30 backdrop-blur-xl shadow-lg">
+                     <div className="flex items-center gap-3">
+                       <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
+                       <span className="text-sm font-medium text-foreground animate-pulse">Recording Voice Message...</span>
+                     </div>
+                     <button type="button" onClick={stopRecording} className="p-2 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-full transition-all flex items-center justify-center shadow-xs">
+                        <Square className="w-5 h-5 fill-current" />
+                     </button>
+                   </div>
+                 </VoiceBeam>
+               </div>
+            </div>
+          ) : (
           <form
             onSubmit={handleSend}
             className={`relative z-10 flex items-end gap-2 md:gap-3 bg-card border border-border/60 px-2 md:px-3 py-1.5 md:py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/20 transition-all ${replyingTo ? 'rounded-b-2xl rounded-t-none' : 'rounded-2xl'}`}
@@ -981,13 +1069,22 @@ export function ChatArea() {
             </div>
 
             <button
+              type="button"
+              onClick={() => { triggerHaptic("medium"); startRecording(); }}
+              className={`p-2 rounded-lg text-muted-foreground hover:text-foreground transition-opacity mb-0.5 ${message.trim() || pendingFiles.length > 0 ? "hidden" : "block"}`}
+              title="Record Voice Message"
+            >
+              <Mic className="w-5 h-5" />
+            </button>
+            <button
               type="submit"
               disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
-              className="p-2 rounded-lg bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity mb-0.5"
+              className={`p-2 rounded-lg bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity mb-0.5 ${!message.trim() && pendingFiles.length === 0 ? "hidden" : "block"}`}
             >
               <Send className="w-4 h-4" />
             </button>
           </form>
+          )}
         </div>
       )}
 
