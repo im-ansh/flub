@@ -5,7 +5,7 @@ import { ThinkingOrb } from "thinking-orbs";
 
 import { useAppStore } from "@/store/app-store";
 import { triggerHaptic } from "@/lib/utils";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Square, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2 } from "lucide-react";
+import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Square, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2, ExternalLink } from "lucide-react";
 import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -531,9 +531,42 @@ export function ChatArea() {
                         <RichText content={msg.content} />
                         {msg.edited && <span className="text-[10px] text-muted-foreground ml-1">(edited)</span>}
                         {(() => {
-                          const urlMatch = msg.content.match(/(https?:\/\/[^\s]+)/);
+                          // Check for App Embeds like [Notion: Title](url) or [Linear: Title](url)
+                          const appEmbedMatch = msg.content.match(/\[(Notion|Linear|GitHub):\s*(.*?)\]\((https?:\/\/[^\s\)]+)\)/);
+                          if (appEmbedMatch) {
+                            const [_, app, title, url] = appEmbedMatch;
+                            const isNotion = app === 'Notion';
+                            const isLinear = app === 'Linear';
+                            const isGitHub = app === 'GitHub';
+                            return (
+                              <a href={url} target="_blank" rel="noopener noreferrer" className="mt-2 block w-full max-w-sm">
+                                <div className="bg-card rounded-[14px] border border-border shadow-sm hover:shadow-md transition-shadow p-3 flex items-start gap-3 group">
+                                  <div className="w-10 h-10 rounded-[10px] bg-white border border-border flex items-center justify-center shrink-0 overflow-hidden">
+                                    {isNotion && <img src="https://upload.wikimedia.org/wikipedia/commons/4/45/Notion_app_logo.png" alt="Notion" className="w-6 h-6 object-contain" />}
+                                    {isLinear && <img src="https://upload.wikimedia.org/wikipedia/commons/a/ab/Linear_app_logo.png" alt="Linear" className="w-6 h-6 object-contain" />}
+                                    {isGitHub && <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-6 h-6 object-contain" />}
+                                  </div>
+                                  <div className="flex-1 min-w-0 flex flex-col justify-center h-10">
+                                    <div className="text-[14px] font-semibold text-foreground truncate group-hover:text-primary transition-colors flex items-center gap-1.5">
+                                      {title}
+                                    </div>
+                                    <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+                                      {app} Page
+                                    </div>
+                                  </div>
+                                  <ExternalLink className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity mt-1 shrink-0" />
+                                </div>
+                              </a>
+                            );
+                          }
+
+                          // Standard URL fallback (ignoring closing parenthesis if it was caught)
+                          const urlMatch = msg.content.match(/(https?:\/\/[^\s\)]+)/);
                           if (urlMatch) {
-                            return <LinkPreview url={urlMatch[1]} />;
+                            // Don't show link preview if it's already an embed link (to avoid duplicates)
+                            if (!appEmbedMatch) {
+                              return <LinkPreview url={urlMatch[1]} />;
+                            }
                           }
                           return null;
                         })()}
@@ -966,7 +999,7 @@ export function ChatArea() {
             className={`relative z-10 flex items-end gap-2 md:gap-3 bg-card border border-border/60 px-2 md:px-3 py-1.5 md:py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/20 transition-all ${replyingTo ? 'rounded-b-2xl rounded-t-none' : 'rounded-2xl'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5" title="Upload Image">
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="group p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5" title="Upload Image">
               <ImageIcon className="w-4 h-4" />
             </button>
             <button
@@ -978,12 +1011,10 @@ export function ChatArea() {
                   setMessage(prev => prev ? `${prev} *g` : "*g");
                 }
               }}
-              className="p-2 text-muted-foreground hover:text-white rounded-lg transition-colors hover:bg-muted mb-0.5"
+              className="group p-2 text-muted-foreground hover:text-white rounded-lg transition-colors hover:bg-muted mb-0.5"
               title="Access GitHub Repository (*g)"
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
-                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
-              </svg>
+              <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-4 h-4 opacity-70 group-hover:opacity-100 transition-opacity dark:invert" />
             </button>
             <button
               type="button"
@@ -994,12 +1025,10 @@ export function ChatArea() {
                   setMessage(prev => prev ? `${prev} *l` : "*l");
                 }
               }}
-              className="p-2 text-muted-foreground hover:text-[#5E6AD2] rounded-lg transition-colors hover:bg-muted mb-0.5"
+              className="group p-2 text-muted-foreground hover:text-[#5E6AD2] rounded-lg transition-colors hover:bg-muted mb-0.5"
               title="Access Linear Issues (*l)"
             >
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
-              </svg>
+              <img src="https://upload.wikimedia.org/wikipedia/commons/a/ab/Linear_app_logo.png" alt="Linear" className="w-4 h-4 opacity-70 group-hover:opacity-100 transition-opacity" />
             </button>
             <button
               type="button"
@@ -1010,12 +1039,10 @@ export function ChatArea() {
                   setMessage(prev => prev ? `${prev} *n` : "*n");
                 }
               }}
-              className="p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5"
+              className="group p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5"
               title="Access Notion Pages (*n)"
             >
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
-              </svg>
+              <img src="https://upload.wikimedia.org/wikipedia/commons/4/45/Notion_app_logo.png" alt="Notion" className="w-4 h-4 opacity-70 group-hover:opacity-100 transition-opacity" />
             </button>
             <button
               type="button"
