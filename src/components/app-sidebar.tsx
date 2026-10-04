@@ -43,11 +43,11 @@ export function AppSidebar() {
           <>
             <div className="fixed inset-0 z-40" onClick={() => setServerDropdownOpen(false)} />
             <div className="absolute top-14 left-2 right-2 bg-popover rounded-lg shadow-xl z-50 p-1.5 border border-sidebar-border">
-              <button onClick={() => { setServerSettingsOpen(true); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-blue-600 hover:text-white rounded text-sm text-sidebar-foreground/80 transition-colors">
+              <button onClick={() => { setServerSettingsOpen(true); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-sidebar-foreground/80 transition-colors">
                 <span className="flex-1 text-left">Server Settings</span>
                 <Cog className="h-4 w-4" />
               </button>
-              <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-blue-600 hover:text-white rounded text-sm text-sidebar-foreground/80 transition-colors">
+              <button onClick={() => { setCreateChannelModalOpen(true, activeServer.categories[0]?.id); setServerDropdownOpen(false); }} className="w-full flex items-center px-2 py-1 hover:bg-emerald-600 hover:text-white rounded text-sm text-sidebar-foreground/80 transition-colors">
                 <span className="flex-1 text-left">Create Channel</span>
                 <Plus className="h-4 w-4" />
               </button>
@@ -157,7 +157,7 @@ export function AppSidebar() {
               <AvatarImage src={currentUser.avatar} />
               <AvatarFallback>U</AvatarFallback>
             </Avatar>
-            <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-blue-500 rounded-full border-[2.5px] border-zinc-950" />
+            <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-[2.5px] border-zinc-950" />
           </div>
           <div className="ml-2 flex-1 min-w-0">
             <div className="text-[13px] font-semibold text-sidebar-foreground truncate leading-tight">{currentUser.name}</div>

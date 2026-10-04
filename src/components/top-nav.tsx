@@ -83,7 +83,7 @@ export function TopNav() {
         {isInstallable && (
           <button
             onClick={installApp}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 border border-blue-500/25 rounded-md transition-all shadow-sm active:scale-95"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/25 rounded-md transition-all shadow-sm active:scale-95"
             title="Download & Install Flub App"
           >
             <Download className="w-3.5 h-3.5 animate-bounce" />
@@ -147,8 +147,8 @@ export function TopNav() {
                 <div className="text-xs font-medium text-foreground leading-tight truncate max-w-[80px]">
                   {currentUser?.name || "User"}
                 </div>
-                <div className="text-[10px] text-blue-600 leading-tight flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                <div className="text-[10px] text-emerald-600 leading-tight flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Online
                 </div>
               </div>

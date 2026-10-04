@@ -3,6 +3,7 @@
 import { useAppStore } from "@/store/app-store";
 import { X, Send, Smile, Paperclip, Loader2, GitBranch, CornerDownRight, MessageSquare, Check, Trash2 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { MetalFx, useMetalBend } from "metal-fx";
 import { formatDistanceToNow } from "date-fns";
 import { RichText } from "./rich-text";
 
@@ -10,6 +11,8 @@ export function ThreadSidebar() {
   const { messages, activeThreadId, setActiveThreadId, currentUser, sendMessage, deleteMessage, servers, activeServerId } = useAppStore();
   const [replyContent, setReplyContent] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const sendButtonRef = useRef<any>(null);
+  useMetalBend(sendButtonRef);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   if (!activeThreadId) return null;
@@ -211,14 +214,17 @@ export function ThreadSidebar() {
             >
               Tab
             </kbd>
-            <button 
-              type="submit" 
-              disabled={!replyContent.trim() || isSending}
-              className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:opacity-40 disabled:hover:bg-emerald-500 transition-all text-xs font-semibold flex items-center gap-1 shadow-sm"
-            >
-              {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              <span className="text-[11px]">Reply</span>
-            </button>
+            <div className="shrink-0 w-8 h-8">
+              <MetalFx ref={sendButtonRef} preset="chromatic" variant="circle" innerShadow strength={0.90} reflectionTargets={[]}>
+                <button 
+                  type="submit" 
+                  disabled={!replyContent.trim() || isSending}
+                  className="w-full h-full bg-transparent text-white rounded-full disabled:opacity-40 transition-all flex items-center justify-center shadow-sm border border-border"
+                >
+                  {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-3.5 h-3.5 ml-[-1px]" />}
+                </button>
+              </MetalFx>
+            </div>
           </div>
         </form>
       </div>

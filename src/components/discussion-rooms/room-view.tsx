@@ -3,6 +3,7 @@
 import { useAppStore, Message } from "@/store/app-store";
 import { ArrowLeft, Send, Users, Bookmark, Trash2, Edit2, Reply, Smile, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { MetalFx, useMetalBend } from "metal-fx";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 import { LinearActionMenu } from "@/components/chat/linear-action-menu";
@@ -52,6 +53,8 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
   const showNotionMenu = activeNotionQuery !== null || notionInputMatch !== null;
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const sendButtonRef = useRef<any>(null);
+  useMetalBend(sendButtonRef);
 
   useEffect(() => {
     if (activeRoomId) {
@@ -566,13 +569,17 @@ export function RoomView({ onBack }: { onBack: () => void }) {
               </kbd>
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={!message.trim()}
-            className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity shrink-0 shadow-md"
-          >
-            <Send className="w-4 h-4" />
-          </button>
+          <div className="shrink-0 w-10 h-10">
+            <MetalFx ref={sendButtonRef} preset="chromatic" variant="circle" innerShadow strength={0.90} reflectionTargets={[]}>
+              <button
+                type="submit"
+                disabled={!message.trim()}
+                className="w-full h-full rounded-full bg-transparent text-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity shadow-md border border-border"
+              >
+                <Send className="w-4 h-4 ml-[-2px]" />
+              </button>
+            </MetalFx>
+          </div>
         </form>
       </div>
     </div>

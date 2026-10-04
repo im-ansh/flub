@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { MetalFx, useMetalBend } from "metal-fx";
 import { 
   Plus, Smile, Send, Image as ImageIcon, Calculator, GitBranch, 
   Code, Bot, Sparkles, X, ChevronUp, LayoutGrid, Check, Reply, MessageSquare, Layers, FileText
@@ -38,6 +39,8 @@ export function MessageInputBubble({
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const [isBotMenuOpen, setIsBotMenuOpen] = useState(false);
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const sendButtonRef = useRef<any>(null);
+  useMetalBend(sendButtonRef);
   const [isAppsMenuOpen, setIsAppsMenuOpen] = useState(false);
   const [isLatexModalOpen, setIsLatexModalOpen] = useState(false);
 
@@ -510,14 +513,18 @@ export function MessageInputBubble({
           </button>
 
           {/* Send Button */}
-          <button
-            type="submit"
-            disabled={(!message.trim() && pendingFiles.length === 0) || disabled}
-            className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-20 disabled:cursor-not-allowed transition-all shadow-xs shrink-0"
-            title="Send Message"
-          >
-            <Send className="w-3.5 h-3.5" />
-          </button>
+          <div className="shrink-0 w-7 h-7">
+            <MetalFx ref={sendButtonRef} preset="chromatic" variant="circle" innerShadow strength={0.90} reflectionTargets={[]}>
+              <button
+                type="submit"
+                disabled={(!message.trim() && pendingFiles.length === 0) || disabled}
+                className="w-full h-full rounded-full bg-transparent text-primary-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-20 disabled:cursor-not-allowed transition-all shadow-xs"
+                title="Send Message"
+              >
+                <Send className="w-3.5 h-3.5 ml-[-1px]" />
+              </button>
+            </MetalFx>
+          </div>
         </div>
       </form>
 

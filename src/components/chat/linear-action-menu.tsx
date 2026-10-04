@@ -183,7 +183,7 @@ export function LinearActionMenu({
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto mb-3 bg-card/95 backdrop-blur-xl border border-[#5E6AD2]/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col z-30 transition-all duration-200 animate-in fade-in slide-in-from-bottom-2">
+    <div className="w-full max-w-3xl mx-auto mb-3 bg-card/95 backdrop-blur-xl border border-[#5E6AD2]/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col z-30 transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 max-h-[60vh]">
       {/* Anti-Spam Guard Warning Banner */}
       {!canSync && currentServer && (
         <div className="mx-4 mt-3 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs flex items-center gap-2">
@@ -620,7 +620,7 @@ export function LinearActionMenu({
         </>
       ) : (
         /* DISCONNECTED STATE: CONNECT WORKSPACE VIA PERSONAL API KEY */
-        <div className="p-6 space-y-5 text-center max-w-lg mx-auto animate-in fade-in">
+        <div className="p-6 space-y-5 text-center max-w-lg mx-auto animate-in fade-in overflow-y-auto">
           <div className="w-12 h-12 rounded-2xl bg-[#5E6AD2] flex items-center justify-center text-white shadow-lg mx-auto">
             <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
               <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
