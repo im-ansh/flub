@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
 import { EmojiPicker } from "@/components/emoji-picker";
+import { ThinkingOrb } from "thinking-orbs";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
 import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 import { NotionActionMenu } from "@/components/chat/notion-action-menu";
@@ -59,6 +60,8 @@ export function DMView() {
     isSidebarCollapsed,
     setSidebarCollapsed,
     setMobileNavOpen,
+    typingUsers,
+    sendTypingIndicator,
   } = useAppStore();
   const [openMessageOptionsId, setOpenMessageOptionsId] = useState<string | null>(null);
 
@@ -545,6 +548,32 @@ export function DMView() {
               </div>
             );
           })}
+          {typingUsers && typingUsers.length > 0 && (
+            <div className="flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="relative shrink-0 mt-0.5">
+                <div className="flex -space-x-4">
+                  {typingUsers.slice(0, 3).map((u, i) => (
+                    <img key={i} src={u.userAvatar || `https://api.dicebear.com/7.x/notionists/svg?seed=${u.userName}`} alt={u.userName} className="w-8 h-8 rounded-xl object-cover ring-2 ring-background relative z-10" />
+                  ))}
+                </div>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline gap-2 mb-0.5">
+                  <span className="font-semibold text-sm text-foreground truncate">
+                    {typingUsers.length === 1 ? typingUsers[0].userName : typingUsers.length === 2 ? `${typingUsers[0].userName} and ${typingUsers[1].userName}` : `${typingUsers.length} people`}
+                  </span>
+                </div>
+                <div className="flex items-center">
+                  <div className="px-3 py-1.5 rounded-2xl rounded-tl-sm bg-muted text-foreground flex items-center gap-2">
+                    <div className="scale-[0.35] md:scale-[0.4] origin-left -ml-3 -mr-6 flex items-center">
+                      <ThinkingOrb state="listening" size={64} />
+                    </div>
+                    <span className="text-xs text-muted-foreground italic mr-2">{typingUsers.length === 1 ? "is" : "are"} typing...</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           <div ref={messagesEndRef} className="h-1" />
         </div>
       </ScrollArea>
@@ -618,6 +647,7 @@ export function DMView() {
           onTriggerGitHub={() => setMessage(prev => prev ? `${prev} *g` : "*g")}
           onTriggerLinear={() => setActiveLinearQuery("")}
           onTriggerNotion={() => setActiveNotionQuery("")}
+          onTyping={(isTyping) => sendTypingIndicator(isTyping, true)}
         />
       </div>
       

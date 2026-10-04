@@ -19,6 +19,7 @@ interface MessageInputBubbleProps {
   onTriggerLinear?: () => void;
   onTriggerNotion?: () => void;
   isDM?: boolean;
+  onTyping?: (isTyping: boolean) => void;
 }
 
 export function MessageInputBubble({
@@ -31,6 +32,7 @@ export function MessageInputBubble({
   onTriggerLinear,
   onTriggerNotion,
   isDM = false,
+  onTyping,
 }: MessageInputBubbleProps) {
   const [message, setMessage] = useState("");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
@@ -47,6 +49,7 @@ export function MessageInputBubble({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Close menus when clicking outside
   useEffect(() => {
@@ -441,7 +444,21 @@ export function MessageInputBubble({
           ref={inputRef}
           type="text"
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
+          onChange={(e) => {
+            setMessage(e.target.value);
+            if (onTyping) {
+              if (e.target.value.trim() !== "") {
+                onTyping(true);
+                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                typingTimeoutRef.current = setTimeout(() => {
+                  onTyping(false);
+                }, 2000);
+              } else {
+                onTyping(false);
+                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+              }
+            }
+          }}
           placeholder={disabled ? "Connecting..." : placeholder}
           disabled={disabled}
           className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none min-h-[32px] px-1"
