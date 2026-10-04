@@ -380,7 +380,7 @@ export function KanbanBoard() {
           {!linearConnected ? (
             <button
               onClick={() => setShowLinearModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-all shadow-xs"
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-[#5E6AD2]/10 to-transparent hover:from-[#5E6AD2]/20 hover:to-[#5E6AD2]/5 text-[#5E6AD2] border border-[#5E6AD2]/30 hover:border-[#5E6AD2]/50 transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
             >
               <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
                 <path d="M2.84 8.7a10.87 10.87 0 0 1 12.46-5.86 1 1 0 1 1-.44 1.95 8.87 8.87 0 0 0-10.17 4.79 1 1 0 1 1-1.85-.88zm18.32 6.6a10.87 10.87 0 0 1-12.46 5.86 1 1 0 1 1 .44-1.95 8.87 8.87 0 0 0 10.17-4.79 1 1 0 1 1 1.85.88z" />
@@ -391,7 +391,7 @@ export function KanbanBoard() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setShowLinearModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-all shadow-xs"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-[#5E6AD2]/10 to-transparent hover:from-[#5E6AD2]/20 hover:to-[#5E6AD2]/5 text-[#5E6AD2] border border-[#5E6AD2]/30 hover:border-[#5E6AD2]/50 transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                 title="Open Linear Menu & Issues"
               >
                 <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -404,7 +404,7 @@ export function KanbanBoard() {
               <button
                 onClick={handleSyncLinear}
                 disabled={isLinearSyncing}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-colors disabled:opacity-50"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#5E6AD2]/10 hover:bg-[#5E6AD2]/20 text-[#5E6AD2] border border-[#5E6AD2]/30 transition-all disabled:opacity-50 hover:shadow-sm"
                 title="Bidirectional 2-way sync with Linear"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLinearSyncing ? "animate-spin text-[#5E6AD2]" : ""}`} />
@@ -428,7 +428,7 @@ export function KanbanBoard() {
           {!notionConnected ? (
             <button
               onClick={() => setShowNotionModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 text-foreground border border-border transition-all shadow-xs"
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-foreground/5 to-transparent hover:from-foreground/10 hover:to-foreground/5 text-foreground border border-border hover:border-foreground/30 transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
             >
               <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
                 <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.213.98l14.523-.84c.84-.046.933-.56.933-1.167V6.354c0-.606-.233-.933-.746-.886l-15.177.933c-.56.047-.746.374-.746.887zm13.777 1.493c.046.187 0 .374-.234.42l-.933.187v9.704c.373.187.886.28.886.56 0 .327-.373.327-.56.327l-3.36-.046c-.28 0-.467-.14-.467-.42 0-.28.327-.374.654-.42l.7-.14v-4.993l-3.92 5.553c-.14.186-.326.28-.56.28l-2.8-.14c-.28 0-.467-.14-.467-.373 0-.28.28-.374.56-.42l.84-.187V9.434l-.84-.14c-.28-.047-.467-.187-.467-.42 0-.28.327-.374.607-.374l3.173.047c.28 0 .466.14.466.373 0 .28-.28.374-.56.42l-.7.14v4.946l3.687-5.366c.186-.233.42-.327.7-.327l2.566.047c.28 0 .42.14.42.373z"/>
@@ -439,7 +439,7 @@ export function KanbanBoard() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setShowNotionModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-foreground/10 hover:bg-foreground/15 text-foreground border border-border transition-all shadow-xs"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-foreground/5 to-transparent hover:from-foreground/10 hover:to-foreground/5 text-foreground border border-border hover:border-foreground/30 transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                 title="Open Notion Menu & Docs"
               >
                 <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -452,7 +452,7 @@ export function KanbanBoard() {
               <button
                 onClick={handleSyncNotion}
                 disabled={isNotionSyncing}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-foreground/10 hover:bg-foreground/15 text-foreground border border-border transition-colors disabled:opacity-50"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-foreground/5 hover:bg-foreground/10 text-foreground border border-border transition-all disabled:opacity-50 hover:shadow-sm"
                 title="Bidirectional sync with Notion Database"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isNotionSyncing ? "animate-spin text-foreground" : ""}`} />
@@ -463,7 +463,7 @@ export function KanbanBoard() {
           {!connectedRepo ? (
             <button
               onClick={() => setShowConnectRepo(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-card hover:bg-muted text-foreground/90 border border-border/50 transition-all shadow-xs"
+              className="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-muted/50 to-transparent hover:from-muted hover:to-muted/50 text-foreground border border-border/80 hover:border-border transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
             >
               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
@@ -474,7 +474,7 @@ export function KanbanBoard() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setActiveGitHubModalRepo(connectedRepo.repoName)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-card hover:bg-muted text-foreground/90 border border-border/50 transition-all shadow-xs"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-muted/50 to-transparent hover:from-muted hover:to-muted/50 text-foreground border border-border/80 hover:border-border transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0"
                 title="Manage Connected GitHub Repository"
               >
                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current text-white shrink-0">
@@ -487,7 +487,7 @@ export function KanbanBoard() {
               <button
                 onClick={handleSyncIssues}
                 disabled={isSyncingIssues}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border border-border transition-colors"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/80 transition-all hover:shadow-sm"
                 title="Sync open GitHub issues to Kanban cards"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncingIssues ? "animate-spin" : ""}`} />
@@ -516,7 +516,7 @@ export function KanbanBoard() {
               setModalStatus("todo");
               setIsModalOpen(true);
             }} 
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-all shadow-sm"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white border border-emerald-400/50 hover:border-emerald-300 transition-all shadow-[0_2px_12px_rgba(16,185,129,0.4)] hover:shadow-[0_4px_16px_rgba(16,185,129,0.6)] hover:-translate-y-0.5 active:translate-y-0"
           >
             <Plus className="w-3.5 h-3.5" /> 
             <span>New Task</span>
@@ -651,17 +651,17 @@ export function KanbanBoard() {
             return (
               <div 
                 key={col.id} 
-                className={`flex-shrink-0 w-80 bg-muted/40 dark:bg-background/70 border rounded-2xl flex flex-col max-h-full transition-all shadow-xs ${
+                className={`flex-shrink-0 w-80 bg-card/40 backdrop-blur-md border rounded-[20px] flex flex-col max-h-full transition-all shadow-[0_4px_24px_rgba(0,0,0,0.02)] overflow-hidden ${
                   isDraggingOver 
-                    ? "border-emerald-500/80 bg-emerald-950/15 shadow-[0_0_20px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/50" 
-                    : "border-border hover:border-border/80"
+                    ? "border-emerald-500/80 bg-emerald-950/15 shadow-[0_0_24px_rgba(16,185,129,0.2)] ring-1 ring-emerald-500/50 scale-[1.01]" 
+                    : "border-border/60 hover:border-border/80"
                 }`}
                 onDragOver={(e) => handleDragOver(e, col.id)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, col.id)}
               >
                 {/* Column Header */}
-                <div className="p-4 border-b border-border flex items-center justify-between">
+                <div className="px-4 py-3.5 bg-card/60 border-b border-border/40 flex items-center justify-between backdrop-blur-sm">
                   <div className="flex items-center gap-2">
                     <ColumnIcon className={`w-4 h-4 ${col.color}`} />
                     <h3 className="font-semibold text-xs text-foreground tracking-wide uppercase">{col.title}</h3>
@@ -674,7 +674,7 @@ export function KanbanBoard() {
                       setActiveAddingColumn(activeAddingColumn === col.id ? null : col.id);
                       setNewTaskTitle("");
                     }}
-                    className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
+                    className="p-1.5 text-muted-foreground hover:text-foreground bg-muted/50 hover:bg-muted rounded-full transition-all shadow-sm"
                     title={`Add task to ${col.title}`}
                   >
                     <Plus className="w-4 h-4" />
@@ -682,7 +682,7 @@ export function KanbanBoard() {
                 </div>
 
                 {/* Column Tasks List */}
-                <div className="p-3 flex-1 overflow-y-auto space-y-2.5 min-h-[160px]">
+                <div className="p-3 flex-1 overflow-y-auto space-y-3 min-h-[160px] pb-6">
                   {/* Inline Task Form */}
                   {activeAddingColumn === col.id && (
                     <div className="bg-card border border-border rounded-xl p-3 shadow-md animate-in fade-in zoom-in-95 duration-150">
@@ -716,7 +716,7 @@ export function KanbanBoard() {
                   )}
 
                   {columnTasks.length === 0 && activeAddingColumn !== col.id && (
-                    <div className="h-28 flex flex-col items-center justify-center text-center p-4 border border-dashed border-border rounded-xl">
+                    <div className="h-28 flex flex-col items-center justify-center text-center p-4 border border-dashed border-border/60 rounded-[14px] bg-card/30">
                       <p className="text-[11px] text-muted-foreground">No tasks in {col.title.toLowerCase()}</p>
                       <button
                         onClick={() => setActiveAddingColumn(col.id)}
@@ -736,8 +736,8 @@ export function KanbanBoard() {
                         key={task.id}
                         draggable
                         onDragStart={(e) => handleDragStart(e, task.id)}
-                        className={`bg-card border border-border rounded-xl p-3.5 shadow-xs cursor-grab active:cursor-grabbing hover:border-primary/50 hover:shadow-md transition-all group relative ${
-                          draggedTaskId === task.id ? "opacity-40" : ""
+                        className={`bg-card/90 backdrop-blur-md border border-border/60 rounded-[14px] p-3.5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] cursor-grab active:cursor-grabbing hover:border-emerald-500/30 hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all duration-300 group relative ${
+                          draggedTaskId === task.id ? "opacity-40 scale-95" : ""
                         }`}
                       >
                         <div className="flex items-start gap-2">
