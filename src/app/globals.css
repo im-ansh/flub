@@ -78,45 +78,45 @@
 }
 
 
-/* ─── Ultra-clean, Premium Light Theme (Airbnb inspired) ─── */
+/* ─── Apple iOS/macOS inspired Light Theme ─── */
 :root.light,
 .light,
 [data-theme="light"] {
-  /* Airbnb crisp white canvas */
-  --background: #ffffff;
-  --foreground: #222222;
+  /* Apple off-white canvas */
+  --background: #fbfbfd;
+  --foreground: #1d1d1f;
   --card: #ffffff;
-  --card-foreground: #222222;
+  --card-foreground: #1d1d1f;
   --popover: #ffffff;
-  --popover-foreground: #222222;
+  --popover-foreground: #1d1d1f;
   
-  /* Rausch pink primary */
-  --primary: #ff385c;
+  /* Apple System Blue / Black */
+  --primary: #000000;
   --primary-foreground: #ffffff;
-  --secondary: #f7f7f7;
-  --secondary-foreground: #222222;
-  --muted: #f7f7f7;
-  --muted-foreground: #6a6a6a;
-  --accent: #f7f7f7;
-  --accent-foreground: #222222;
-  --destructive: #c13515;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #86868b;
+  --accent: #007aff;
+  --accent-foreground: #ffffff;
+  --destructive: #ff3b30;
   --destructive-foreground: #ffffff;
   
-  /* Hairline borders */
-  --border: #dddddd;
-  --input: #dddddd;
-  --ring: #222222;
-  --radius: 12px;
+  /* Extremely subtle borders for depth */
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.08);
+  --ring: #007aff;
+  --radius: 14px;
   
   /* Sidebars */
-  --sidebar: #f7f7f7;
-  --sidebar-foreground: #222222;
-  --sidebar-primary: #ff385c;
+  --sidebar: #f5f5f7;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #000000;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebebeb;
-  --sidebar-accent-foreground: #222222;
-  --sidebar-border: #dddddd;
-  --sidebar-ring: #222222;
+  --sidebar-accent: #e5e5ea;
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: rgba(0, 0, 0, 0.05);
+  --sidebar-ring: #007aff;
 }
 
 /* ─── Pastel Accent Variations ─── */

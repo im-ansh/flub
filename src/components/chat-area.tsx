@@ -238,9 +238,9 @@ export function ChatArea() {
     const el = document.getElementById(`message-${msgId}`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("bg-emerald-500/20", "ring-1", "ring-emerald-500/40");
+      el.classList.add("bg-blue-500/20", "ring-1", "ring-blue-500/40");
       setTimeout(() => {
-        el.classList.remove("bg-emerald-500/20", "ring-1", "ring-emerald-500/40");
+        el.classList.remove("bg-blue-500/20", "ring-1", "ring-blue-500/40");
       }, 1800);
     }
   };
@@ -343,7 +343,7 @@ export function ChatArea() {
           onClick={handleInvite}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
             copied
-              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              ? "bg-blue-50 text-blue-700 border border-blue-200"
               : "bg-foreground text-background hover:opacity-90"
           }`}
         >
@@ -411,7 +411,7 @@ export function ChatArea() {
                       <button
                         type="button"
                         onClick={() => scrollToMessage(msg.reply_to_id!)}
-                        className="font-semibold text-emerald-400 hover:text-emerald-300 hover:underline shrink-0 text-xs flex items-center gap-1"
+                        className="font-semibold text-blue-500 hover:text-emerald-300 hover:underline shrink-0 text-xs flex items-center gap-1"
                       >
                         @{repliedMsg?.userName || "someone"}
                       </button>
@@ -456,7 +456,7 @@ export function ChatArea() {
                             <button onClick={() => { setReactionMessageId(reactionMessageId === msg.id ? null : msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3.5 h-3.5"/></button>
                             <button onClick={() => { setActiveThreadId(msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3.5 h-3.5"/></button>
                             <button onClick={() => { setReplyingTo(msg); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3.5 h-3.5"/></button>
-                            <button onClick={() => { toggleBookmark(msg.id); setOpenMessageOptionsId(null); }} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-emerald-400" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3.5 h-3.5"/></button>
+                            <button onClick={() => { toggleBookmark(msg.id); setOpenMessageOptionsId(null); }} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-blue-500" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3.5 h-3.5"/></button>
                             {(() => {
                               const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
                               const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
@@ -592,7 +592,7 @@ export function ChatArea() {
                                       </span>
                                     </div>
                                   </div>
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-blue-500/10 text-blue-500 border border-blue-500/20">
                                     Team Push Ready
                                   </span>
                                 </div>
@@ -734,7 +734,7 @@ export function ChatArea() {
                             <div className="w-5 h-4 border-l-2 border-b-2 border-zinc-600/50 rounded-bl-[8px] -mt-2 ml-1 shrink-0" />
                             <button 
                               onClick={() => setActiveThreadId(msg.id)} 
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-accent/90 border border-border/50/70 text-xs text-foreground/90 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-accent/90 border border-border/50/70 text-xs text-foreground/90 transition-all shadow-sm group-hover/branch:border-blue-500/50 group-hover/branch:shadow-md"
                             >
                               {uniqueAvatars.length > 0 && (
                                 <div className="flex -space-x-1.5 overflow-hidden">
@@ -743,13 +743,13 @@ export function ChatArea() {
                                   ))}
                                 </div>
                               )}
-                              <span className="font-semibold text-emerald-400">
+                              <span className="font-semibold text-blue-500">
                                 {replyCount} {replyCount === 1 ? "reply" : "replies"}
                               </span>
                               <span className="text-[10px] text-muted-foreground">
                                 Last reply {formatDate(replies[replies.length - 1]?.timestamp || Date.now())}
                               </span>
-                              <span className="text-[10px] text-emerald-400/90 font-bold ml-1">View thread →</span>
+                              <span className="text-[10px] text-blue-500/90 font-bold ml-1">View thread →</span>
                             </button>
                           </div>
                         );
@@ -771,7 +771,7 @@ export function ChatArea() {
                               onClick={() => { triggerHaptic("light"); toggleReaction(activeChannel.id, msg.id, emoji); }}
                               className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
                                 userIds.includes(currentUser.id) 
-                                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" 
+                                  ? "bg-blue-500/10 border-blue-500/30 text-blue-500" 
                                   : "bg-muted/50 border-border hover:bg-muted text-muted-foreground hover:text-foreground"
                               }`}
                             >
