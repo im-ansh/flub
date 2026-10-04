@@ -569,12 +569,12 @@ export function RoomView({ onBack }: { onBack: () => void }) {
               </kbd>
             </div>
           </div>
-          <div className="shrink-0 w-10 h-10">
+          <div className="shrink-0">
             <MetalFx ref={sendButtonRef} preset="chromatic" variant="circle" innerShadow strength={0.90} reflectionTargets={[]}>
               <button
                 type="submit"
                 disabled={!message.trim()}
-                className="w-full h-full rounded-full bg-transparent text-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity shadow-md border border-border"
+                className="w-10 h-10 rounded-full bg-zinc-800 dark:bg-zinc-200 text-white dark:text-black flex items-center border-none justify-center hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity shadow-md border border-border"
               >
                 <Send className="w-4 h-4 ml-[-2px]" />
               </button>

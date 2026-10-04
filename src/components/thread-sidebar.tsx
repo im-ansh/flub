@@ -219,7 +219,7 @@ export function ThreadSidebar() {
                 <button 
                   type="submit" 
                   disabled={!replyContent.trim() || isSending}
-                  className="w-full h-full bg-transparent text-white rounded-full disabled:opacity-40 transition-all flex items-center justify-center shadow-sm border border-border"
+                  className="w-full h-full bg-zinc-800 dark:bg-zinc-200 text-white dark:text-black rounded-full border-none disabled:opacity-40 transition-all flex items-center justify-center shadow-sm border border-border"
                 >
                   {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-3.5 h-3.5 ml-[-1px]" />}
                 </button>

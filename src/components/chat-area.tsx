@@ -2,11 +2,12 @@
 import { EmojiPicker } from "@/components/emoji-picker";
 import { VoiceBeam } from 'voice-glow';
 import { MetalFx, useMetalBend } from 'metal-fx';
+import { Liquid } from 'liquid-gooey';
 import { ThinkingOrb } from "thinking-orbs";
 
 import { useAppStore } from "@/store/app-store";
 import { triggerHaptic } from "@/lib/utils";
-import { Hash, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Square, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2, ExternalLink } from "lucide-react";
+import { Plus, Hash, Layers, Send, PlusCircle, Smile, UserPlus, Check, Volume2, Mic, Square, Headphones, Image as ImageIcon, X, Reply, Bookmark, MessageSquare, Edit2, Trash2, MoreHorizontal, PanelLeftOpen, PanelLeft, GitBranch, GitPullRequest, GitCommit, Calendar, Clock, Loader2, ExternalLink } from "lucide-react";
 import { MessageInputBubble } from "@/components/chat/message-input-bubble";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -92,6 +93,7 @@ export function ChatArea() {
   const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
   const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
   const [activeNotionQuery, setActiveNotionQuery] = useState<string | null>(null);
+  const [isIntegrationsOpen, setIsIntegrationsOpen] = useState(false);
   const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
   const showNotionMenu = activeNotionQuery !== null || notionInputMatch !== null;
 
@@ -1013,66 +1015,76 @@ export function ChatArea() {
                 </button>
               </MetalFx>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (activeRepoString) {
-                  setActiveGitHubString(null);
-                } else {
-                  setMessage(prev => prev ? `${prev} *g` : "*g");
-                }
-              }}
-              className="group p-2 text-muted-foreground hover:text-white rounded-lg transition-colors hover:bg-muted mb-0.5"
-              title="Access GitHub Repository (*g)"
-            >
-              <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-4 h-4 opacity-70 group-hover:opacity-100 transition-opacity dark:invert" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (showLinearMenu) {
-                  setActiveLinearQuery(null);
-                } else {
-                  setMessage(prev => prev ? `${prev} *l` : "*l");
-                }
-              }}
-              className="group p-2 text-muted-foreground hover:text-[#5E6AD2] rounded-lg transition-colors hover:bg-muted mb-0.5"
-              title="Access Linear Issues (*l)"
-            >
-              <img src="https://upload.wikimedia.org/wikipedia/commons/a/ab/Linear_app_logo.png" alt="Linear" className="w-4 h-4 opacity-70 group-hover:opacity-100 transition-opacity" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (showNotionMenu) {
-                  setActiveNotionQuery(null);
-                } else {
-                  setMessage(prev => prev ? `${prev} *n` : "*n");
-                }
-              }}
-              className="group p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5"
-              title="Access Notion Pages (*n)"
-            >
-              <img src="https://upload.wikimedia.org/wikipedia/commons/4/45/Notion_app_logo.png" alt="Notion" className="w-4 h-4 opacity-70 group-hover:opacity-100 transition-opacity" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (showCalendarPreview) {
-                  setMessage(prev => prev.replace(/\*gm/gi, "").trim());
-                } else {
-                  setMessage(prev => prev ? `${prev} *gm` : "*gm");
-                }
-              }}
-              className={`p-2 rounded-lg transition-colors mb-0.5 ${
-                showCalendarPreview 
-                  ? "text-emerald-500 bg-emerald-500/10" 
-                  : "text-muted-foreground hover:text-emerald-500 hover:bg-muted"
-              }`}
-              title="Share Calendar Events (*gm)"
-            >
-              <Calendar className="w-4 h-4" />
-            </button>
+            <div className="relative z-50 flex items-center justify-center w-10 h-10 mb-0.5">
+              <Liquid fill="var(--muted)">
+                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? -5 : 0} y={isIntegrationsOpen ? -60 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={10}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeRepoString) setActiveGitHubString(null);
+                      else setMessage(prev => prev ? `${prev} *g` : "*g");
+                      setIsIntegrationsOpen(false);
+                    }}
+                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    title="GitHub (*g)"
+                  >
+                    <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-4 h-4 opacity-70 transition-opacity dark:invert" />
+                  </button>
+                </Liquid.Item>
+                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? 45 : 0} y={isIntegrationsOpen ? -45 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={20}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showLinearMenu) setActiveLinearQuery(null);
+                      else setMessage(prev => prev ? `${prev} *l` : "*l");
+                      setIsIntegrationsOpen(false);
+                    }}
+                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    title="Linear (*l)"
+                  >
+                    <Layers className="w-4 h-4 opacity-70 transition-opacity" />
+                  </button>
+                </Liquid.Item>
+                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? 65 : 0} y={isIntegrationsOpen ? 5 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={30}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showNotionMenu) setActiveNotionQuery(null);
+                      else setMessage(prev => prev ? `${prev} *n` : "*n");
+                      setIsIntegrationsOpen(false);
+                    }}
+                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    title="Notion (*n)"
+                  >
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/4/45/Notion_app_logo.png" alt="Notion" className="w-4 h-4 opacity-70 transition-opacity" />
+                  </button>
+                </Liquid.Item>
+                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? 45 : 0} y={isIntegrationsOpen ? 55 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={40}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showCalendarPreview) setMessage(prev => prev.replace(/\*gm/gi, "").trim());
+                      else setMessage(prev => prev ? `${prev} *gm` : "*gm");
+                      setIsIntegrationsOpen(false);
+                    }}
+                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border text-emerald-500 ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    title="Calendar (*gm)"
+                  >
+                    <Calendar className="w-4 h-4" />
+                  </button>
+                </Liquid.Item>
+                <Liquid.Item className="absolute top-0 left-0 w-10 h-10">
+                  <button
+                    type="button"
+                    onClick={() => setIsIntegrationsOpen(!isIntegrationsOpen)}
+                    className="absolute top-0 left-0 w-10 h-10 rounded-full bg-foreground text-background flex items-center justify-center hover:opacity-90 transition-all shadow-md z-20"
+                    title="Apps"
+                  >
+                    <Plus className={`w-5 h-5 transition-transform duration-300 ${isIntegrationsOpen ? 'rotate-45' : 'rotate-0'}`} />
+                  </button>
+                </Liquid.Item>
+              </Liquid>
+            </div>
 
             <input
               id="chat-message-input"
@@ -1124,7 +1136,7 @@ export function ChatArea() {
                   type="submit"
                   aria-label="Send"
                   disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
-                  className="w-10 h-10 rounded-full bg-transparent text-foreground flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
+                  className="w-10 h-10 rounded-full bg-zinc-800 dark:bg-zinc-200 text-white dark:text-black flex items-center border-none justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
                 >
                   <Send className="w-4 h-4 ml-[-2px]" />
                 </button>

@@ -513,12 +513,12 @@ export function MessageInputBubble({
           </button>
 
           {/* Send Button */}
-          <div className="shrink-0 w-7 h-7">
+          <div className="shrink-0">
             <MetalFx ref={sendButtonRef} preset="chromatic" variant="circle" innerShadow strength={0.90} reflectionTargets={[]}>
               <button
                 type="submit"
                 disabled={(!message.trim() && pendingFiles.length === 0) || disabled}
-                className="w-full h-full rounded-full bg-transparent text-primary-foreground flex items-center justify-center hover:opacity-90 disabled:opacity-20 disabled:cursor-not-allowed transition-all shadow-xs"
+                className="w-8 h-8 rounded-full bg-zinc-800 dark:bg-zinc-200 text-white dark:text-black flex items-center border-none justify-center hover:opacity-90 disabled:opacity-20 disabled:cursor-not-allowed transition-all shadow-xs border border-border"
                 title="Send Message"
               >
                 <Send className="w-3.5 h-3.5 ml-[-1px]" />
