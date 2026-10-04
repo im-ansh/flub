@@ -1,6 +1,7 @@
 "use client";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { VoiceBeam } from 'voice-glow';
+import { MetalFx, useMetalBend } from 'metal-fx';
 import { ThinkingOrb } from "thinking-orbs";
 
 import { useAppStore } from "@/store/app-store";
@@ -106,6 +107,8 @@ export function ChatArea() {
   const [uploading, setUploading] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const sendButtonRef = useRef<any>(null);
+  useMetalBend(sendButtonRef);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -1103,13 +1106,18 @@ export function ChatArea() {
             >
               <Mic className="w-5 h-5" />
             </button>
-            <button
-              type="submit"
-              disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
-              className={`p-2 rounded-lg bg-foreground text-background disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity mb-0.5 ${!message.trim() && pendingFiles.length === 0 ? "hidden" : "block"}`}
-            >
-              <Send className="w-4 h-4" />
-            </button>
+            <div className={(!message.trim() && pendingFiles.length === 0) ? "hidden" : "block mb-0.5"}>
+              <MetalFx ref={sendButtonRef} preset="chromatic" variant="circle" innerShadow strength={0.90} reflectionTargets={[]}>
+                <button
+                  type="submit"
+                  aria-label="Send"
+                  disabled={(!message.trim() && pendingFiles.length === 0) || uploading}
+                  className="w-10 h-10 rounded-full bg-foreground text-background flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 transition-opacity"
+                >
+                  <Send className="w-4 h-4 ml-[-2px]" />
+                </button>
+              </MetalFx>
+            </div>
           </form>
           )}
         </div>
