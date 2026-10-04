@@ -2,7 +2,8 @@
 
 import React from "react";
 import { useAppStore } from "@/store/app-store";
-import { Hash, MessageSquare, ListTodo, BookOpen, Compass, Menu } from "lucide-react";
+import { Hash, MessageSquare, ListTodo, Compass, Plus, X } from "lucide-react";
+import { triggerHaptic } from "@/lib/utils";
 
 export function MobileBottomBar() {
   const { 
@@ -17,96 +18,100 @@ export function MobileBottomBar() {
   const isDMs = !activeServerId && activeView === "dm";
   const isDiscover = !activeServerId && activeView === "discover";
   const isKanban = activeView === "projects";
-  const isCourses = activeView === "courses";
   const isChat = activeServerId && activeView === "chat";
 
+  const navItems = [
+    {
+      id: "chat",
+      icon: Hash,
+      label: "Chat",
+      active: !!isChat,
+      action: () => {
+        if (activeServerId) {
+          setActiveView("chat");
+        } else {
+          setMobileNavOpen(!isMobileNavOpen);
+        }
+      }
+    },
+    {
+      id: "dm",
+      icon: MessageSquare,
+      label: "DMs",
+      active: isDMs,
+      action: () => {
+        setActiveServer(null);
+        setActiveView("dm");
+      }
+    },
+    {
+      id: "discover",
+      icon: Compass,
+      label: "Explore",
+      active: isDiscover,
+      action: () => {
+        setActiveServer(null);
+        setActiveView("discover");
+      }
+    },
+    {
+      id: "projects",
+      icon: ListTodo,
+      label: "Tasks",
+      active: isKanban,
+      action: () => setActiveView("projects")
+    },
+  ];
+
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[68px] bg-background/95 backdrop-blur-md border-t border-border/40 shadow-[0_-4px_24px_rgba(0,0,0,0.04)] flex items-center justify-around px-2 pb-safe select-none">
-      {/* Channels / Menu Button */}
-      <button
-        onClick={() => setMobileNavOpen(!isMobileNavOpen)}
-        className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isMobileNavOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"
-        }`}
-      >
-        <div className="w-5 h-5 flex items-center justify-center">
-          <Menu className="w-4 h-4" />
-        </div>
-        <span className="text-[10px] font-medium leading-none">Servers</span>
-      </button>
+    <>
+      {/* Pill-shaped floating bottom bar */}
+      <nav className="md:hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 select-none">
+        <div className="flex items-center gap-1 bg-card/95 backdrop-blur-xl border border-border/60 rounded-full px-2 py-1.5 shadow-[0_8px_40px_rgba(0,0,0,0.15),0_2px_8px_rgba(0,0,0,0.1)]">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  triggerHaptic("light");
+                  item.action();
+                }}
+                className={`relative flex items-center gap-1.5 px-3.5 py-2.5 rounded-full transition-all duration-300 ${
+                  item.active
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground hover:text-foreground active:scale-95"
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px]" />
+                {item.active && (
+                  <span className="text-[11px] font-semibold leading-none">
+                    {item.label}
+                  </span>
+                )}
+              </button>
+            );
+          })}
 
-      {/* DMs Button */}
-      <button
-        onClick={() => {
-          setActiveServer(null);
-          setActiveView("dm");
-        }}
-        className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isDMs ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
-        }`}
-      >
-        <div className="w-5 h-5 flex items-center justify-center">
-          <MessageSquare className="w-4 h-4" />
-        </div>
-        <span className="text-[10px] font-medium leading-none">DMs</span>
-      </button>
+          {/* Divider */}
+          <div className="w-px h-6 bg-border/60 mx-0.5" />
 
-      {/* Chat / Channels Button (if on server) */}
-      {activeServerId && (
-        <button
-          onClick={() => setActiveView("chat")}
-          className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-            isChat ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <div className="w-5 h-5 flex items-center justify-center">
-            <Hash className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] font-medium leading-none">Chat</span>
-        </button>
-      )}
-
-      {/* Kanban / Projects Button */}
-      <button
-        onClick={() => setActiveView("projects")}
-        className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isKanban ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
-        }`}
-      >
-        <div className="w-5 h-5 flex items-center justify-center">
-          <ListTodo className="w-4 h-4" />
+          {/* Servers / Menu toggle */}
+          <button
+            onClick={() => {
+              triggerHaptic("medium");
+              setMobileNavOpen(!isMobileNavOpen);
+            }}
+            className={`flex items-center justify-center w-9 h-9 rounded-full transition-all duration-300 active:scale-90 ${
+              isMobileNavOpen 
+                ? "bg-emerald-500 text-white shadow-sm shadow-emerald-500/30"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            }`}
+          >
+            {isMobileNavOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          </button>
         </div>
-        <span className="text-[10px] font-medium leading-none">Kanban</span>
-      </button>
-
-      {/* Courses Button */}
-      <button
-        onClick={() => setActiveView("courses")}
-        className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isCourses ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
-        }`}
-      >
-        <div className="w-5 h-5 flex items-center justify-center">
-          <BookOpen className="w-4 h-4" />
-        </div>
-        <span className="text-[10px] font-medium leading-none">Courses</span>
-      </button>
-
-      {/* Discover Button */}
-      <button
-        onClick={() => {
-          setActiveServer(null);
-          setActiveView("discover");
-        }}
-        className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isDiscover ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
-        }`}
-      >
-        <div className="w-5 h-5 flex items-center justify-center">
-          <Compass className="w-4 h-4" />
-        </div>
-        <span className="text-[10px] font-medium leading-none">Discover</span>
-      </button>
-    </nav>
+      </nav>
+    </>
   );
 }

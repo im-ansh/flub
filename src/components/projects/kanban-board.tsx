@@ -277,48 +277,91 @@ export function KanbanBoard() {
   };
 
   return (
-    <div className="flex flex-col flex-1 bg-background h-full min-w-0 select-none">
+    <div className="flex flex-col flex-1 bg-background h-full min-w-0 select-none pb-20 md:pb-0">
       {/* Top Header */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-6 shrink-0 bg-card/60 backdrop-blur z-10">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
-            <ListTodo className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-bold text-sm text-foreground tracking-tight">Project Tracker</h2>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Kanban
-              </span>
+      <div className="border-b border-border shrink-0 bg-card/60 backdrop-blur z-10">
+        {/* Desktop row */}
+        <div className="hidden md:flex h-14 items-center justify-between px-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
+              <ListTodo className="w-4 h-4" />
             </div>
-            <p className="text-[11px] text-muted-foreground">Manage issues, sprints, and task progress.</p>
-          </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-bold text-sm text-foreground tracking-tight">Project Tracker</h2>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  Kanban
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Manage issues, sprints, and task progress.</p>
+            </div>
 
-          {/* Board Selector */}
-          <div className="ml-4 flex items-center gap-2">
-            <div className="relative">
-              <select
-                value={selectedBoardId}
-                onChange={(e) => {
-                  const newId = e.target.value;
-                  setSelectedBoardId(newId);
-                  if (servers.some(s => s.id === newId)) {
-                    setActiveServer(newId);
-                  }
-                }}
-                className="appearance-none bg-card border border-border rounded-lg px-3 py-1.5 pr-8 text-xs font-medium text-foreground/90 focus:outline-none focus:border-border/50 cursor-pointer"
-              >
-                {servers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-                <option value={currentUser?.id || "personal"}>Personal Workspace</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            {/* Board Selector */}
+            <div className="ml-4 flex items-center gap-2">
+              <div className="relative">
+                <select
+                  value={selectedBoardId}
+                  onChange={(e) => {
+                    const newId = e.target.value;
+                    setSelectedBoardId(newId);
+                    if (servers.some(s => s.id === newId)) {
+                      setActiveServer(newId);
+                    }
+                  }}
+                  className="appearance-none bg-card border border-border rounded-lg px-3 py-1.5 pr-8 text-xs font-medium text-foreground/90 focus:outline-none focus:border-border/50 cursor-pointer"
+                >
+                  {servers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                  <option value={currentUser?.id || "personal"}>Personal Workspace</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
         </div>
+        
+        {/* Mobile row */}
+        <div className="flex md:hidden flex-col gap-2 px-4 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-xl bg-card border border-border flex items-center justify-center text-emerald-400 shrink-0 shadow-inner">
+                <ListTodo className="w-3.5 h-3.5" />
+              </div>
+              <div>
+                <h2 className="font-bold text-sm text-foreground tracking-tight leading-none">Project Tracker</h2>
+              </div>
+            </div>
+            
+            {/* Board Selector Mobile */}
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <select
+                  value={selectedBoardId}
+                  onChange={(e) => {
+                    const newId = e.target.value;
+                    setSelectedBoardId(newId);
+                    if (servers.some(s => s.id === newId)) {
+                      setActiveServer(newId);
+                    }
+                  }}
+                  className="appearance-none bg-card border border-border rounded-lg px-3 py-1.5 pr-8 text-[11px] font-medium text-foreground/90 focus:outline-none focus:border-border/50 cursor-pointer max-w-[120px] truncate"
+                >
+                  {servers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                  <option value={currentUser?.id || "personal"}>Personal Workspace</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+
 
         {/* Header Right Actions */}
         <div className="flex items-center gap-2">

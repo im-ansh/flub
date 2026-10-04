@@ -975,7 +975,7 @@ export function ChatArea() {
 
       {/* Input */}
       {!isVoice && (
-        <div className="p-3 md:p-4 md:px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-4 md:pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="p-3 md:p-4 md:px-6 shrink-0 relative bg-gradient-to-t from-background via-background to-transparent pt-4 md:pt-6 pb-[max(4.5rem,env(safe-area-inset-bottom))] md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
 
           {replyingTo && (
             <div className="absolute -top-6 left-6 right-6 h-10 bg-card border border-border border-b-0 rounded-t-xl flex items-center justify-between px-4 shadow-sm z-0 translate-y-3">

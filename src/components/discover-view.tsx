@@ -117,73 +117,132 @@ export function DiscoverView() {
     <div className="flex-1 bg-background flex flex-col min-w-0 h-full overflow-hidden select-none">
       
       {/* Top Header Bar */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-6 shrink-0 bg-card/60 backdrop-blur z-10">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 font-bold text-sm text-foreground">
-            <Compass className="w-5 h-5 text-emerald-500" />
-            <span>Marketplace & Discovery</span>
+      <div className="border-b border-border shrink-0 bg-card/60 backdrop-blur z-10">
+        {/* Desktop row */}
+        <div className="hidden md:flex h-14 items-center justify-between px-6">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+              <Compass className="w-5 h-5 text-emerald-500" />
+              <span>Marketplace & Discovery</span>
+            </div>
+            <div className="flex items-center bg-muted/60 p-0.5 rounded-xl border border-border/80 ml-2">
+              <button
+                onClick={() => setActiveTab("flubs")}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                  activeTab === "flubs"
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Explore Flubs ({discoverServers.length})</span>
+              </button>
+              <button
+                onClick={() => setActiveTab("people")}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                  activeTab === "people"
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>People & Friends</span>
+                {followRequests && followRequests.length > 0 && (
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                )}
+              </button>
+            </div>
           </div>
-
-          {/* Primary View Toggle Tabs */}
-          <div className="flex items-center bg-muted/60 p-0.5 rounded-xl border border-border/80 ml-2">
-            <button
-              onClick={() => setActiveTab("flubs")}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                activeTab === "flubs"
-                  ? "bg-foreground text-background shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Explore Flubs ({discoverServers.length})</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("people")}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                activeTab === "people"
-                  ? "bg-foreground text-background shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>People & Friends</span>
-              {followRequests && followRequests.length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              )}
-            </button>
+          <div className="flex items-center gap-2">
+            {activeTab === "flubs" ? (
+              <>
+                <button
+                  onClick={() => setJoinInviteModalOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-semibold text-foreground transition-colors"
+                >
+                  <Link2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Join with Invite</span>
+                </button>
+                <button
+                  onClick={() => setCreateServerModalOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition-all shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Create Flub</span>
+                </button>
+              </>
+            ) : (
+              followRequests && followRequests.length > 0 && (
+                <button 
+                  onClick={() => setShowRequests(!showRequests)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{followRequests.length} Pending</span>
+                </button>
+              )
+            )}
           </div>
         </div>
 
-        {/* Action Buttons on Right */}
-        <div className="flex items-center gap-2">
-          {activeTab === "flubs" ? (
-            <>
+        {/* Mobile row */}
+        <div className="flex md:hidden flex-col gap-2 px-4 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center bg-muted/60 p-0.5 rounded-xl border border-border/80 flex-1 max-w-[250px]">
               <button
-                onClick={() => setJoinInviteModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-semibold text-foreground transition-colors"
+                onClick={() => setActiveTab("flubs")}
+                className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center ${
+                  activeTab === "flubs"
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground"
+                }`}
               >
-                <Link2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Join with Invite</span>
+                Flubs ({discoverServers.length})
               </button>
               <button
-                onClick={() => setCreateServerModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition-all shadow-sm"
+                onClick={() => setActiveTab("people")}
+                className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-center relative ${
+                  activeTab === "people"
+                    ? "bg-foreground text-background shadow-sm"
+                    : "text-muted-foreground"
+                }`}
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create Flub</span>
+                People
+                {followRequests && followRequests.length > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                )}
               </button>
-            </>
-          ) : (
-            followRequests && followRequests.length > 0 && (
-              <button 
-                onClick={() => setShowRequests(!showRequests)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity"
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>{followRequests.length} Pending Request{followRequests.length !== 1 ? 's' : ''}</span>
-              </button>
-            )
-          )}
+            </div>
+            <div className="flex items-center gap-1.5 ml-2">
+              {activeTab === "flubs" && (
+                <>
+                  <button
+                    onClick={() => setJoinInviteModalOpen(true)}
+                    className="p-2 rounded-xl border border-border hover:bg-muted transition-colors"
+                    title="Join with Invite"
+                  >
+                    <Link2 className="w-4 h-4 text-emerald-500" />
+                  </button>
+                  <button
+                    onClick={() => setCreateServerModalOpen(true)}
+                    className="p-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white transition-all shadow-sm"
+                    title="Create Flub"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+              {activeTab === "people" && followRequests && followRequests.length > 0 && (
+                <button 
+                  onClick={() => setShowRequests(!showRequests)}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-foreground text-background text-xs font-bold hover:opacity-90 transition-opacity"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{followRequests.length}</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -194,10 +253,10 @@ export function DiscoverView() {
         {/* TAB 1: FLUBS MARKETPLACE                                */}
         {/* ======================================================== */}
         {activeTab === "flubs" && (
-          <div className="max-w-6xl mx-auto p-6 md:p-8 space-y-8">
+          <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8 pb-24 md:pb-8">
             
             {/* Hero Section */}
-            <div className="relative rounded-2xl overflow-hidden border border-border bg-card p-8 md:p-10 shadow-sm">
+            <div className="relative rounded-2xl overflow-hidden border border-border bg-card p-5 md:p-10 shadow-sm">
               
               <div className="relative z-10 max-w-2xl space-y-4">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-xs font-bold uppercase tracking-wider">
@@ -274,7 +333,7 @@ export function DiscoverView() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-5">
                   {filteredFlubs.map((flub) => {
                     const isJoined = servers.some((s) => s.id === flub.id);
                     const isJoining = joiningId === flub.id;
