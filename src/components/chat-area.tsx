@@ -1015,9 +1015,10 @@ export function ChatArea() {
                 </button>
               </MetalFx>
             </div>
-            <div className="relative z-50 flex items-center justify-center w-10 h-10 mb-0.5">
+            <div className="relative z-50 flex items-center justify-center w-9 h-9 mb-0.5">
+              <div className="absolute inset-0">
               <Liquid fill="var(--muted)">
-                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? -5 : 0} y={isIntegrationsOpen ? -60 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={10}>
+                <Liquid.Item className="absolute top-0 left-0 w-9 h-9" x={0} y={isIntegrationsOpen ? -180 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={40}>
                   <button
                     type="button"
                     onClick={() => {
@@ -1025,13 +1026,13 @@ export function ChatArea() {
                       else setMessage(prev => prev ? `${prev} *g` : "*g");
                       setIsIntegrationsOpen(false);
                     }}
-                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    className={`absolute top-0 left-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                     title="GitHub (*g)"
                   >
-                    <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-4 h-4 opacity-70 transition-opacity dark:invert" />
+                    <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-3.5 h-3.5 opacity-70 transition-opacity dark:invert" />
                   </button>
                 </Liquid.Item>
-                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? 45 : 0} y={isIntegrationsOpen ? -45 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={20}>
+                <Liquid.Item className="absolute top-0 left-0 w-9 h-9" x={0} y={isIntegrationsOpen ? -135 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={30}>
                   <button
                     type="button"
                     onClick={() => {
@@ -1039,13 +1040,13 @@ export function ChatArea() {
                       else setMessage(prev => prev ? `${prev} *l` : "*l");
                       setIsIntegrationsOpen(false);
                     }}
-                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    className={`absolute top-0 left-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                     title="Linear (*l)"
                   >
-                    <Layers className="w-4 h-4 opacity-70 transition-opacity" />
+                    <Layers className="w-3.5 h-3.5 opacity-70 transition-opacity" />
                   </button>
                 </Liquid.Item>
-                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? 65 : 0} y={isIntegrationsOpen ? 5 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={30}>
+                <Liquid.Item className="absolute top-0 left-0 w-9 h-9" x={0} y={isIntegrationsOpen ? -90 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={20}>
                   <button
                     type="button"
                     onClick={() => {
@@ -1053,13 +1054,13 @@ export function ChatArea() {
                       else setMessage(prev => prev ? `${prev} *n` : "*n");
                       setIsIntegrationsOpen(false);
                     }}
-                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    className={`absolute top-0 left-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                     title="Notion (*n)"
                   >
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/4/45/Notion_app_logo.png" alt="Notion" className="w-4 h-4 opacity-70 transition-opacity" />
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/4/45/Notion_app_logo.png" alt="Notion" className="w-3.5 h-3.5 opacity-70 transition-opacity" />
                   </button>
                 </Liquid.Item>
-                <Liquid.Item className="absolute top-0 left-0 w-10 h-10" x={isIntegrationsOpen ? 45 : 0} y={isIntegrationsOpen ? 55 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={40}>
+                <Liquid.Item className="absolute top-0 left-0 w-9 h-9" x={0} y={isIntegrationsOpen ? -45 : 0} transition={{ duration: 550, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }} delay={10}>
                   <button
                     type="button"
                     onClick={() => {
@@ -1067,23 +1068,24 @@ export function ChatArea() {
                       else setMessage(prev => prev ? `${prev} *gm` : "*gm");
                       setIsIntegrationsOpen(false);
                     }}
-                    className={`absolute top-0 left-0 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border text-emerald-500 ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    className={`absolute top-0 left-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border text-emerald-500 ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                     title="Calendar (*gm)"
                   >
-                    <Calendar className="w-4 h-4" />
+                    <Calendar className="w-3.5 h-3.5" />
                   </button>
                 </Liquid.Item>
-                <Liquid.Item className="absolute top-0 left-0 w-10 h-10">
+                <Liquid.Item className="absolute top-0 left-0 w-9 h-9">
                   <button
                     type="button"
                     onClick={() => setIsIntegrationsOpen(!isIntegrationsOpen)}
-                    className="absolute top-0 left-0 w-10 h-10 rounded-full bg-foreground text-background flex items-center justify-center hover:opacity-90 transition-all shadow-md z-20"
+                    className="absolute top-0 left-0 w-9 h-9 rounded-full bg-foreground text-background flex items-center justify-center hover:opacity-90 transition-all shadow-md z-20"
                     title="Apps"
                   >
-                    <Plus className={`w-5 h-5 transition-transform duration-300 ${isIntegrationsOpen ? 'rotate-45' : 'rotate-0'}`} />
+                    <Plus className={`w-4 h-4 transition-transform duration-300 ${isIntegrationsOpen ? 'rotate-45' : 'rotate-0'}`} />
                   </button>
                 </Liquid.Item>
               </Liquid>
+              </div>
             </div>
 
             <input
