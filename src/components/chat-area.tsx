@@ -311,7 +311,7 @@ export function ChatArea() {
   return (
     <div className="flex flex-col flex-1 bg-background h-full min-w-0">
       {/* Header */}
-      <div className="h-14 border-b border-border flex items-center justify-between px-4 md:px-5 shrink-0 z-10">
+      <div className="h-16 border-b border-border/40 bg-background/95 backdrop-blur-sm flex items-center justify-between px-6 shrink-0 z-10 sticky top-0">
         <div className="flex items-center gap-2 min-w-0">
           {isSidebarCollapsed && (
             <button
@@ -393,7 +393,7 @@ export function ChatArea() {
                 <div
                   key={msg.id}
                   id={`message-${msg.id}`}
-                  className={`flex flex-col group px-4 py-1 md:py-1.5 transition-all duration-200 rounded-md hover:bg-muted/40 ${
+                  className={`flex flex-col group px-6 py-2 transition-all duration-200 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] ${
                     msg.reply_to_id ? "mt-4" : (isConsecutive ? "mt-[2px]" : "mt-4")
                   }`}
                 >
@@ -996,7 +996,7 @@ export function ChatArea() {
           ) : (
           <form
             onSubmit={handleSend}
-            className={`relative z-10 flex items-end gap-2 md:gap-3 bg-card border border-border/60 px-2 md:px-3 py-1.5 md:py-2 shadow-sm focus-within:shadow-md focus-within:border-foreground/20 transition-all ${replyingTo ? 'rounded-b-2xl rounded-t-none' : 'rounded-2xl'}`}
+            className={`relative z-10 flex items-end gap-2 md:gap-3 bg-white dark:bg-card border border-border px-3 md:px-4 py-2 md:py-3 shadow-[0_2px_12px_rgba(0,0,0,0.04)] focus-within:shadow-[0_4px_24px_rgba(0,0,0,0.08)] focus-within:border-foreground/30 transition-all ${replyingTo ? 'rounded-b-[24px] rounded-t-none' : 'rounded-[24px]'}`}
           >
             <input ref={fileInputRef} type="file" accept="image/*,.gif" multiple className="hidden" onChange={handleFileSelect} />
             <button type="button" onClick={() => fileInputRef.current?.click()} className="group p-2 text-muted-foreground hover:text-foreground rounded-lg transition-colors hover:bg-muted mb-0.5" title="Upload Image">

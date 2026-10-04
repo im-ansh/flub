@@ -32,7 +32,7 @@ export function AppSidebar() {
       <div className="relative">
         <button
           onClick={() => setServerDropdownOpen(!serverDropdownOpen)}
-          className="h-10 border-b border-sidebar-border flex items-center px-3 shadow-sm cursor-pointer hover:bg-sidebar-accent/50 transition-colors w-full"
+          className="h-16 border-b border-sidebar-border/40 flex items-center px-4 cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors w-full"
         >
           <h2 className="font-bold truncate text-sidebar-foreground flex-1 text-left text-[14px]">{activeServer.name}</h2>
           <ChevronDown className={cn("h-4 w-4 text-sidebar-foreground/60 transition-transform", serverDropdownOpen && "rotate-180")} />
@@ -86,7 +86,7 @@ export function AppSidebar() {
             <div key={category.id}>
               <div
                 onClick={() => toggleCategory(category.id)}
-                className="group flex items-center text-[11px] font-bold uppercase text-sidebar-foreground/50 hover:text-sidebar-foreground/80 cursor-pointer px-0.5 mb-0.5 w-full tracking-wide"
+                className="group flex items-center text-[11px] font-bold uppercase text-sidebar-foreground/40 hover:text-sidebar-foreground/70 cursor-pointer px-1 py-1 mt-2 mb-1 w-full tracking-wider"
               >
                 {category.collapsed
                   ? <ChevronRight className="h-3 w-3 mr-0.5 shrink-0" />
@@ -113,9 +113,9 @@ export function AppSidebar() {
                       key={channel.id}
                       onClick={() => channel.type === "text" && setActiveChannel(channel.id)}
                       className={cn(
-                        "w-full flex items-center px-2 py-1 rounded cursor-pointer group transition-colors text-left",
+                        "w-full flex items-center px-3 py-1.5 rounded-lg cursor-pointer group transition-colors text-left",
                         activeChannelId === channel.id
-                          ? "bg-sidebar-accent/80 text-sidebar-foreground"
+                          ? "bg-black/[0.04] dark:bg-white/[0.04] text-sidebar-foreground font-semibold"
                           : "hover:bg-sidebar-accent/40 text-sidebar-foreground/60 hover:text-sidebar-foreground/90"
                       )}
                     >
@@ -150,7 +150,7 @@ export function AppSidebar() {
       </div>
 
       {/* User Panel */}
-      <div className="h-12 bg-popover/80 flex items-center px-2 shrink-0 border-t border-sidebar-border">
+      <div className="h-16 bg-sidebar/80 flex items-center px-3 shrink-0 border-t border-sidebar-border/40">
         <div className="flex items-center flex-1 hover:bg-sidebar-accent/50 px-1 py-1 rounded cursor-pointer min-w-0">
           <div className="relative shrink-0">
             <Avatar className="h-7 w-7">

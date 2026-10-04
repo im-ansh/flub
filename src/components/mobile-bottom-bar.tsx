@@ -21,12 +21,12 @@ export function MobileBottomBar() {
   const isChat = activeServerId && activeView === "chat";
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-card/90 backdrop-blur-lg border-t border-border flex items-center justify-around px-2 select-none safe-bottom">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[68px] bg-background/95 backdrop-blur-md border-t border-border/40 shadow-[0_-4px_24px_rgba(0,0,0,0.04)] flex items-center justify-around px-2 pb-safe select-none">
       {/* Channels / Menu Button */}
       <button
         onClick={() => setMobileNavOpen(!isMobileNavOpen)}
         className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isMobileNavOpen ? "text-emerald-400" : "text-muted-foreground hover:text-foreground"
+          isMobileNavOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"
         }`}
       >
         <div className="w-5 h-5 flex items-center justify-center">
@@ -42,7 +42,7 @@ export function MobileBottomBar() {
           setActiveView("dm");
         }}
         className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isDMs ? "text-emerald-400 font-semibold" : "text-muted-foreground hover:text-foreground"
+          isDMs ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
         }`}
       >
         <div className="w-5 h-5 flex items-center justify-center">
@@ -56,7 +56,7 @@ export function MobileBottomBar() {
         <button
           onClick={() => setActiveView("chat")}
           className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-            isChat ? "text-emerald-400 font-semibold" : "text-muted-foreground hover:text-foreground"
+            isChat ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           <div className="w-5 h-5 flex items-center justify-center">
@@ -70,7 +70,7 @@ export function MobileBottomBar() {
       <button
         onClick={() => setActiveView("projects")}
         className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isKanban ? "text-emerald-400 font-semibold" : "text-muted-foreground hover:text-foreground"
+          isKanban ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
         }`}
       >
         <div className="w-5 h-5 flex items-center justify-center">
@@ -83,7 +83,7 @@ export function MobileBottomBar() {
       <button
         onClick={() => setActiveView("courses")}
         className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isCourses ? "text-emerald-400 font-semibold" : "text-muted-foreground hover:text-foreground"
+          isCourses ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
         }`}
       >
         <div className="w-5 h-5 flex items-center justify-center">
@@ -99,7 +99,7 @@ export function MobileBottomBar() {
           setActiveView("discover");
         }}
         className={`flex flex-col items-center justify-center gap-1 flex-1 py-1 transition-colors ${
-          isDiscover ? "text-emerald-400 font-semibold" : "text-muted-foreground hover:text-foreground"
+          isDiscover ? "text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
         }`}
       >
         <div className="w-5 h-5 flex items-center justify-center">
