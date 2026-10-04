@@ -197,7 +197,7 @@ export function DiscoverView() {
           <div className="max-w-6xl mx-auto p-6 md:p-8 space-y-8">
             
             {/* Hero Section */}
-            <div className="relative rounded-2xl overflow-hidden border border-border bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 p-8 md:p-10 shadow-xl">
+            <div className="relative rounded-2xl overflow-hidden border border-border bg-gradient-to-br from-white to-zinc-50 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-900 p-8 md:p-10 shadow-[0_4px_24px_rgba(0,0,0,0.04)] dark:shadow-xl">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.12),transparent_50%)] pointer-events-none" />
               <div className="relative z-10 max-w-2xl space-y-4">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold uppercase tracking-wider">
@@ -286,11 +286,11 @@ export function DiscoverView() {
                         className="rounded-2xl border border-border bg-card/90 hover:border-border/50/80 transition-all flex flex-col overflow-hidden shadow-sm hover:shadow-lg group"
                       >
                         {/* Flub Banner */}
-                        <div className="h-28 bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 relative border-b border-border/60">
+                        <div className="h-28 bg-gradient-to-r from-zinc-100 to-zinc-200 dark:from-zinc-900 dark:via-zinc-800 dark:to-zinc-900 relative border-b border-border/60">
                           {flub.banner ? (
                             <img src={flub.banner} alt="" className="w-full h-full object-cover" />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center opacity-30 text-4xl font-black text-white/20 select-none">
+                            <div className="w-full h-full flex items-center justify-center text-4xl font-black text-foreground/10 select-none">
                               {flub.name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -434,6 +434,26 @@ export function DiscoverView() {
                 </div>
               </div>
             )}
+
+            {/* People Search */}
+            <div className="relative flex-1 max-w-md mb-6">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search people by name or institution..."
+                className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground shadow-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground"
+              />
+              {searchQuery && (
+                <button 
+                  onClick={() => setSearchQuery("")} 
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
             {/* People List */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
