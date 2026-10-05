@@ -74,10 +74,10 @@ export function LandingPage() {
               </div>
             
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
-                <a href="/downloads/Flub-0.1.0-arm64.dmg" download className="px-8 py-4 rounded-lg bg-white text-black text-base font-bold hover:bg-zinc-200 transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
+                <a href="/downloads/Flub-Mac.zip" download className="px-8 py-4 rounded-lg bg-white text-black text-base font-bold hover:bg-zinc-200 transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
                   Download for MacOS
                 </a>
-                <a href="/downloads/Flub Setup 0.1.0.exe" download className="px-8 py-4 rounded-lg bg-white/10 text-white text-base font-bold hover:bg-white/20 transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
+                <a href="/downloads/Flub-Win.zip" download className="px-8 py-4 rounded-lg bg-white/10 text-white text-base font-bold hover:bg-white/20 transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
                   Download for Windows
                 </a>
               </div>
