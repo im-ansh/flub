@@ -72,5 +72,10 @@ export function LandingPage() {
                   View Specifications
                 </a>
               </div>
-            
-                          </motion.div>
+            </motion.div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
