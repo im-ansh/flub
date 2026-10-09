@@ -8,7 +8,7 @@ export interface PermissionResult {
 
 /**
  * Checks if the current user has permission to sync external integrations
- * (GitHub issues, Linear 2-way sync, Notion database sync) to the server's Kanban board.
+ * (GitHub issues, Notion database sync) to the server's Kanban board.
  */
 export function canUserSyncIntegrations(
   server: Server | null | undefined,

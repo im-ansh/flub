@@ -26,15 +26,6 @@ export function ServerSettingsModal() {
     assignRole,
     transferOwnership,
     githubRepos,
-    linearIntegration,
-    linearSyncLogs,
-    isLinearSyncing,
-    fetchLinearIntegration,
-    fetchLinearLogs,
-    syncLinearKanban,
-    retryLinearSync,
-    disconnectLinear,
-    connectLinearApiKey,
     notionIntegration,
     notionDatabases,
     notionSyncLogs,
@@ -88,13 +79,6 @@ export function ServerSettingsModal() {
   const [createdWebhookUrl, setCreatedWebhookUrl] = useState<string | null>(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
 
-  // Linear integration state
-  const [linearApiKeyInput, setLinearApiKeyInput] = useState("");
-  const [isConnectingLinearKey, setIsConnectingLinearKey] = useState(false);
-  const [linearKeyError, setLinearKeyError] = useState<string | null>(null);
-  const [linearSyncSuccess, setLinearSyncSuccess] = useState<string | null>(null);
-  const [copiedLinearWebhook, setCopiedLinearWebhook] = useState(false);
-  const [showLinearApiKeyText, setShowLinearApiKeyText] = useState(false);
   const [notionTokenInput, setNotionTokenInput] = useState("");
   const [isConnectingNotionToken, setIsConnectingNotionToken] = useState(false);
   const [notionTokenError, setNotionTokenError] = useState<string | null>(null);
@@ -112,19 +96,15 @@ export function ServerSettingsModal() {
         setSelectedRole(activeServer.roles[0].id);
       }
       if (activeServerId) {
-        fetchLinearIntegration(activeServerId);
-        fetchLinearLogs(activeServerId);
         fetchNotionIntegration(activeServerId);
         fetchNotionLogs(activeServerId);
       }
     }
-  }, [activeServer, activeServerId, fetchLinearIntegration, fetchLinearLogs]);
+  }, [activeServer, activeServerId]);
 
   useEffect(() => {
     function handleOAuthMsg(event: MessageEvent) {
       if (event.data?.type === "LINEAR_AUTH_SUCCESS" && activeServerId) {
-        fetchLinearIntegration(activeServerId);
-        fetchLinearLogs(activeServerId);
       }
       if (event.data?.type === "NOTION_AUTH_SUCCESS" && activeServerId) {
         fetchNotionIntegration(activeServerId);
@@ -133,7 +113,7 @@ export function ServerSettingsModal() {
     }
     window.addEventListener("message", handleOAuthMsg);
     return () => window.removeEventListener("message", handleOAuthMsg);
-  }, [activeServerId, fetchLinearIntegration, fetchLinearLogs]);
+  }, [activeServerId]);
 
   if (!isServerSettingsOpen || !activeServer) return null;
 
@@ -204,14 +184,14 @@ export function ServerSettingsModal() {
       items: [
         { 
           key: "SYNC_INTEGRATIONS", 
-          label: "Sync External Integrations (GitHub, Linear, Notion)",
-          description: "Allows members with this role to trigger 2-way sync with Linear, sync Notion databases, and pull GitHub issues into the Kanban board. When disabled, members cannot sync to prevent board spam.",
+          label: "Sync External Integrations (GitHub, Notion)",
+          description: "Allows members with this role to sync Notion databases, and pull GitHub issues into the Kanban board. When disabled, members cannot sync to prevent board spam.",
           badge: "Anti-Spam"
         },
         { 
           key: "MANAGE_INTEGRATIONS", 
           label: "Connect & Disconnect Workspaces",
-          description: "Allows connecting OAuth integrations (Linear, Notion) and linking GitHub repositories to this server.",
+          description: "Allows connecting OAuth integrations (Notion) and linking GitHub repositories to this server.",
           badge: "Config"
         },
         { 
@@ -251,7 +231,7 @@ export function ServerSettingsModal() {
     {
       category: "Voice Stage Permissions",
       items: [
-        { key: "CONNECT_VOICE", label: "Connect to Voice & Spatial Rooms", description: "Join audio channels and live stages." },
+        { key: "CONNECT_VOICE", label: "Connect to Voice Channels", description: "Join audio channels." },
         { key: "SPEAK_VOICE", label: "Speak & Broadcast on Stages", description: "Transmit microphone audio to listeners." },
         { key: "MUTE_MEMBERS", label: "Mute Other Participants", description: "Server-mute members during voice sessions." },
       ]
@@ -785,7 +765,7 @@ export function ServerSettingsModal() {
               </div>
             )}
 
-            {/* ─────────────────── TAB: LINEAR, GITHUB & WEBHOOKS ─────────────────── */}
+            {/* ─────────────────── TAB: GITHUB & WEBHOOKS ─────────────────── */}
             {activeTab === "integrations" && (
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 pb-12">
                 {/* Header */}
@@ -897,121 +877,6 @@ export function ServerSettingsModal() {
                 </div>
 
                 {/* Linear Integration Card */}
-                <div className="bg-card rounded-[20px] border border-border shadow-[0_2px_6px_rgba(0,0,0,0.04),_0_4px_8px_rgba(0,0,0,0.02)] overflow-hidden">
-                  <div className="p-6 md:p-8 space-y-6">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                      <div className="flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-[14px] bg-white border border-[#dddddd] shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
-                          <img src="https://upload.wikimedia.org/wikipedia/commons/a/ab/Linear_app_logo.png" alt="Linear" className="w-9 h-9 object-contain" />
-                        </div>
-                        <div>
-                          <h4 className="text-[20px] font-semibold text-[#222222] dark:text-zinc-100 tracking-[-0.18px]">Linear Workspace</h4>
-                          <p className="text-[14px] font-medium text-[#6a6a6a] dark:text-zinc-400 mt-1 max-w-sm leading-[1.43]">
-                            Manage 2-way issue synchronization and connect your ticketing workflow natively into chat.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-start md:items-end gap-2">
-                        {!linearIntegration?.connected ? (
-                          <button
-                            onClick={() => {
-                              // Focus the input
-                              document.getElementById('linear-api-key')?.focus();
-                            }}
-                            className="px-6 py-3 rounded-[8px] bg-[#ff385c] hover:bg-[#e00b41] text-white text-[14px] font-medium transition-transform hover:scale-[0.98] focus:ring-2 focus:ring-[#222222] focus:ring-offset-2"
-                          >
-                            Connect Linear
-                          </button>
-                        ) : (
-                          <div className="flex items-center gap-3">
-                            <button
-                              onClick={async () => {
-                                if (!activeServerId) return;
-                                setLinearSyncSuccess(null);
-                                const res = await syncLinearKanban(activeServerId, "both");
-                                if (res.success) {
-                                  setLinearSyncSuccess(`Synced: ${res.pulledCount} pulled, ${res.pushedCount} pushed`);
-                                  setTimeout(() => setLinearSyncSuccess(null), 4000);
-                                }
-                              }}
-                              disabled={isLinearSyncing}
-                              className="px-4 py-2.5 rounded-[8px] border border-[#dddddd] hover:bg-[#f7f7f7] dark:border-zinc-800 dark:hover:bg-zinc-800 text-[#222222] dark:text-zinc-200 text-[14px] font-medium transition-colors disabled:opacity-50 flex items-center gap-2"
-                            >
-                              <RefreshCw className={`w-4 h-4 ${isLinearSyncing ? 'animate-spin' : ''}`} />
-                              {isLinearSyncing ? 'Syncing...' : 'Sync Now'}
-                            </button>
-                            <button
-                              onClick={async () => {
-                                if (!activeServerId) return;
-                                if (confirm("Disconnect Linear from this server?")) await disconnectLinear(activeServerId);
-                              }}
-                              className="p-2.5 rounded-[8px] text-[#c13515] hover:bg-[#c13515]/10 transition-colors"
-                              title="Disconnect Linear"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                        {linearIntegration?.connected && (
-                          <span className="flex items-center gap-1.5 text-[12px] font-bold text-emerald-600 dark:text-emerald-400 mt-2">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            Connected & Synced
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {!linearIntegration?.connected && (
-                      <div className="pt-6 border-t border-[#dddddd] dark:border-zinc-800">
-                        <label className="block text-[14px] font-bold text-[#222222] dark:text-zinc-200 mb-2">Personal API Key</label>
-                        <p className="text-[14px] text-[#6a6a6a] dark:text-zinc-400 mb-4">
-                          Generate a key in <a href="https://linear.app/settings/api" target="_blank" rel="noreferrer" className="text-[#5E6AD2] hover:underline font-semibold">Linear API Settings</a> and paste it below.
-                        </p>
-                        <div className="flex flex-col sm:flex-row gap-3">
-                          <div className="relative flex-1">
-                            <input
-                              id="linear-api-key"
-                              type={showLinearApiKeyText ? "text" : "password"}
-                              placeholder="lin_api_..."
-                              value={linearApiKeyInput}
-                              onChange={(e) => setLinearApiKeyInput(e.target.value)}
-                              className="w-full bg-[#f7f7f7] dark:bg-zinc-900 border border-[#dddddd] dark:border-zinc-800 pl-4 pr-12 py-3 rounded-[8px] text-[14px] font-mono text-[#222222] dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#222222]"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowLinearApiKeyText(!showLinearApiKeyText)}
-                              className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6a6a6a] hover:text-[#222222] dark:hover:text-zinc-200 transition-colors"
-                            >
-                              {showLinearApiKeyText ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                            </button>
-                          </div>
-                          <button
-                            onClick={async () => {
-                              if (!linearApiKeyInput.trim() || !activeServerId) return;
-                              setIsConnectingLinearKey(true);
-                              setLinearKeyError(null);
-                              try {
-                                const ok = await connectLinearApiKey(activeServerId, linearApiKeyInput.trim());
-                                if (ok) setLinearApiKeyInput("");
-                                else setLinearKeyError("Failed to connect.");
-                              } catch (err: any) {
-                                setLinearKeyError(err.message || "Connection error.");
-                              } finally {
-                                setIsConnectingLinearKey(false);
-                              }
-                            }}
-                            disabled={isConnectingLinearKey || !linearApiKeyInput.trim()}
-                            className="px-6 py-3 rounded-[8px] bg-[#222222] dark:bg-zinc-100 dark:text-zinc-900 text-white font-medium text-[14px] disabled:opacity-50 whitespace-nowrap"
-                          >
-                            {isConnectingLinearKey ? "Verifying..." : "Verify & Connect"}
-                          </button>
-                        </div>
-                        {linearKeyError && <p className="text-[#c13515] text-[13px] mt-2">{linearKeyError}</p>}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
                 {/* GitHub & Webhooks Card */}
                 <div className="bg-card rounded-[20px] border border-border shadow-[0_2px_6px_rgba(0,0,0,0.04),_0_4px_8px_rgba(0,0,0,0.02)] overflow-hidden">
                   <div className="p-6 md:p-8 space-y-6">

@@ -8,7 +8,6 @@ const VIEW_TABS: { id: ViewTab; label: string; icon: React.ElementType }[] = [
   { id: "chat", label: "Chat", icon: Hash },
   { id: "courses", label: "Courses", icon: BookOpen },
   { id: "rooms", label: "Rooms", icon: MessageCircle },
-  { id: "voice", label: "Voice", icon: Mic },
   { id: "projects", label: "Projects", icon: ListTodo },
 ];
 
@@ -181,7 +180,6 @@ export function ChannelSidebar() {
           <p className="text-xs text-muted-foreground text-center">
             {activeView === "courses" && "Select a course from the main area"}
             {activeView === "rooms" && "Discussion rooms shown in main area"}
-            {activeView === "voice" && "Voice rooms shown in main area"}
           </p>
         </div>
       )}

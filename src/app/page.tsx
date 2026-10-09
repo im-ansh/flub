@@ -15,7 +15,6 @@ import { DiscoverView } from "@/components/discover-view";
 import { DMView } from "@/components/dm-view";
 import { CoursesTab } from "@/components/courses/courses-tab";
 import { RoomsList } from "@/components/discussion-rooms/rooms-list";
-import { VoiceRoomsList } from "@/components/voice/voice-rooms-list";
 import { CreateServerModal } from "@/components/modals/create-server-modal";
 import { CreateChannelModal } from "@/components/modals/create-channel-modal";
 import { UserSettingsModal } from "@/components/modals/user-settings-modal";
@@ -41,7 +40,6 @@ function AppShell() {
       case "chat": return <ChatArea />;
       case "courses": return <CoursesTab />;
       case "rooms": return <RoomsList />;
-      case "voice": return <VoiceRoomsList />;
       case "projects": return <KanbanBoard />;
       case "bookmarks": return <BookmarksView />;
       default: return <ChatArea />;

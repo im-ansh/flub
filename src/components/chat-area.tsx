@@ -16,7 +16,6 @@ import { useState, useRef, useEffect } from "react";
 import { RichText } from "@/components/rich-text";
 import { LinkPreview } from "@/components/link-preview";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
-import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 import { NotionActionMenu } from "@/components/chat/notion-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -894,24 +893,7 @@ export function ChatArea() {
         </div>
       )}
 
-      {/* Linear Action Menu Floating Above Input */}
-      {showLinearMenu && !isVoice && (
-        <div className="px-6 pb-2 flex justify-center">
-          <LinearActionMenu
-            query={activeLinearQuery || (linearInputMatch ? linearInputMatch[1] : "")}
-            onClose={() => {
-              setActiveLinearQuery(null);
-              if (linearInputMatch) {
-                setMessage(message.replace(linearInputMatch[0], "").trim());
-              }
-            }}
-            onInsertToChat={(text) => {
-              setMessage(prev => prev ? `${prev} ${text}` : text);
-              setActiveLinearQuery(null);
-            }}
-          />
-        </div>
-      )}
+
 
       {/* Notion Action Menu Floating Above Input */}
       {showNotionMenu && !isVoice && (
@@ -1001,6 +983,11 @@ export function ChatArea() {
                    </div>
                  </VoiceBeam>
                </div>
+            </div>
+          ) : (
+          <>{(currentUser as any)?.is_suspended ? (
+            <div className="p-4 text-center text-red-500 font-bold bg-red-500/10 rounded-xl border border-red-500/30 max-w-4xl mx-auto">
+              Your account has been suspended for violating our terms of service.
             </div>
           ) : (
           <form
@@ -1145,6 +1132,8 @@ export function ChatArea() {
               </MetalFx>
             </div>
           </form>
+          )}
+          </>
           )}
         </div>
       )}

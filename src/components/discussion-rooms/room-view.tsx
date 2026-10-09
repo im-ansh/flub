@@ -6,7 +6,6 @@ import { useState, useEffect, useRef } from "react";
 import { MetalFx, useMetalBend } from "metal-fx";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
-import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 import { NotionActionMenu } from "@/components/chat/notion-action-menu";
 import { Lock } from "lucide-react";
 
@@ -45,9 +44,6 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   const isGitHubTriggered = activeGitHubString !== null || (gitHubInputMatch !== null);
   const activeRepoString = activeGitHubString !== null ? activeGitHubString : (gitHubInputMatch ? (gitHubInputMatch[1] || "") : "");
 
-  const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
-  const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
-  const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
 
   const [activeNotionQuery, setActiveNotionQuery] = useState<string | null>(null);
   const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
@@ -493,24 +489,6 @@ export function RoomView({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      {/* Linear Action Menu Floating Above Input */}
-      {showLinearMenu && (
-        <div className="px-5 pb-2 flex justify-center">
-          <LinearActionMenu
-            query={activeLinearQuery || (linearInputMatch ? linearInputMatch[1] : "")}
-            onClose={() => {
-              setActiveLinearQuery(null);
-              if (linearInputMatch) {
-                setMessage(message.replace(linearInputMatch[0], "").trim());
-              }
-            }}
-            onInsertToChat={(text) => {
-              setMessage(prev => (prev ? `${prev} ${text}` : text));
-              setActiveLinearQuery(null);
-            }}
-          />
-        </div>
-      )}
 
       {/* Notion Action Menu Floating Above Input */}
       {showNotionMenu && (

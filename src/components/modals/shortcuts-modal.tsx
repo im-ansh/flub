@@ -76,10 +76,6 @@ export function ShortcutsModal() {
           description: "Switch to Courses & Playables",
         },
         {
-          keys: [modKey, "Shift", "V"],
-          description: "Switch to Voice Rooms",
-        },
-        {
           keys: [modKey, "Shift", "H"],
           description: "Return to Channel Chat",
         },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
-import { X, User, MapPin, Link2, Calendar, Building, Users, UserPlus, UserMinus, MessageSquare, Clock, UserCheck, Code, MessageCircle, Briefcase, Camera, Settings } from "lucide-react";
+import { X, User, MapPin, Link2, Calendar, Building, Users, UserPlus, UserMinus, MessageSquare, Clock, UserCheck, Code, MessageCircle, Briefcase, Camera, Settings, AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -22,6 +22,11 @@ export function UserProfilePanel() {
   
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [isReporting, setIsReporting] = useState(false);
+  const [reportReason, setReportReason] = useState("abusive");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
+
 
   useEffect(() => {
     if (!profilePanelUserId) {
@@ -57,7 +62,33 @@ export function UserProfilePanel() {
   const isFollowing = !!followingRecord && followingRecord.follow_status === 'accepted';
   const isRequested = !!followingRecord && followingRecord.follow_status === 'pending';
 
-  const handleMessage = async () => {
+  
+  const handleReportUser = async () => {
+    try {
+      setReportStatus("Reporting...");
+      const res = await fetch(`${API_URL}/api/users/${profilePanelUserId}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reporter_id: currentUser.id,
+          reason: reportReason,
+          details: reportDetails
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReportStatus(data.suspended ? "User suspended." : "Reported.");
+        if (data.suspended && userProfile) {
+          setUserProfile({ ...userProfile, is_suspended: true });
+        }
+      } else {
+        setReportStatus(data.error || "Failed.");
+      }
+    } catch (err: any) {
+      setReportStatus(err.message || "Failed.");
+    }
+  };
+const handleMessage = async () => {
     try {
       await openDM(profilePanelUserId);
     } catch (err: any) {
@@ -156,11 +187,52 @@ export function UserProfilePanel() {
                   >
                     <MessageSquare className="w-4 h-4" />
                   </button>
+
+                  <button 
+                    onClick={() => setIsReporting(true)}
+                    className="w-10 h-10 rounded-md border border-red-500/30 flex items-center justify-center hover:bg-red-500/10 text-red-500 transition-all shrink-0"
+                    title="Report User"
+                  >
+                    <AlertTriangle className="w-4 h-4" />
+                  </button>
                 </div>
               )}
             </div>
 
-            <div className="flex justify-center gap-6 mt-6 py-4 border-y border-border/50">
+            
+              {userProfile?.is_suspended && (
+                <div className="mt-4 w-full p-3 bg-red-500/10 border border-red-500/30 rounded-md text-red-500 text-xs font-semibold flex items-center justify-center gap-2">
+                  <AlertTriangle className="w-4 h-4" />
+                  This account has been suspended.
+                </div>
+              )}
+              {isReporting && (
+                <div className="mt-4 w-full p-4 bg-muted/30 border border-border rounded-md text-left">
+                  <h4 className="text-xs font-bold text-foreground mb-2">Report User</h4>
+                  <select 
+                    value={reportReason} 
+                    onChange={e => setReportReason(e.target.value)}
+                    className="w-full bg-background border border-border rounded p-2 text-xs text-foreground mb-2 focus:outline-none"
+                  >
+                    <option value="abusive">Abusive Language / Slurs</option>
+                    <option value="bullying">Bullying</option>
+                    <option value="racism">Racism</option>
+                    <option value="spam">Spam</option>
+                  </select>
+                  <textarea 
+                    value={reportDetails}
+                    onChange={e => setReportDetails(e.target.value)}
+                    placeholder="Additional details (optional)"
+                    className="w-full bg-background border border-border rounded p-2 text-xs text-foreground mb-2 focus:outline-none min-h-[60px]"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button onClick={handleReportUser} className="flex-1 bg-red-500 hover:bg-red-600 text-white py-1.5 rounded text-xs font-semibold transition-colors">Submit Report</button>
+                    <button onClick={() => { setIsReporting(false); setReportStatus(""); }} className="flex-1 bg-muted hover:bg-muted/80 text-foreground py-1.5 rounded text-xs font-semibold transition-colors">Cancel</button>
+                  </div>
+                  {reportStatus && <p className="text-[10px] mt-2 text-red-400 text-center font-medium">{reportStatus}</p>}
+                </div>
+              )}
+<div className="flex justify-center gap-6 mt-6 py-4 border-y border-border/50">
               <div className="text-center">
                 <span className="block font-bold text-lg text-foreground">{userProfile?.followers_count || 0}</span>
                 <span className="text-[10px] uppercase font-semibold tracking-wider text-muted-foreground">Followers</span>

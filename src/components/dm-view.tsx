@@ -9,7 +9,6 @@ import { RichText } from "@/components/rich-text";
 import { EmojiPicker } from "@/components/emoji-picker";
 import { ThinkingOrb } from "thinking-orbs";
 import { GitHubActionMenu } from "@/components/chat/github-action-menu";
-import { LinearActionMenu } from "@/components/chat/linear-action-menu";
 import { NotionActionMenu } from "@/components/chat/notion-action-menu";
 
 const API_URL = typeof window !== "undefined" && process.env.NEXT_PUBLIC_API_URL
@@ -78,14 +77,11 @@ export function DMView() {
   const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
   const [activeGitHubString, setActiveGitHubString] = useState<string | null>(null);
   const [activeGitHubTab, setActiveGitHubTab] = useState<"actions" | "pulls" | "push" | "access">("actions");
-  const [activeLinearQuery, setActiveLinearQuery] = useState<string | null>(null);
 
   const gitHubInputMatch = message.match(/(?:^|\s)\*g([a-zA-Z0-9_\-\.\/]+(?:[:#][a-zA-Z0-9_\-\.\/]+)?)?/i);
   const isGitHubTriggered = activeGitHubString !== null || (gitHubInputMatch !== null);
   const activeRepoString = activeGitHubString !== null ? activeGitHubString : (gitHubInputMatch ? (gitHubInputMatch[1] || "") : "");
 
-  const linearInputMatch = message.match(/\*l([a-zA-Z0-9_\-\.\/]*)/);
-  const showLinearMenu = activeLinearQuery !== null || linearInputMatch !== null;
 
   const [activeNotionQuery, setActiveNotionQuery] = useState<string | null>(null);
   const notionInputMatch = message.match(/\*n([a-zA-Z0-9_\-\.\/]*)/);
@@ -597,24 +593,6 @@ export function DMView() {
         </div>
       )}
 
-      {/* Linear Action Menu Floating Above Input */}
-      {showLinearMenu && (
-        <div className="px-6 pb-2 flex justify-center">
-          <LinearActionMenu
-            query={activeLinearQuery || (linearInputMatch ? linearInputMatch[1] : "")}
-            onClose={() => {
-              setActiveLinearQuery(null);
-              if (linearInputMatch) {
-                setMessage(message.replace(linearInputMatch[0], "").trim());
-              }
-            }}
-            onInsertToChat={(text) => {
-              setMessage(prev => prev ? `${prev} ${text}` : text);
-              setActiveLinearQuery(null);
-            }}
-          />
-        </div>
-      )}
 
       {/* Notion Action Menu Floating Above Input */}
       {showNotionMenu && (
@@ -645,7 +623,6 @@ export function DMView() {
           disabled={uploading}
           isDM={true}
           onTriggerGitHub={() => setMessage(prev => prev ? `${prev} *g` : "*g")}
-          onTriggerLinear={() => setActiveLinearQuery("")}
           onTriggerNotion={() => setActiveNotionQuery("")}
           onTyping={(isTyping) => sendTypingIndicator(isTyping, true)}
         />

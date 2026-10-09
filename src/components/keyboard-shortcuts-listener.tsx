@@ -94,11 +94,6 @@ export function KeyboardShortcutsListener() {
           setActiveView("courses");
           return;
         }
-        if (key === "V") {
-          e.preventDefault();
-          setActiveView("voice");
-          return;
-        }
         if (key === "H") {
           e.preventDefault();
           setActiveView("chat");

@@ -28,8 +28,7 @@ export function LandingPage() {
           
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             <a href="#studio" className="hover:text-white transition-colors">Curriculum Studio</a>
-            <a href="#voice" className="hover:text-white transition-colors flex items-center gap-1">Spatial Voice <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold">BETA</span></a>
-            <a href="#architecture" className="hover:text-white transition-colors">Architecture</a>
+                        <a href="#architecture" className="hover:text-white transition-colors">Architecture</a>
             <a href="#specs" className="hover:text-white transition-colors">Specifications</a>
           </nav>
         </div>
@@ -61,7 +60,7 @@ export function LandingPage() {
                 <span className="text-muted-foreground">& Collaboration Engine.</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto leading-relaxed">
-                A highly optimized, zero-bloat environment combining world-class curriculum authoring, sub-15ms spatial voice, and real-time network topology. Built for cohorts that demand performance.
+                A highly optimized, zero-bloat environment combining world-class curriculum authoring, real-time network topology. Built for cohorts that demand performance.
               </p>
               
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
