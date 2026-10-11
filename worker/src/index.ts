@@ -215,6 +215,8 @@ app.patch("/api/servers/:serverId", async (c) => {
   if (body.name !== undefined) { updates.push("name = ?"); params.push(body.name); }
   if (body.icon !== undefined) { updates.push("icon = ?"); params.push(body.icon); }
   if (body.banner !== undefined) { updates.push("banner = ?"); params.push(body.banner); }
+  if (body.verification_level !== undefined) { updates.push("verification_level = ?"); params.push(body.verification_level); }
+  if (body.content_filter !== undefined) { updates.push("content_filter = ?"); params.push(body.content_filter); }
   
   if (updates.length > 0) {
     params.push(serverId);
@@ -325,6 +327,14 @@ app.patch("/api/servers/:serverId/members/:userId/role", async (c) => {
 // --------------------------------------------------------
 
 app.get("/api/channels/:channelId/messages", async (c) => {
+  // API Key Check
+  const authHeader = c.req.header("Authorization");
+  if (authHeader && authHeader.startsWith("Bearer flub_")) {
+    const authResult = await verifyApiKey(c, "messages:read");
+    if (!authResult) return c.json({ error: "Invalid Auth" }, 401);
+    if (authResult.error) return c.json({ error: authResult.error }, authResult.status as any);
+  }
+
   const channelId = c.req.param("channelId");
   const { results: messages } = await c.env.DB.prepare(
     "SELECT m.*, u.name as user_name, u.avatar as user_avatar FROM messages m LEFT JOIN users u ON m.user_id = u.id WHERE m.channel_id = ? ORDER BY m.timestamp ASC"
@@ -460,13 +470,54 @@ app.delete("/api/messages/:messageId/reactions", async (c) => {
 });
 
 app.post("/api/channels/:channelId/messages", async (c) => {
+  let requestUserId = null;
+  const authHeader = c.req.header("Authorization");
+  if (authHeader && authHeader.startsWith("Bearer flub_")) {
+    const authResult = await verifyApiKey(c, "messages:write");
+    if (!authResult) return c.json({ error: "Invalid Auth" }, 401);
+    if (authResult.error) return c.json({ error: authResult.error }, authResult.status as any);
+    requestUserId = authResult.userId;
+  }
+
   const channelId = c.req.param("channelId");
   const body = await c.req.json();
   const id = body.id || crypto.randomUUID();
-  const userId = body.userId || "guest";
+  const userId = requestUserId || body.userId || "guest";
   const userName = body.userName || "User";
 
   try {
+    // Enforcement of Safety & Moderation Settings
+    const channelInfo = await c.env.DB.prepare("SELECT server_id FROM channels WHERE id = ?").bind(channelId).first();
+    if (channelInfo && channelInfo.server_id) {
+      const server = await c.env.DB.prepare("SELECT verification_level, content_filter FROM servers WHERE id = ?").bind(channelInfo.server_id).first();
+      const member = await c.env.DB.prepare("SELECT joined_at, role FROM server_members WHERE server_id = ? AND user_id = ?").bind(channelInfo.server_id, userId).first();
+      
+      if (server && member) {
+        const joinedAt = new Date(member.joined_at).getTime();
+        const now = Date.now();
+        const minutesSinceJoin = (now - joinedAt) / (1000 * 60);
+
+        if (server.verification_level === "medium" && minutesSinceJoin < 5) {
+          return c.json({ error: "Verification Level Medium: You must be a member for 5 minutes before posting." }, 403);
+        }
+        if (server.verification_level === "high" && minutesSinceJoin < 10) {
+          return c.json({ error: "Verification Level High: You must be a member for 10 minutes before posting." }, 403);
+        }
+
+        const isUnverified = !member.role || member.role === "Member";
+        const hasMediaOrLink = (body.attachments && body.attachments.length > 0) || (body.content && body.content.includes("http"));
+        
+        if (hasMediaOrLink) {
+          if (server.content_filter === "all" || (server.content_filter === "unverified" && isUnverified)) {
+            // Mock Explicit Scan
+            if (body.content.toLowerCase().includes("explicit") || body.content.toLowerCase().includes("nsfw")) {
+              return c.json({ error: "Message blocked by Explicit Media & Link Filter." }, 403);
+            }
+          }
+        }
+      }
+    }
+
     const replyToId = body.replyToId || body.reply_to_id || null;
     await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name, avatar) VALUES (?, ?, ?)").bind(userId, userName, body.userAvatar || null).run();
     try {
@@ -1971,6 +2022,59 @@ app.post("/api/users/:userId/dms", async (c) => {
 // Users API
 // --------------------------------------------------------
 
+
+async function verifyApiKey(c: any, requiredScope: string) {
+  const authHeader = c.req.header("Authorization");
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const key = authHeader.substring(7);
+    const keyBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+    const keyHash = Array.from(new Uint8Array(keyBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+    const apiKey = await c.env.DB.prepare("SELECT user_id, scopes FROM api_keys WHERE key_hash = ?").bind(keyHash).first();
+    if (!apiKey) return { error: "Invalid API Key", status: 401 };
+
+    const scopes = JSON.parse(apiKey.scopes);
+    if (!scopes.includes(requiredScope)) return { error: "Insufficient scopes", status: 403 };
+
+    return { userId: apiKey.user_id as string };
+  }
+  return null;
+}
+
+// Developer API Endpoints
+app.post("/api/developer/keys", async (c) => {
+  const body = await c.req.json();
+  const { userId, name, scopes } = body;
+  if (!userId || !name || !scopes) return c.json({ error: "Missing fields" }, 400);
+
+  const keyBytes = new Uint8Array(24);
+  crypto.getRandomValues(keyBytes);
+  const rawKey = Array.from(keyBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  const key = "flub_" + rawKey;
+
+  const keyBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  const keyHash = Array.from(new Uint8Array(keyBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+  const keyPreview = "flub_..." + key.slice(-4);
+  const id = crypto.randomUUID();
+
+  await c.env.DB.prepare("INSERT INTO api_keys (id, user_id, key_hash, key_preview, scopes, name) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, userId, keyHash, keyPreview, JSON.stringify(scopes), name).run();
+
+  return c.json({ success: true, key, id, name, scopes, created_at: new Date().toISOString() });
+});
+
+app.get("/api/developer/keys/:userId", async (c) => {
+  const userId = c.req.param("userId");
+  const keys = await c.env.DB.prepare("SELECT id, name, key_preview, scopes, created_at FROM api_keys WHERE user_id = ? ORDER BY created_at DESC").bind(userId).all();
+  return c.json({ keys: keys.results.map(k => ({ ...k, scopes: JSON.parse(k.scopes) })) });
+});
+
+app.delete("/api/developer/keys/:keyId", async (c) => {
+  const keyId = c.req.param("keyId");
+  await c.env.DB.prepare("DELETE FROM api_keys WHERE id = ?").bind(keyId).run();
+  return c.json({ success: true });
+});
+
 app.get("/api/users/:userId", async (c) => {
   const userId = c.req.param("userId");
   const user: any = await c.env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
@@ -2007,6 +2111,14 @@ app.get("/api/users/:userId", async (c) => {
 
 app.patch("/api/users/:userId", async (c) => {
   const userId = c.req.param("userId");
+  const authHeader = c.req.header("Authorization");
+  if (authHeader && authHeader.startsWith("Bearer flub_")) {
+    const authResult = await verifyApiKey(c, "account:write");
+    if (!authResult) return c.json({ error: "Invalid Auth" }, 401);
+    if (authResult.error) return c.json({ error: authResult.error }, authResult.status as any);
+    if (authResult.userId !== userId) return c.json({ error: "Unauthorized for this user" }, 403);
+  }
+
   const body = await c.req.json();
   
   const updates = [];

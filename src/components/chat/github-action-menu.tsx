@@ -137,7 +137,7 @@ export function GitHubActionMenu({
 
   const currentServer = servers.find(s => s.id === activeServerId);
   const currentMember = currentServer?.members?.find(m => m.id === currentUser?.id);
-  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner";
+  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner" || currentMember?.role === "Flub President";
   const abstainedUsers: string[] = existingRepoRecord?.abstainedUsers || [];
   const isAbstained = currentUser?.id ? abstainedUsers.includes(currentUser.id) : false;
 

@@ -33,7 +33,7 @@ export function RoomsList() {
 
   const currentServer = servers.find(s => s.id === activeServerId);
   const currentMember = currentServer?.members?.find(m => m.id === currentUser?.id);
-  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner";
+  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner" || currentMember?.role === "Flub President";
 
   useEffect(() => {
     if (activeServerId && !activeRoomId) {
@@ -298,11 +298,11 @@ export function RoomsList() {
 
               {/* Access-Only Room Toggle */}
               <div className="pt-2 border-t border-border">
-                <div className="flex items-start justify-between gap-3">
+                <label className="flex items-start justify-between gap-3 cursor-pointer group">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <Lock className="w-3.5 h-3.5 text-purple-400" />
-                      <span className="text-xs font-semibold text-foreground">Access-Only Room</span>
+                      <span className="text-xs font-semibold text-foreground group-hover:text-purple-400 transition-colors">Access-Only Room</span>
                       <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">
                         Admin Only
                       </span>
@@ -314,17 +314,12 @@ export function RoomsList() {
                   <input
                     type="checkbox"
                     checked={isPrivate}
-                    disabled={!isAdmin}
                     onChange={(e) => {
-                      if (!isAdmin) {
-                        alert("Only server administrators can create Access-Only rooms.");
-                        return;
-                      }
                       setIsPrivate(e.target.checked);
                     }}
                     className="w-4 h-4 rounded accent-purple-500 cursor-pointer mt-1"
                   />
-                </div>
+                </label>
 
                 {/* Member selection checklist when Access-Only is enabled */}
                 {isPrivate && (

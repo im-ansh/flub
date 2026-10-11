@@ -69,8 +69,8 @@ export function ServerSettingsModal() {
   const [memberFilterRole, setMemberFilterRole] = useState<string>("all");
 
   // Safety state
-  const [verificationLevel, setVerificationLevel] = useState<"none" | "low" | "medium" | "high">("low");
-  const [contentFilter, setContentFilter] = useState<"disabled" | "unverified" | "all">("unverified");
+  const [verificationLevel, setVerificationLevel] = useState<"none" | "low" | "medium" | "high">((activeServer?.verification_level as any) || "none");
+  const [contentFilter, setContentFilter] = useState<"disabled" | "unverified" | "all">((activeServer?.content_filter as any) || "disabled");
   const [slowmode, setSlowmode] = useState<number>(0);
 
   // Integrations state
@@ -480,6 +480,9 @@ export function ServerSettingsModal() {
                       placeholder="Role name..." 
                       value={newRoleName} 
                       onChange={(e) => setNewRoleName(e.target.value)} 
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleCreateRole();
+                      }}
                       className="w-full bg-card border border-border px-2.5 py-1.5 rounded-lg text-xs focus:outline-none focus:border-primary"
                     />
                     <input 
@@ -733,7 +736,10 @@ export function ServerSettingsModal() {
                       ].map(lvl => (
                         <div 
                           key={lvl.id}
-                          onClick={() => setVerificationLevel(lvl.id as any)}
+                          onClick={() => {
+                          setVerificationLevel(lvl.id as any);
+                          if (activeServerId) updateServer(activeServerId, { verification_level: lvl.id });
+                        }}
                           className={`p-3 rounded-xl border cursor-pointer transition-all ${
                             verificationLevel === lvl.id 
                               ? "border-primary bg-card shadow-xs ring-1 ring-primary" 
@@ -752,11 +758,17 @@ export function ServerSettingsModal() {
                     <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Explicit Media & Link Filter</div>
                     <div className="space-y-1.5 text-xs">
                       <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="contentFilter" checked={contentFilter === "all"} onChange={() => setContentFilter("all")} className="accent-primary" />
+                        <input type="radio" name="contentFilter" checked={contentFilter === "all"} onChange={() => {
+                          setContentFilter("all");
+                          if (activeServerId) updateServer(activeServerId, { content_filter: "all" });
+                        }} className="accent-primary" />
                         <span>Scan media & links from all members</span>
                       </label>
                       <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="contentFilter" checked={contentFilter === "unverified"} onChange={() => setContentFilter("unverified")} className="accent-primary" />
+                        <input type="radio" name="contentFilter" checked={contentFilter === "unverified"} onChange={() => {
+                          setContentFilter("unverified");
+                          if (activeServerId) updateServer(activeServerId, { content_filter: "unverified" });
+                        }} className="accent-primary" />
                         <span>Scan media from members without a role</span>
                       </label>
                     </div>

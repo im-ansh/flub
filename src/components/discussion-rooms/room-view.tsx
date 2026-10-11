@@ -75,7 +75,7 @@ export function RoomView({ onBack }: { onBack: () => void }) {
   const server = servers.find((s) => s.id === activeServerId);
   const isRoomCreator = room.creatorId === currentUser.id;
   const currentMember = server?.members?.find((m) => m.id === currentUser?.id);
-  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner";
+  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner" || currentMember?.role === "Flub President";
   const roomIsPrivate = !!room.isPrivate;
   const hasAccess = !roomIsPrivate || isAdmin || isRoomCreator || (Array.isArray(room.allowedMembers) && room.allowedMembers.includes(currentUser.id));
 

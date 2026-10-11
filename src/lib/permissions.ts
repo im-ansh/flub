@@ -32,8 +32,14 @@ export function canUserSyncIntegrations(
     return { allowed: false, reason: "You are not a member of this server." };
   }
 
-  // 3. Server-level Admin or Owner role string
-  if (member.role === "Admin" || member.role === "Owner") {
+  // 3. Server-level Admin, Owner, or Moderator role
+  if (member.role === "Admin" || member.role === "Owner" || member.role === "Moderator") {
+    if (member.role === "Moderator") {
+      const moderatorCount = server.members?.filter(m => m.role === "Moderator").length || 0;
+      if (moderatorCount > 10) {
+        return { allowed: false, roleName: member.role, reason: "Too many moderators. Maximum 10 users can have sync access to avoid clumping." };
+      }
+    }
     return { allowed: true, roleName: member.role };
   }
 

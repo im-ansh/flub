@@ -75,6 +75,8 @@ export interface Member {
   org_name?: string;
   org_email?: string;
   google_calendar_connected?: boolean;
+  google_workspace_connected?: boolean;
+  slack_connected?: boolean;
 }
 
 export interface Server {
@@ -83,6 +85,8 @@ export interface Server {
   icon: string | null;
   banner?: string | null;
   description?: string | null;
+  verification_level?: string;
+  content_filter?: string;
   categories: Category[];
   channels: Channel[];
   members: Member[];
@@ -1732,7 +1736,12 @@ export const useAppStore = create<AppState>()(
       banner: banner || null,
       categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
       channels: [{ id: defaultChanId, name: "general", type: "text", description: "General", categoryId: defaultCatId }],
-      members: [user],
+      members: [{ ...user, role: "Flub President", roleId: `${tempId}-role-president` }],
+      roles: [
+        { id: `${tempId}-role-president`, serverId: tempId, name: "Flub President", color: "#facc15", position: 0, permissions: { MANAGE_SERVER: true, MANAGE_ROLES: true, MANAGE_CHANNELS: true } },
+        { id: `${tempId}-role-admin`, serverId: tempId, name: "Admin", color: "#fb923c", position: 1, permissions: { MANAGE_SERVER: true, MANAGE_ROLES: true, MANAGE_CHANNELS: true } },
+        { id: `${tempId}-role-mod`, serverId: tempId, name: "Moderator", color: "#60a5fa", position: 2, permissions: { MANAGE_MESSAGES: true, KICK_MEMBERS: true } }
+      ]
     };
 
     const currentJoined = get().joinedServerIds || [];
@@ -1879,6 +1888,13 @@ export const useAppStore = create<AppState>()(
   },
 
   createRole: async (serverId, name, color, permissions) => {
+    const tempId = `role-${Date.now()}`;
+    set((state) => ({
+      servers: state.servers.map((s) => s.id === serverId ? {
+        ...s,
+        roles: [...(s.roles || []), { id: tempId, serverId, name, color, position: (s.roles?.length || 0), permissions }]
+      } : s)
+    }));
     try {
       await fetch(`${API_URL}/api/servers/${serverId}/roles`, {
         method: "POST",

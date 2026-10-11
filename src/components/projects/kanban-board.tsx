@@ -97,7 +97,7 @@ export function KanbanBoard() {
   );
 
   const currentMember = currentServer?.members?.find(m => m.id === currentUser?.id);
-  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner";
+  const isAdmin = currentMember?.role === "Admin" || currentMember?.role === "Owner" || currentMember?.role === "Flub President";
   const syncPerm = canUserSyncIntegrations(currentServer, currentUser);
   const canSync = syncPerm.allowed;
 
@@ -563,8 +563,8 @@ export function KanbanBoard() {
       )}
 
       {/* Main Board View */}
-      <ScrollArea className="flex-1">
-        <div className="p-6 h-full min-h-[calc(100vh-3.5rem)] flex items-start gap-5 overflow-x-auto">
+      <div className="flex-1 overflow-x-auto overflow-y-hidden">
+        <div className="p-6 h-[calc(100vh-4rem)] flex items-start gap-5">
           {COLUMNS.map(col => {
             const ColumnIcon = col.icon;
             const columnTasks = kanbanTasks.filter(t => 
@@ -575,7 +575,7 @@ export function KanbanBoard() {
             return (
               <div 
                 key={col.id} 
-                className={`flex-shrink-0 w-80 bg-card/40 backdrop-blur-md border rounded-[20px] flex flex-col max-h-full transition-all shadow-[0_4px_24px_rgba(0,0,0,0.02)] overflow-hidden ${
+                className={`flex-shrink-0 w-80 bg-card/40 backdrop-blur-md border rounded-[20px] flex flex-col max-h-[calc(100vh-7rem)] transition-all shadow-[0_4px_24px_rgba(0,0,0,0.02)] overflow-hidden ${
                   isDraggingOver 
                     ? "border-emerald-500/80 bg-emerald-950/15 shadow-[0_0_24px_rgba(16,185,129,0.2)] ring-1 ring-emerald-500/50 scale-[1.01]" 
                     : "border-border/60 hover:border-border/80"
@@ -751,7 +751,7 @@ export function KanbanBoard() {
             );
           })}
         </div>
-      </ScrollArea>
+      </div>
 
       {/* New Task Modal */}
       {isModalOpen && (
