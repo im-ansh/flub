@@ -56,7 +56,7 @@ app.get("/api/turn", async (c) => {
 
 app.get("/api/servers", async (c) => {
   const { results } = await c.env.DB.prepare(`
-    SELECT s.*, COUNT(sm.user_id) as member_count 
+    SELECT s.*, COUNT(DISTINCT sm.user_id) as member_count 
     FROM servers s 
     LEFT JOIN server_members sm ON s.id = sm.server_id 
     GROUP BY s.id 
@@ -70,7 +70,7 @@ app.get("/api/users/:userId/servers", async (c) => {
   if (!userId || userId === "pending") return c.json([]);
   const { results } = await c.env.DB.prepare(`
     SELECT s.*, 
-      (SELECT COUNT(*) FROM server_members WHERE server_id = s.id) as member_count
+      (SELECT COUNT(DISTINCT user_id) FROM server_members WHERE server_id = s.id) as member_count
     FROM servers s 
     JOIN server_members sm ON s.id = sm.server_id 
     WHERE sm.user_id = ? 
@@ -203,6 +203,21 @@ app.post("/api/servers/import-discord", async (c) => {
 
 app.delete("/api/servers/:serverId", async (c) => {
   const serverId = c.req.param("serverId");
+  let userId = c.req.query("userId");
+  if (!userId) {
+    try {
+      const b = await c.req.json().catch(() => ({}));
+      userId = b.userId;
+    } catch (_) {}
+  }
+  if (userId) {
+    const member = await c.env.DB.prepare("SELECT role FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).first();
+    const server = await c.env.DB.prepare("SELECT creator_id FROM servers WHERE id = ?").bind(serverId).first();
+    const isOwner = member?.role === "Owner" || (server as any)?.creator_id === userId;
+    if (!isOwner) {
+      return c.json({ error: "Only the flub owner can delete this flub" }, 403);
+    }
+  }
   await c.env.DB.prepare("DELETE FROM servers WHERE id = ?").bind(serverId).run();
   return c.json({ success: true });
 });
@@ -210,6 +225,27 @@ app.delete("/api/servers/:serverId", async (c) => {
 app.patch("/api/servers/:serverId", async (c) => {
   const serverId = c.req.param("serverId");
   const body = await c.req.json();
+  const userId = body.userId;
+  if (userId) {
+    const member = await c.env.DB.prepare("SELECT role, role_id FROM server_members WHERE server_id = ? AND user_id = ?").bind(serverId, userId).first();
+    const server = await c.env.DB.prepare("SELECT creator_id FROM servers WHERE id = ?").bind(serverId).first();
+    const isOwner = member?.role === "Owner" || (server as any)?.creator_id === userId;
+    const isAdmin = member?.role === "Admin";
+    if (!isOwner && !isAdmin) {
+      let hasPerm = false;
+      if (member?.role_id) {
+        const role = await c.env.DB.prepare("SELECT permissions FROM server_roles WHERE id = ?").bind(member.role_id).first();
+        if (role) {
+          const perms = typeof (role as any).permissions === "string" ? JSON.parse((role as any).permissions) : (role as any).permissions;
+          if (perms?.ADMINISTRATOR || perms?.MANAGE_SERVER) hasPerm = true;
+        }
+      }
+      if (!hasPerm) {
+        return c.json({ error: "Promotion required: Basic members cannot edit flub settings" }, 403);
+      }
+    }
+  }
+
   const updates = [];
   const params = [];
   if (body.name !== undefined) { updates.push("name = ?"); params.push(body.name); }
@@ -264,9 +300,9 @@ app.post("/api/servers/:serverId/channels", async (c) => {
 app.get("/api/servers/:serverId/members", async (c) => {
   const serverId = c.req.param("serverId");
   const { results } = await c.env.DB.prepare(`
-    SELECT u.id, u.name, u.avatar, u.status, u.custom_status_text, u.custom_status_emoji, sm.role, sm.role_id, sm.joined_at, r.name as role_name, r.color as role_color 
+    SELECT sm.user_id as id, COALESCE(u.name, 'User') as name, COALESCE(u.avatar, '') as avatar, COALESCE(u.status, 'offline') as status, u.custom_status_text, u.custom_status_emoji, sm.role, sm.role_id, sm.joined_at, r.name as role_name, r.color as role_color 
     FROM server_members sm 
-    JOIN users u ON sm.user_id = u.id 
+    LEFT JOIN users u ON sm.user_id = u.id 
     LEFT JOIN server_roles r ON sm.role_id = r.id
     WHERE sm.server_id = ? 
     ORDER BY sm.joined_at ASC

@@ -136,7 +136,7 @@ export default function JoinFlubPage() {
         <div className="relative z-10 flex items-center justify-center gap-4 text-xs text-muted-foreground mb-6">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>{serverInfo.member_count || 1} members</span>
+            <span>{serverInfo.member_count ?? 0} {serverInfo.member_count === 1 ? "member" : "members"}</span>
           </span>
           <span>•</span>
           <span className="flex items-center gap-1">

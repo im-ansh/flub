@@ -40,6 +40,17 @@ export function TopNav() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    useAppStore.setState({
+      currentUser: { id: "pending", name: "User", avatar: "", status: "online", role: "Member" },
+      joinedServerIds: [],
+      servers: [],
+      activeServerId: null,
+      activeChannelId: null,
+      activeView: "discover",
+      dms: [],
+      activeDmId: null,
+      bookmarkedMessages: [],
+    });
     router.push("/login");
   };
 
@@ -110,15 +121,15 @@ export function TopNav() {
         </Tooltip>
 
         {/* Search */}
-        <div className="hidden md:flex items-center h-8 bg-accent border border-border rounded-md px-2.5 w-52 focus-within:border-foreground focus-within:ring-1 focus-within:ring-ring transition-all">
+        <div className="hidden md:flex items-center h-8 bg-muted/50 hover:bg-muted/75 focus-within:bg-background border border-border/60 focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-foreground/5 rounded-lg px-2.5 w-52 focus-within:w-60 transition-all duration-200 shadow-2xs">
           <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
           <input
             id="global-search-input"
             type="text"
             placeholder="Search..."
-            className="text-xs text-foreground bg-transparent flex-1 ml-2 focus:outline-none placeholder:text-muted-foreground"
+            className="text-xs text-foreground bg-transparent flex-1 ml-2 focus:outline-none placeholder:text-muted-foreground selection:bg-foreground/15"
           />
-          <kbd className="text-[10px] font-mono text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded border border-border/80 select-none">⌘K</kbd>
+          <kbd className="text-[10px] font-mono text-muted-foreground/80 bg-background/80 dark:bg-muted/80 px-1.5 py-0.5 rounded border border-border/70 shadow-2xs select-none">⌘K</kbd>
         </div>
 
         {/* User */}

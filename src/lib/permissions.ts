@@ -144,3 +144,130 @@ export function canUserPushRepos(
     reason: "Anti-Spam Guard: Your role does not have permission to push code to shared server repositories."
   };
 }
+
+/**
+ * Checks if the current user has permission to access or view flub settings.
+ * Basic users without proper promotion (Owner, Admin, or role with ADMINISTRATOR/MANAGE_SERVER) cannot access flub settings.
+ */
+export function canUserAccessServerSettings(
+  server: Server | null | undefined,
+  user: UserProfile | Member | null | undefined
+): PermissionResult {
+  if (!server) return { allowed: false, reason: "No active flub selected." };
+  if (!user || !user.id || user.id === "pending") {
+    return { allowed: false, reason: "You must be signed in to access flub settings." };
+  }
+
+  // 1. Server Owner or Creator always has full rights
+  const isOwner =
+    (server as any).owner_id === user.id ||
+    (server as any).ownerId === user.id ||
+    (server as any).creator_id === user.id ||
+    (server as any).creatorId === user.id;
+  if (isOwner) return { allowed: true, roleName: "Owner" };
+
+  // 2. Member record check
+  const member = server.members?.find((m) => m.id === user.id);
+  if (member?.role === "Owner") return { allowed: true, roleName: "Owner" };
+  if (member?.role === "Admin") return { allowed: true, roleName: "Admin" };
+
+  // 3. Role-based granular permissions check
+  if (member?.roleId && server.roles) {
+    const role = server.roles.find((r) => r.id === member.roleId);
+    if (role) {
+      const perms = role.permissions || {};
+      if (perms.ADMINISTRATOR || perms.MANAGE_SERVER) {
+        return { allowed: true, roleName: role.name };
+      }
+      return {
+        allowed: false,
+        roleName: role.name,
+        reason: `Promotion required: Your role (@${role.name}) does not have permission to access or edit flub settings.`
+      };
+    }
+  }
+
+  // Basic members without proper promotion cannot edit or access flub settings
+  return {
+    allowed: false,
+    roleName: member?.role || "Member",
+    reason: "Promotion required: Basic members cannot access or edit flub settings. Contact a flub admin for promotion."
+  };
+}
+
+/**
+ * Checks if the current user can modify server overview details (name, banner, icon, description, safety).
+ */
+export function canUserEditServer(
+  server: Server | null | undefined,
+  user: UserProfile | Member | null | undefined
+): PermissionResult {
+  return canUserAccessServerSettings(server, user);
+}
+
+/**
+ * Checks if the current user can create, edit, or delete server roles.
+ */
+export function canUserManageRoles(
+  server: Server | null | undefined,
+  user: UserProfile | Member | null | undefined
+): PermissionResult {
+  if (!server || !user || !user.id || user.id === "pending") {
+    return { allowed: false, reason: "You must be signed in." };
+  }
+
+  const isOwner =
+    (server as any).owner_id === user.id ||
+    (server as any).ownerId === user.id ||
+    (server as any).creator_id === user.id ||
+    (server as any).creatorId === user.id;
+  if (isOwner) return { allowed: true, roleName: "Owner" };
+
+  const member = server.members?.find((m) => m.id === user.id);
+  if (member?.role === "Owner") return { allowed: true, roleName: "Owner" };
+  if (member?.role === "Admin") return { allowed: true, roleName: "Admin" };
+
+  if (member?.roleId && server.roles) {
+    const role = server.roles.find((r) => r.id === member.roleId);
+    if (role) {
+      const perms = role.permissions || {};
+      if (perms.ADMINISTRATOR || perms.MANAGE_ROLES) {
+        return { allowed: true, roleName: role.name };
+      }
+    }
+  }
+
+  return {
+    allowed: false,
+    reason: "Promotion required: Only server owners or administrators can manage roles."
+  };
+}
+
+/**
+ * Checks if the user can permanently delete the server.
+ * Only the server owner is permitted to delete a flub.
+ */
+export function canUserDeleteServer(
+  server: Server | null | undefined,
+  user: UserProfile | Member | null | undefined
+): PermissionResult {
+  if (!server || !user || !user.id || user.id === "pending") {
+    return { allowed: false, reason: "You must be signed in." };
+  }
+
+  const isOwner =
+    (server as any).owner_id === user.id ||
+    (server as any).ownerId === user.id ||
+    (server as any).creator_id === user.id ||
+    (server as any).creatorId === user.id;
+  if (isOwner) return { allowed: true, roleName: "Owner" };
+
+  const member = server.members?.find((m) => m.id === user.id);
+  if (member?.role === "Owner") return { allowed: true, roleName: "Owner" };
+
+  return {
+    allowed: false,
+    reason: "Only the flub owner can delete this flub."
+  };
+}
+

@@ -1,8 +1,9 @@
 "use client";
 
 import { useAppStore } from "@/store/app-store";
+import { canUserAccessServerSettings, canUserEditServer, canUserManageRoles, canUserDeleteServer } from "@/lib/permissions";
 import { 
-  X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon,
+  X, Trash2, Shield, Settings, Users as UsersIcon, Plus, UserPlus, Image as ImageIcon, ShieldAlert,
   GitBranch, Link2, Bell, AlertTriangle, Check, Search, Radio, Sliders, Eye, EyeOff, Key, AlertCircle, Lock,
   History, Copy, RefreshCw, ChevronRight, Hash, Sparkles, Layers, ExternalLink, Activity, FileText, Database
 } from "lucide-react";
@@ -37,10 +38,15 @@ export function ServerSettingsModal() {
     retryNotionSync,
     disconnectNotion,
     connectNotionApiKey,
-    updateNotionConfig
+    updateNotionConfig,
+    currentUser
   } = useAppStore();
 
   const activeServer = servers.find((s) => s.id === activeServerId);
+  const accessPerm = canUserAccessServerSettings(activeServer, currentUser);
+  const editPerm = canUserEditServer(activeServer, currentUser);
+  const deletePerm = canUserDeleteServer(activeServer, currentUser);
+  const rolePerm = canUserManageRoles(activeServer, currentUser);
   const [activeTab, setActiveTab] = useState<"overview" | "roles" | "members" | "safety" | "integrations" | "audit">("overview");
   
   // Overview state
@@ -117,7 +123,35 @@ export function ServerSettingsModal() {
 
   if (!isServerSettingsOpen || !activeServer) return null;
 
+  if (!accessPerm.allowed) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setServerSettingsOpen(false)}>
+        <div className="w-full max-w-md bg-card border border-border rounded-2xl p-6 shadow-2xl relative text-center mx-4" onClick={e => e.stopPropagation()}>
+          <div className="w-12 h-12 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto mb-4">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-bold text-foreground">Access Restricted</h3>
+          <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+            {accessPerm.reason || "Basic members without proper promotion cannot edit or access flub settings."}
+          </p>
+          <div className="mt-6 flex justify-center">
+            <button
+              onClick={() => setServerSettingsOpen(false)}
+              className="px-5 py-2 rounded-xl bg-foreground text-background font-semibold text-xs hover:opacity-90 transition-opacity"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const handleSaveOverview = async () => {
+    if (!editPerm.allowed) {
+      alert(editPerm.reason || "Promotion required: You do not have permission to edit this flub.");
+      return;
+    }
     if (!activeServerId || !name.trim()) return;
     setSaving(true);
     let bannerUrl = activeServer.banner;
@@ -150,6 +184,10 @@ export function ServerSettingsModal() {
   };
 
   const handleDelete = () => {
+    if (!deletePerm.allowed) {
+      alert(deletePerm.reason || "Only the flub owner can delete this flub.");
+      return;
+    }
     if (deleteInputName !== activeServer.name) return;
     if (activeServerId) deleteServer(activeServerId);
     setServerSettingsOpen(false);
@@ -157,6 +195,10 @@ export function ServerSettingsModal() {
   };
   
   const handleCreateRole = () => {
+    if (!rolePerm.allowed) {
+      alert(rolePerm.reason || "Only administrators or owners can create roles.");
+      return;
+    }
     if (newRoleName.trim() && activeServerId) {
       createRole(activeServerId, newRoleName.trim(), newRoleColor, { 
         MANAGE_SERVER: false, 
@@ -317,15 +359,17 @@ export function ServerSettingsModal() {
             </button>
           </div>
           
-          <div className="mt-auto pt-3 border-t border-border">
-            <button 
-              onClick={() => setConfirmDelete(true)} 
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-destructive hover:bg-destructive/10 transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete Flub
-            </button>
-          </div>
+          {deletePerm.allowed && (
+            <div className="mt-auto pt-3 border-t border-border">
+              <button 
+                onClick={() => setConfirmDelete(true)} 
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-destructive hover:bg-destructive/10 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Flub
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Content Area */}
@@ -637,9 +681,16 @@ export function ServerSettingsModal() {
             {/* ─────────────────── TAB: MEMBERS & MODERATION ─────────────────── */}
             {activeTab === "members" && (
               <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2">
-                <div>
-                  <h3 className="text-xl font-bold text-foreground">Flub Members</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Manage member roles, permissions, and moderation.</p>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
+                      Flub Members
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                        {activeServer.members?.length || activeServer.memberCount || 0}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">Manage member roles, permissions, and moderation.</p>
+                  </div>
                 </div>
 
                 {/* Filter and Search */}

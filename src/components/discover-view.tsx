@@ -357,7 +357,7 @@ export function DiscoverView() {
                           {/* Member count pill */}
                           <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-[10px] font-bold text-foreground/80 border border-white/10 flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            <span>{flub.memberCount || 1} members</span>
+                            <span>{flub.memberCount ?? 0} {flub.memberCount === 1 ? "member" : "members"}</span>
                           </div>
                         </div>
 

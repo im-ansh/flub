@@ -812,20 +812,22 @@ export const useAppStore = create<AppState>()(
       set({ discoverServers: discoverMapped });
 
       const uid = userId || get().currentUser?.id;
-      let joinedIds: string[] = get().joinedServerIds || [];
+      let joinedIds: string[] = [];
 
-      // If backend has user membership records, merge them
-      if (uid && uid !== "pending") {
+      // Only authenticated users with valid ID fetch their joined servers from backend
+      if (uid && uid !== "pending" && uid !== "") {
         try {
           const userRes = await fetch(`${API_URL}/api/users/${uid}/servers`);
           if (userRes.ok) {
             const userServers = await userRes.json();
-            if (Array.isArray(userServers) && userServers.length > 0) {
-              const apiIds = userServers.map((s: any) => s.id);
-              joinedIds = Array.from(new Set([...joinedIds, ...apiIds]));
+            if (Array.isArray(userServers)) {
+              joinedIds = userServers.map((s: any) => s.id);
             }
           }
         } catch (_) {}
+      } else {
+        // Guests/unauthenticated users are never joined to any servers by default
+        joinedIds = [];
       }
 
       const joinedServers = allServers.filter((s: any) => joinedIds.includes(s.id));
@@ -839,7 +841,7 @@ export const useAppStore = create<AppState>()(
           categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
           channels: [],
           members: [],
-          memberCount: s.member_count || 1,
+          memberCount: Number(s.member_count !== undefined && s.member_count !== null ? s.member_count : 0),
           roles: [],
         };
       });
@@ -879,10 +881,10 @@ export const useAppStore = create<AppState>()(
           categories: [],
           channels: [],
           members: [],
-          memberCount: s.member_count || 1,
+          memberCount: Number(s.member_count !== undefined && s.member_count !== null ? s.member_count : 0),
           roles: [],
-          channelCount: s.channel_count || 1,
-          courseCount: s.course_count || 0,
+          channelCount: Number(s.channel_count !== undefined && s.channel_count !== null ? s.channel_count : 0),
+          courseCount: Number(s.course_count !== undefined && s.course_count !== null ? s.course_count : 0),
         }));
         set({ discoverServers: mapped });
       }
@@ -926,20 +928,33 @@ export const useAppStore = create<AppState>()(
 
     if (target && !get().servers.some(s => s.id === actualId)) {
       const defaultCatId = `${actualId}-c1`;
+      const updatedCount = Number(target.memberCount || 0) + 1;
       const newServer: Server = {
         ...target,
         id: actualId,
+        memberCount: updatedCount,
         categories: [{ id: defaultCatId, name: "Channels", collapsed: false }],
         channels: [],
-        members: [],
+        members: user && user.id && user.id !== "pending" ? [{
+          id: user.id,
+          name: user.name || "User",
+          avatar: user.avatar || "",
+          status: user.status || "online",
+          role: "Member",
+        }] : [],
         roles: [],
       };
       set(state => ({
         joinedServerIds: newJoined,
         servers: [...state.servers, newServer],
+        discoverServers: state.discoverServers.map(s => s.id === actualId ? { ...s, memberCount: (s.memberCount || 0) + 1 } : s),
       }));
     } else {
-      set({ joinedServerIds: newJoined });
+      set(state => ({
+        joinedServerIds: newJoined,
+        discoverServers: state.discoverServers.map(s => s.id === actualId ? { ...s, memberCount: (s.memberCount || 0) + 1 } : s),
+        servers: state.servers.map(s => s.id === actualId ? { ...s, memberCount: (s.memberCount || 0) + 1 } : s),
+      }));
     }
 
     get().setActiveServer(actualId);
@@ -969,6 +984,7 @@ export const useAppStore = create<AppState>()(
     set((state) => ({
       joinedServerIds: newJoined,
       servers: state.servers.filter(s => s.id !== serverId),
+      discoverServers: state.discoverServers.map(s => s.id === serverId ? { ...s, memberCount: Math.max(0, (s.memberCount || 1) - 1) } : s),
       activeServerId: state.activeServerId === serverId ? null : state.activeServerId,
       activeChannelId: state.activeServerId === serverId ? null : state.activeChannelId,
       activeView: state.activeServerId === serverId ? "discover" : state.activeView,
@@ -992,10 +1008,19 @@ export const useAppStore = create<AppState>()(
       const res = await fetch(`${API_URL}/api/servers/${serverId}/members`);
       if (res.ok) {
         const members = await res.json();
+        const count = Array.isArray(members) ? members.length : 0;
         set((state) => ({
-          servers: state.servers.map((s) => s.id === serverId ? { ...s, members: members.map((m: any) => ({
-            id: m.id, name: m.name, avatar: m.avatar, status: m.status, custom_status_text: m.custom_status_text, custom_status_emoji: m.custom_status_emoji, role: m.role_name || m.role, roleId: m.role_id, roleColor: m.role_color
-          })) } : s)
+          servers: state.servers.map((s) => s.id === serverId ? {
+            ...s,
+            members: members.map((m: any) => ({
+              id: m.id, name: m.name, avatar: m.avatar, status: m.status, custom_status_text: m.custom_status_text, custom_status_emoji: m.custom_status_emoji, role: m.role_name || m.role, roleId: m.role_id, roleColor: m.role_color
+            })),
+            memberCount: count,
+          } : s),
+          discoverServers: state.discoverServers.map((s) => s.id === serverId ? {
+            ...s,
+            memberCount: count,
+          } : s)
         }));
       }
     } catch (err) {}
@@ -1135,7 +1160,13 @@ export const useAppStore = create<AppState>()(
   },
 
   setCurrentUser: (user) => {
-    set((state) => ({ currentUser: { ...state.currentUser, ...user } }));
+    set((state) => {
+      const isSwitchingUser = Boolean(user.id && state.currentUser?.id && user.id !== state.currentUser.id && state.currentUser.id !== "pending");
+      return {
+        currentUser: { ...state.currentUser, ...user },
+        ...(isSwitchingUser ? { joinedServerIds: [], servers: [], activeServerId: null, activeChannelId: null } : {})
+      };
+    });
   },
 
   connectWebSocket: (channelId) => {
@@ -1857,21 +1888,59 @@ export const useAppStore = create<AppState>()(
   setUserSettingsOpen: (open) => set({ isUserSettingsOpen: open }),
   isBookmarksModalOpen: false,
   setBookmarksModalOpen: (open) => set({ isBookmarksModalOpen: open }),
-  setServerSettingsOpen: (open) => set({ isServerSettingsOpen: open }),
+  setServerSettingsOpen: (open) => {
+    if (open) {
+      const state = get();
+      const srv = state.servers.find(s => s.id === state.activeServerId);
+      const user = state.currentUser;
+      if (!srv || !user || !user.id || user.id === "pending") {
+        set({ isServerSettingsOpen: false });
+        return;
+      }
+      const isOwner = (srv as any).owner_id === user.id || (srv as any).ownerId === user.id || (srv as any).creator_id === user.id || (srv as any).creatorId === user.id;
+      const member = srv.members?.find(m => m.id === user.id);
+      const isOwnerOrAdmin = isOwner || member?.role === "Owner" || member?.role === "Admin";
+      const hasPermRole = member?.roleId && srv.roles?.some(r => r.id === member.roleId && (r.permissions?.ADMINISTRATOR || r.permissions?.MANAGE_SERVER));
+      if (!isOwnerOrAdmin && !hasPermRole) {
+        set({ isServerSettingsOpen: false });
+        return;
+      }
+    }
+    set({ isServerSettingsOpen: open });
+  },
   setChannelSettingsOpen: (id) => set({ channelSettingsOpenId: id }),
 
   updateServer: async (serverId, updates) => {
+    const user = get().currentUser;
+    const srv = get().servers.find(s => s.id === serverId);
+    if (!srv || !user || !user.id || user.id === "pending") return;
+    const isOwner = (srv as any).owner_id === user.id || (srv as any).ownerId === user.id || (srv as any).creator_id === user.id || (srv as any).creatorId === user.id;
+    const member = srv.members?.find(m => m.id === user.id);
+    const isOwnerOrAdmin = isOwner || member?.role === "Owner" || member?.role === "Admin";
+    const hasPermRole = member?.roleId && srv.roles?.some(r => r.id === member.roleId && (r.permissions?.ADMINISTRATOR || r.permissions?.MANAGE_SERVER));
+    if (!isOwnerOrAdmin && !hasPermRole) {
+      console.warn("Unauthorized attempt to update server");
+      return;
+    }
     set((state) => ({ servers: state.servers.map((s) => s.id === serverId ? { ...s, ...updates } : s) }));
     try {
       await fetch(`${API_URL}/api/servers/${serverId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates)
+        body: JSON.stringify({ ...updates, userId: user.id })
       });
     } catch (e) {}
   },
 
   deleteServer: async (serverId) => {
+    const user = get().currentUser;
+    const srv = get().servers.find(s => s.id === serverId);
+    if (!srv || !user || !user.id || user.id === "pending") return;
+    const isOwner = (srv as any).owner_id === user.id || (srv as any).ownerId === user.id || (srv as any).creator_id === user.id || (srv as any).creatorId === user.id || srv.members?.find(m => m.id === user.id)?.role === "Owner";
+    if (!isOwner) {
+      console.warn("Unauthorized attempt to delete server: only owner can delete");
+      return;
+    }
     set((state) => {
       const remaining = state.servers.filter((s) => s.id !== serverId);
       return {
@@ -1879,11 +1948,15 @@ export const useAppStore = create<AppState>()(
         activeServerId: remaining.length > 0 ? remaining[0].id : null,
         activeChannelId: null,
         isServerSettingsOpen: false,
-  channelSettingsOpenId: null,
+        channelSettingsOpenId: null,
       };
     });
     try {
-      await fetch(`${API_URL}/api/servers/${serverId}`, { method: "DELETE" });
+      await fetch(`${API_URL}/api/servers/${serverId}?userId=${user.id}`, { 
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id })
+      });
     } catch (e) {}
   },
 

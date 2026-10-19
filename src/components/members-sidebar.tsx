@@ -28,6 +28,12 @@ export function MembersSidebar() {
 
   return (
     <div className="w-60 bg-card flex flex-col shrink-0 hidden xl:flex border-l border-border select-none">
+      <div className="h-14 border-b border-border px-4 flex items-center justify-between shrink-0">
+        <span className="font-semibold text-xs text-foreground uppercase tracking-wider">Members</span>
+        <span className="text-[11px] font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+          {activeServer.members?.length || activeServer.memberCount || 0}
+        </span>
+      </div>
       <div className="flex-1 overflow-y-auto py-4 px-3 space-y-6 scrollbar-thin">
         {Object.entries(membersByRole).map(([role, members]) => (
           <div key={role}>

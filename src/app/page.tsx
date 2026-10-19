@@ -133,6 +133,16 @@ export default function Home() {
         router.push("/onboarding");
         return;
       }
+
+      const prevUid = useAppStore.getState().currentUser?.id;
+      if (prevUid && prevUid !== session.user.id) {
+        useAppStore.setState({
+          joinedServerIds: [],
+          servers: [],
+          activeServerId: null,
+          activeChannelId: null,
+        });
+      }
       const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://flub-api.anshbhardwaj-student.workers.dev";
       const displayName = meta?.displayName || session.user.email?.split("@")[0] || "User";
       const customAvatar = meta?.custom_avatar || null;
@@ -243,7 +253,14 @@ export default function Home() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) {
         setAuthState("guest");
-        useAppStore.getState().setCurrentUser({ id: "", name: "Guest User" });
+        useAppStore.setState({
+          currentUser: { id: "", name: "Guest User", avatar: "", status: "online", role: "Member" },
+          servers: [],
+          joinedServerIds: [],
+          activeServerId: null,
+          activeChannelId: null,
+          activeView: "discover",
+        });
         useAppStore.getState().fetchDiscoverServers();
       } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
         initUser(session);

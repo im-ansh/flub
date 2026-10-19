@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppStore, type ViewTab } from "@/store/app-store";
+import { canUserAccessServerSettings } from "@/lib/permissions";
 import { Hash, Plus, Settings, Volume2, BookOpen, MessageCircle, Mic, ListTodo, PanelLeftClose } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -17,6 +18,7 @@ export function ChannelSidebar() {
     activeServerId,
     activeChannelId,
     activeView,
+    currentUser,
     setActiveChannel,
     setActiveView,
     setCreateChannelModalOpen,
@@ -45,21 +47,29 @@ export function ChannelSidebar() {
       {/* Flub Header */}
       <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded-md bg-foreground text-background flex items-center justify-center font-bold text-[10px] shrink-0 overflow-hidden">
+          <div className="w-7 h-7 rounded-md bg-foreground text-background flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
             {activeServer.icon ? <img src={activeServer.icon} alt="Icon" className="w-full h-full object-cover" /> : activeServer.name.charAt(0).toUpperCase()}
           </div>
-          <h2 className="font-semibold text-sm text-foreground truncate">
-            {activeServer.name}
-          </h2>
+          <div className="min-w-0">
+            <h2 className="font-semibold text-xs sm:text-sm text-foreground truncate leading-tight">
+              {activeServer.name}
+            </h2>
+            <div className="text-[10px] text-muted-foreground truncate leading-tight flex items-center gap-1 mt-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span>{activeServer.members?.length || activeServer.memberCount || 0} {((activeServer.members?.length || activeServer.memberCount || 0) === 1) ? "member" : "members"}</span>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setServerSettingsOpen(true)}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            title="Server Settings"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {canUserAccessServerSettings(activeServer, currentUser).allowed && (
+            <button
+              onClick={() => setServerSettingsOpen(true)}
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              title="Flub Settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             onClick={() => setSidebarCollapsed(true)}
             className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors hidden md:flex"
@@ -184,16 +194,18 @@ export function ChannelSidebar() {
         </div>
       )}
 
-      {/* Footer */}
-      <div className="p-2 border-t border-border shrink-0">
-        <button
-          onClick={() => setServerSettingsOpen(true)}
-          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-        >
-          <Settings className="w-3 h-3" />
-          Flub Settings
-        </button>
-      </div>
+      {/* Footer (Only visible if user has promotion/access rights) */}
+      {canUserAccessServerSettings(activeServer, currentUser).allowed && (
+        <div className="p-2 border-t border-border shrink-0">
+          <button
+            onClick={() => setServerSettingsOpen(true)}
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          >
+            <Settings className="w-3 h-3" />
+            Flub Settings
+          </button>
+        </div>
+      )}
     </div>
   );
 }
