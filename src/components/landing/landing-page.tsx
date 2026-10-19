@@ -690,77 +690,84 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ─────────────────── 7. FEATURE 3: INTEGRATIONS HUB (From reference) ─────────────────── */}
+      {/* ─────────────────── 7. CONNECT WITH YOUR FAVORITE TOOLS (Dub-style reference) ─────────────────── */}
       <section id="integrations" className="py-20 sm:py-28 px-6 max-w-6xl mx-auto">
-        <div className="rounded-2xl border border-neutral-200 bg-white p-8 sm:p-12 shadow-sm">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-5 space-y-4">
-              <span className="font-mono text-xs font-semibold uppercase text-purple-600 tracking-wider bg-purple-50 border border-purple-200/60 px-2.5 py-1 rounded-full">
-                03 / WORKFLOW INTEGRATIONS
-              </span>
-              <h3 className="font-serif text-3xl sm:text-4xl font-normal text-neutral-900 leading-tight">
-                Connected with your entire workflow
-              </h3>
-              <p className="text-neutral-600 text-sm leading-relaxed">
-                Bi-directional synchronization with the tools you already rely on. Pull GitHub PRs, sync Notion databases directly into your Flub Kanban board, and schedule events with Google Calendar.
+        <div className="rounded-3xl border border-neutral-200/90 bg-white shadow-xs overflow-hidden relative p-8 sm:p-12 lg:p-16">
+          
+          {/* Subtle background continuous grid pattern across entire panel */}
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,0,0,0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.04)_1px,transparent_1px)] bg-[size:52px_52px] sm:bg-[size:56px_56px] pointer-events-none" />
+
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            
+            {/* Left Column: Heading, Subtitle & Button */}
+            <div className="lg:col-span-5 max-w-md">
+              <h2 className="font-sans font-bold text-3xl sm:text-4xl lg:text-[42px] leading-[1.12] text-neutral-900 tracking-tight">
+                Connect with your <br />favorite tools
+              </h2>
+              <p className="text-neutral-500 font-mono text-sm leading-relaxed mt-4 mb-8 text-balance">
+                Extend Flub, streamline workflows, and connect your favorite tools, with new integrations added constantly.
               </p>
-              <div className="pt-2">
-                <Link href="/login" className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-neutral-900 hover:text-neutral-600 transition-colors">
-                  VIEW INTEGRATION ECOSYSTEM <ArrowRight className="w-3.5 h-3.5" />
+              <div>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-neutral-200/90 bg-white hover:bg-neutral-50 text-neutral-800 text-xs font-mono font-medium shadow-2xs hover:shadow-xs transition-all"
+                >
+                  Explore integrations
                 </Link>
               </div>
             </div>
 
-            {/* Connected Isometric Grid of Tools */}
-            <div className="lg:col-span-7 grid grid-cols-3 gap-3 p-4 bg-neutral-50/70 rounded-xl border border-neutral-200/60">
-              <div className="p-4 rounded-xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-bold text-xs mb-2">
-                  GH
+            {/* Right Column: Grid Matrix of Icons and Empty Rounded Tiles */}
+            <div className="lg:col-span-7 flex justify-center lg:justify-end overflow-x-auto py-2">
+              <div className="grid grid-cols-10 grid-rows-6 gap-2 sm:gap-2.5 w-fit select-none">
+                {/* Row 1 */}
+                <div className="col-start-5 row-start-1 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Shopify">
+                  <img src="/integrations/icon_shopify.png" alt="Shopify" className="w-full h-full object-cover" />
                 </div>
-                <div className="font-semibold text-xs text-neutral-900">GitHub</div>
-                <div className="text-[10px] text-neutral-500 font-mono mt-0.5">PRs & Issues sync</div>
-              </div>
 
-              <div className="p-4 rounded-xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-black text-white flex items-center justify-center font-bold text-xs mb-2">
-                  N
+                {/* Row 2 */}
+                <div className="col-start-1 row-start-2 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
+                <div className="col-start-3 row-start-2 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Slack">
+                  <img src="/integrations/icon_slack.png" alt="Slack" className="w-full h-full object-cover" />
                 </div>
-                <div className="font-semibold text-xs text-neutral-900">Notion</div>
-                <div className="text-[10px] text-neutral-500 font-mono mt-0.5">Database sync</div>
-              </div>
+                <div className="col-start-7 row-start-2 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
+                <div className="col-start-9 row-start-2 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="WordPress">
+                  <img src="/integrations/icon_wordpress.png" alt="WordPress" className="w-full h-full object-cover" />
+                </div>
 
-              <div className="p-4 rounded-xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs mb-2">
-                  D
+                {/* Row 3 */}
+                <div className="col-start-5 row-start-3 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Atlassian">
+                  <img src="/integrations/icon_atlassian.png" alt="Atlassian" className="w-full h-full object-cover" />
                 </div>
-                <div className="font-semibold text-xs text-neutral-900">Discord</div>
-                <div className="text-[10px] text-neutral-500 font-mono mt-0.5">1-click migration</div>
-              </div>
 
-              <div className="p-4 rounded-xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs mb-2">
-                  GC
+                {/* Row 4 */}
+                <div className="col-start-2 row-start-4 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Segment">
+                  <img src="/integrations/icon_segment.png" alt="Segment" className="w-full h-full object-cover" />
                 </div>
-                <div className="font-semibold text-xs text-neutral-900">Calendar</div>
-                <div className="text-[10px] text-neutral-500 font-mono mt-0.5">Event scheduling</div>
-              </div>
+                <div className="col-start-3 row-start-4 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
+                <div className="col-start-7 row-start-4 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Stripe">
+                  <img src="/integrations/icon_stripe.png" alt="Stripe" className="w-full h-full object-cover" />
+                </div>
+                <div className="col-start-9 row-start-4 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
 
-              <div className="p-4 rounded-xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold text-xs mb-2">
-                  LN
+                {/* Row 5 */}
+                <div className="col-start-2 row-start-5 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
+                <div className="col-start-6 row-start-5 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Klaviyo">
+                  <img src="/integrations/icon_klaviyo.png" alt="Klaviyo" className="w-full h-full object-cover" />
                 </div>
-                <div className="font-semibold text-xs text-neutral-900">Linear</div>
-                <div className="text-[10px] text-neutral-500 font-mono mt-0.5">Issue tracking</div>
-              </div>
+                <div className="col-start-8 row-start-5 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
 
-              <div className="p-4 rounded-xl bg-white border border-neutral-200 shadow-2xs hover:shadow-sm transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs mb-2">
-                  API
+                {/* Row 6 */}
+                <div className="col-start-4 row-start-6 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Zapier">
+                  <img src="/integrations/icon_zapier.png" alt="Zapier" className="w-full h-full object-cover" />
                 </div>
-                <div className="font-semibold text-xs text-neutral-900">Webhooks</div>
-                <div className="text-[10px] text-neutral-500 font-mono mt-0.5">REST & Events</div>
+                <div className="col-start-6 row-start-6 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl border border-neutral-200/70 bg-white/60 shadow-[0_1px_2px_rgba(0,0,0,0.03)]" />
+                <div className="col-start-10 row-start-6 w-11 h-11 sm:w-13 sm:h-13 rounded-2xl overflow-hidden shadow-md shadow-neutral-900/6 hover:scale-105 transition-transform cursor-pointer border border-neutral-100/80 bg-white" title="Linear / Make">
+                  <img src="/integrations/icon_linear_make.png" alt="Make" className="w-full h-full object-cover" />
+                </div>
               </div>
             </div>
+
           </div>
         </div>
       </section>
