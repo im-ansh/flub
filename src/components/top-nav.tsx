@@ -61,10 +61,10 @@ export function TopNav() {
         className="flex items-center gap-2 mr-4 md:mr-8 cursor-pointer group"
         onClick={() => { triggerHaptic("light"); setActiveServer(null); }}
       >
-        <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-foreground text-background flex items-center justify-center font-bold text-xs md:text-sm tracking-tight">
+        <div className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-foreground text-background flex items-center justify-center font-black text-xs md:text-sm tracking-tight shadow-xs">
           F
         </div>
-        <span className="text-foreground font-bold text-sm md:text-base tracking-tight group-hover:opacity-70 transition-opacity truncate max-w-[180px]">
+        <span className="text-foreground font-black text-sm md:text-base tracking-tight group-hover:opacity-70 transition-opacity truncate max-w-[180px]">
           {mobileTitle !== "flub" ? mobileTitle : "flub"}
         </span>
       </div>

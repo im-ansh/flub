@@ -10,16 +10,24 @@ import {
   ListTodo, Star, Quote, ArrowUpRight, Copy, Check, Lock, Radio
 } from "lucide-react";
 
-/* ─── Clean Logo Component (No Geometric Font, Clean Geist Sans + Squircle) ─── */
-function FlubBrand({ lightMode = true }: { lightMode?: boolean }) {
+/* ─── Flub Logo (Matching (F) flub reference from user upload) ─── */
+function FlubBrand({ lightMode = true, size = "md" }: { lightMode?: boolean; size?: "sm" | "md" | "lg" }) {
+  const isDark = !lightMode;
+  const iconSize = size === "sm" ? "w-6 h-6 text-xs" : size === "lg" ? "w-9 h-9 text-base" : "w-8 h-8 text-sm";
+  const textSize = size === "sm" ? "text-base" : size === "lg" ? "text-2xl" : "text-xl";
+
   return (
-    <div className="flex items-center gap-2.5 select-none">
-      <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm shadow-xs transition-transform hover:scale-105 ${
-        lightMode ? "bg-neutral-900 text-white" : "bg-white text-neutral-950"
+    <div className="flex items-center gap-2.5 select-none font-sans">
+      {/* Exact circular black badge with white F */}
+      <div className={`${iconSize} rounded-full flex items-center justify-center font-sans font-black leading-none shrink-0 shadow-xs transition-transform hover:scale-105 ${
+        isDark ? "bg-white text-neutral-950" : "bg-neutral-900 text-white"
       }`}>
-        F
+        <span className="font-sans font-black translate-y-[-0.5px]">F</span>
       </div>
-      <span className={`font-bold text-lg tracking-tight ${lightMode ? "text-neutral-900" : "text-white"}`}>
+      {/* Exact lowercase bold flub wordmark */}
+      <span className={`font-sans font-black ${textSize} tracking-tight leading-none ${
+        isDark ? "text-white" : "text-neutral-900"
+      }`}>
         flub
       </span>
     </div>
@@ -82,7 +90,7 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFC] text-neutral-900 font-sans selection:bg-neutral-900 selection:text-white antialiased overflow-x-hidden relative">
+    <div className="min-h-screen bg-[#FAFAFC] text-neutral-900 font-mono selection:bg-neutral-900 selection:text-white antialiased overflow-x-hidden relative">
 
       {/* Background Soft Glows */}
       <div className="absolute top-0 inset-x-0 h-[800px] pointer-events-none overflow-hidden">
