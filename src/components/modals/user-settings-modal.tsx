@@ -333,7 +333,7 @@ export function UserSettingsModal() {
   };
 
   const PASTEL_ACCENTS = [
-    { id: "mint", name: "Pastel Mint", color: "#86efac", bg: "bg-emerald-100 dark:bg-emerald-950/40", border: "border-emerald-300 dark:border-emerald-800" },
+    { id: "monochrome", name: "Monochrome", color: "#000000", bg: "bg-neutral-100 dark:bg-neutral-800", border: "border-neutral-300 dark:border-neutral-600" },
     { id: "lavender", name: "Soft Lavender", color: "#d8b4fe", bg: "bg-purple-100 dark:bg-purple-950/40", border: "border-purple-300 dark:border-purple-800" },
     { id: "sky", name: "Sky Breeze", color: "#7dd3fc", bg: "bg-sky-100 dark:bg-sky-950/40", border: "border-sky-300 dark:border-sky-800" },
     { id: "peach", name: "Peach Blossom", color: "#fca5a5", bg: "bg-rose-100 dark:bg-rose-950/40", border: "border-rose-300 dark:border-rose-800" },

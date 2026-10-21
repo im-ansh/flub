@@ -263,9 +263,9 @@ export function ChatArea() {
     const el = document.getElementById(`message-${msgId}`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("bg-emerald-500/20", "ring-1", "ring-emerald-500/40");
+      el.classList.add("bg-foreground/10", "ring-1", "ring-foreground/20");
       setTimeout(() => {
-        el.classList.remove("bg-emerald-500/20", "ring-1", "ring-emerald-500/40");
+        el.classList.remove("bg-foreground/10", "ring-1", "ring-foreground/20");
       }, 1800);
     }
   };
@@ -368,7 +368,7 @@ export function ChatArea() {
           onClick={handleInvite}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
             copied
-              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              ? "bg-muted text-foreground border border-border"
               : "bg-foreground text-background hover:opacity-90"
           }`}
         >
@@ -436,7 +436,7 @@ export function ChatArea() {
                       <button
                         type="button"
                         onClick={() => scrollToMessage(msg.reply_to_id!)}
-                        className="font-semibold text-emerald-500 hover:text-emerald-300 hover:underline shrink-0 text-xs flex items-center gap-1"
+                        className="font-semibold text-foreground hover:opacity-80 hover:underline shrink-0 text-xs flex items-center gap-1"
                       >
                         @{repliedMsg?.userName || "someone"}
                       </button>
@@ -481,7 +481,7 @@ export function ChatArea() {
                             <button onClick={() => { setReactionMessageId(reactionMessageId === msg.id ? null : msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Add Reaction"><Smile className="w-3.5 h-3.5"/></button>
                             <button onClick={() => { setActiveThreadId(msg.id); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply in thread"><MessageSquare className="w-3.5 h-3.5"/></button>
                             <button onClick={() => { setReplyingTo(msg); setOpenMessageOptionsId(null); }} className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded" title="Reply"><Reply className="w-3.5 h-3.5"/></button>
-                            <button onClick={() => { toggleBookmark(msg.id); setOpenMessageOptionsId(null); }} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-emerald-500" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3.5 h-3.5"/></button>
+                            <button onClick={() => { toggleBookmark(msg.id); setOpenMessageOptionsId(null); }} className={`p-1 hover:bg-muted rounded ${bookmarkedMessages?.some(b => b.id === msg.id) ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`} title="Bookmark"><Bookmark className="w-3.5 h-3.5"/></button>
                             {(() => {
                               const currentMember = activeServer?.members?.find(m => m.id === currentUser?.id);
                               const currentRole = activeServer?.roles?.find(r => r.id === currentMember?.roleId);
@@ -617,7 +617,7 @@ export function ChatArea() {
                                       </span>
                                     </div>
                                   </div>
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-foreground/10 text-foreground border border-border">
                                     Team Push Ready
                                   </span>
                                 </div>
@@ -700,16 +700,16 @@ export function ChatArea() {
                                 const events = JSON.parse(calDataMatch[1]);
                                 const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
                                 return (
-                                  <div className="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-emerald-500/5 to-indigo-500/5 border border-emerald-500/20 shadow-xs max-w-md">
+                                  <div className="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-foreground/5 to-muted/40 border border-border shadow-xs max-w-md">
                                     <div className="flex items-center gap-2 mb-2.5">
-                                      <div className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                      <div className="w-7 h-7 rounded-lg bg-foreground text-background flex items-center justify-center shrink-0">
                                         <Calendar className="w-3.5 h-3.5" />
                                       </div>
                                       <div className="min-w-0">
                                         <span className="font-bold text-xs text-foreground block">Today&apos;s Calendar</span>
                                         <span className="text-[10px] text-muted-foreground">{today}</span>
                                       </div>
-                                      <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                      <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-foreground/10 text-foreground border border-border">
                                         {events.length} event{events.length !== 1 ? "s" : ""}
                                       </span>
                                     </div>
@@ -722,7 +722,7 @@ export function ChatArea() {
                                           const endTime = evt.end ? new Date(evt.end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
                                           return (
                                             <div key={i} className="flex items-center gap-2 text-xs">
-                                              <Clock className="w-3 h-3 text-emerald-400 shrink-0" />
+                                              <Clock className="w-3 h-3 text-foreground shrink-0" />
                                               <span className="font-mono text-muted-foreground w-[100px] shrink-0">{startTime}{endTime ? ` – ${endTime}` : ""}</span>
                                               <span className="font-medium text-foreground truncate">{evt.title}</span>
                                             </div>
@@ -739,7 +739,7 @@ export function ChatArea() {
                             }
                             // Fallback: just show a placeholder card
                             return (
-                              <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 text-xs font-mono">
+                              <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-foreground/10 border border-border text-foreground text-xs font-mono">
                                 <Calendar className="w-3.5 h-3.5" />
                                 <span className="font-semibold">Calendar Shared</span>
                               </div>
@@ -759,7 +759,7 @@ export function ChatArea() {
                             <div className="w-5 h-4 border-l-2 border-b-2 border-zinc-600/50 rounded-bl-[8px] -mt-2 ml-1 shrink-0" />
                             <button 
                               onClick={() => setActiveThreadId(msg.id)} 
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-accent/90 border border-border/50/70 text-xs text-foreground/90 transition-all shadow-sm group-hover/branch:border-emerald-500/50 group-hover/branch:shadow-md"
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/80 hover:bg-accent/90 border border-border/50/70 text-xs text-foreground/90 transition-all shadow-sm group-hover/branch:border-foreground/40 group-hover/branch:shadow-md"
                             >
                               {uniqueAvatars.length > 0 && (
                                 <div className="flex -space-x-1.5 overflow-hidden">
@@ -768,13 +768,13 @@ export function ChatArea() {
                                   ))}
                                 </div>
                               )}
-                              <span className="font-semibold text-emerald-500">
+                              <span className="font-semibold text-foreground">
                                 {replyCount} {replyCount === 1 ? "reply" : "replies"}
                               </span>
                               <span className="text-[10px] text-muted-foreground">
                                 Last reply {formatDate(replies[replies.length - 1]?.timestamp || Date.now())}
                               </span>
-                              <span className="text-[10px] text-emerald-500/90 font-bold ml-1">View thread →</span>
+                              <span className="text-[10px] text-foreground/90 font-bold ml-1">View thread →</span>
                             </button>
                           </div>
                         );
@@ -796,7 +796,7 @@ export function ChatArea() {
                               onClick={() => { triggerHaptic("light"); toggleReaction(activeChannel.id, msg.id, emoji); }}
                               className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
                                 userIds.includes(currentUser.id) 
-                                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500" 
+                                  ? "bg-emerald-500/10 border-border text-foreground" 
                                   : "bg-muted/50 border-border hover:bg-muted text-muted-foreground hover:text-foreground"
                               }`}
                             >
@@ -934,13 +934,13 @@ export function ChatArea() {
       {/* Calendar Preview (*gm) */}
       {showCalendarPreview && (
         <div className="px-6 pb-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500/5 to-indigo-500/5 border border-emerald-500/20 shadow-sm max-w-md">
+          <div className="p-3 rounded-xl bg-gradient-to-br from-foreground/5 to-muted/40 border border-border shadow-sm max-w-md">
             <div className="flex items-center gap-2 mb-2">
-              <div className="w-6 h-6 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+              <div className="w-6 h-6 rounded-lg bg-foreground text-background flex items-center justify-center shrink-0">
                 <Calendar className="w-3 h-3" />
               </div>
               <span className="font-bold text-xs text-foreground">Today&apos;s Calendar Preview</span>
-              {calendarLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400 ml-auto" />}
+              {calendarLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-foreground ml-auto" />}
             </div>
             {!currentUser.google_calendar_connected ? (
               <p className="text-xs text-muted-foreground pl-8">
@@ -956,7 +956,7 @@ export function ChatArea() {
                   const startTime = evt.start ? new Date(evt.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "All day";
                   return (
                     <div key={i} className="flex items-center gap-2 text-xs">
-                      <Clock className="w-3 h-3 text-emerald-400 shrink-0" />
+                      <Clock className="w-3 h-3 text-foreground shrink-0" />
                       <span className="font-mono text-muted-foreground w-[80px] shrink-0">{startTime}</span>
                       <span className="font-medium text-foreground truncate">{evt.title}</span>
                     </div>
@@ -965,7 +965,7 @@ export function ChatArea() {
                 {calendarEvents.length > 5 && (
                   <p className="text-[10px] text-muted-foreground">+{calendarEvents.length - 5} more events</p>
                 )}
-                <p className="text-[10px] text-emerald-400 font-semibold mt-1">Press Enter to share in chat ↵</p>
+                <p className="text-[10px] text-foreground font-semibold mt-1">Press Enter to share in chat ↵</p>
               </div>
             )}
           </div>
@@ -1072,7 +1072,7 @@ export function ChatArea() {
                       else setMessage(prev => prev ? `${prev} *gm` : "*gm");
                       setIsIntegrationsOpen(false);
                     }}
-                    className={`absolute top-0 left-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border text-emerald-500 ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+                    className={`absolute top-0 left-0 w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-all shadow-sm bg-card border border-border text-foreground ${isIntegrationsOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                     title="Calendar (*gm)"
                   >
                     <Calendar className="w-3.5 h-3.5" />

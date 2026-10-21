@@ -101,7 +101,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
         <div className="fixed bottom-16 sm:bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:max-w-sm z-50 bg-card/95 backdrop-blur-xl border border-border shadow-2xl rounded-2xl p-4 animate-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-foreground/10 border border-border text-foreground flex items-center justify-center shrink-0">
                 <img src="/flub-icon.png" alt="Flub" className="w-6 h-6 object-contain" />
               </div>
               <div className="min-w-0">
@@ -128,7 +128,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
             </button>
             <button
               onClick={installApp}
-              className="flex-1 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-all shadow-sm flex items-center justify-center gap-1.5"
+              className="flex-1 py-1.5 rounded-xl text-xs font-semibold bg-foreground hover:opacity-90 text-background transition-all shadow-sm flex items-center justify-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Install App</span>

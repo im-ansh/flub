@@ -1,4 +1,21 @@
 @font-face {
+  font-family: 'Terminal Grotesque';
+  src: url('/fonts/terminal-grotesque/terminal-grotesque-webfont.woff2') format('woff2'),
+       url('/fonts/terminal-grotesque/terminal-grotesque-webfont.woff') format('woff'),
+       url('/fonts/terminal-grotesque/terminal-grotesque.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Terminal Grotesque Open';
+  src: url('/fonts/terminal-grotesque/terminal-grotesque_open.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'Michelangelus';
   src: url('/fonts/michelangelus/Michelangelus-Regular.ttf') format('truetype');
   font-weight: 400;
@@ -76,7 +93,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* ─── Dark theme (default) ─── */
+/* ─── Dark theme (default) - Pure Monochrome (White accent) ─── */
 :root {
   --background: oklch(0.10 0 0);
   --foreground: oklch(0.96 0 0);
@@ -84,8 +101,8 @@
   --card-foreground: oklch(0.96 0 0);
   --popover: oklch(0.13 0 0);
   --popover-foreground: oklch(0.96 0 0);
-  --primary: oklch(0.68 0.18 152);
-  --primary-foreground: oklch(1 0 0);
+  --primary: #ffffff;
+  --primary-foreground: #000000;
   --secondary: oklch(0.18 0 0);
   --secondary-foreground: oklch(0.90 0 0);
   --muted: oklch(0.16 0 0);
@@ -96,16 +113,16 @@
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.20 0 0);
   --input: oklch(0.18 0 0);
-  --ring: oklch(0.68 0.18 152);
+  --ring: #ffffff;
   --radius: 0.875rem;
   --sidebar: oklch(0.11 0 0);
   --sidebar-foreground: oklch(0.90 0 0);
-  --sidebar-primary: oklch(0.68 0.18 152);
-  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #000000;
   --sidebar-accent: oklch(0.16 0 0);
   --sidebar-accent-foreground: oklch(0.90 0 0);
   --sidebar-border: oklch(0.18 0 0);
-  --sidebar-ring: oklch(0.68 0.18 152);
+  --sidebar-ring: #ffffff;
 }
 
 
@@ -136,7 +153,7 @@
   /* Extremely subtle borders for depth */
   --border: rgba(0, 0, 0, 0.08);
   --input: rgba(0, 0, 0, 0.08);
-  --ring: #007aff;
+  --ring: #000000;
   --radius: 14px;
   
   /* Sidebars */
@@ -147,14 +164,33 @@
   --sidebar-accent: #e5e5ea;
   --sidebar-accent-foreground: #1d1d1f;
   --sidebar-border: rgba(0, 0, 0, 0.05);
-  --sidebar-ring: #007aff;
+  --sidebar-ring: #000000;
 }
 
-/* ─── Pastel Accent Variations ─── */
-[data-accent="mint"] {
-  --primary: oklch(0.65 0.13 155);
-  --ring: oklch(0.65 0.13 155);
-  --sidebar-primary: oklch(0.65 0.13 155);
+/* ─── Monochrome Default Accent (White in Dark, Black in Light) ─── */
+[data-accent="monochrome"],
+[data-accent="mint"],
+:root:not([data-accent]) {
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --ring: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-ring: #ffffff;
+}
+
+:root.light[data-accent="monochrome"],
+.light[data-accent="monochrome"],
+[data-theme="light"][data-accent="monochrome"],
+:root.light[data-accent="mint"],
+.light[data-accent="mint"],
+[data-theme="light"][data-accent="mint"] {
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --ring: #000000;
+  --sidebar-primary: #000000;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #000000;
 }
 [data-accent="lavender"] {
   --primary: oklch(0.65 0.14 295);
@@ -191,6 +227,12 @@
 }
 .font-mono {
   font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.font-terminal {
+  font-family: 'Terminal Grotesque', var(--font-geist-mono), monospace;
+}
+.font-terminal-open {
+  font-family: 'Terminal Grotesque Open', 'Terminal Grotesque', monospace;
 }
 
 /* ─── Custom Keyframes ─── */

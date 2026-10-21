@@ -78,9 +78,9 @@ export function VoiceRoomsList() {
             return (
               <div 
                 key={room.id}
-                className={`group border rounded-xl overflow-hidden transition-all duration-200 ${isActive ? 'bg-card border-emerald-500/30 ring-1 ring-emerald-500/20' : 'bg-card border-border hover:border-border/80'}`}
+                className={`group border rounded-xl overflow-hidden transition-all duration-200 ${isActive ? 'bg-card border-foreground/30 ring-1 ring-foreground/20' : 'bg-card border-border hover:border-border/80'}`}
               >
-                <div className={`h-2 w-full ${isActive ? 'bg-emerald-500' : 'bg-muted group-hover:bg-muted-foreground/20'} transition-colors`} />
+                <div className={`h-2 w-full ${isActive ? 'bg-foreground' : 'bg-muted group-hover:bg-muted-foreground/20'} transition-colors`} />
                 <div className="p-5">
                   <div className="flex justify-between items-start mb-4">
                     <h3 className="font-semibold text-foreground truncate pr-2">{room.name}</h3>

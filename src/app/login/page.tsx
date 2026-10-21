@@ -229,13 +229,13 @@ export default function Login() {
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
         
         {/* Animated Orbs */}
-        <div className="absolute top-1/4 -left-20 w-96 h-96 bg-emerald-500/20 rounded-full blur-[100px] animate-float pointer-events-none" />
+        <div className="absolute top-1/4 -left-20 w-96 h-96 bg-white/5 rounded-full blur-[100px] animate-float pointer-events-none" />
         <div className="absolute bottom-1/4 right-0 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px] animate-float delay-500 pointer-events-none" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-purple-500/5 rounded-full blur-[150px] animate-pulse delay-700 pointer-events-none" />
 
         {/* Floating Glass Widgets */}
         <div className="absolute top-1/3 right-1/4 w-14 h-14 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center animate-float delay-200 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer">
-          <MessageCircle className="w-6 h-6 text-emerald-400" />
+          <MessageCircle className="w-6 h-6 text-white/80" />
         </div>
         <div className="absolute bottom-1/3 left-1/4 w-20 h-20 bg-white/5 border border-white/10 rounded-3xl flex items-center justify-center animate-float delay-700 backdrop-blur-xl shadow-2xl hover:scale-110 transition-transform cursor-pointer">
           <Video className="w-8 h-8 text-blue-400" />
@@ -263,7 +263,7 @@ export default function Login() {
             Stop switching between chat apps, whiteboards, and project trackers. Flub brings everything into one unified, edge-optimized environment.
           </p>
           <div className="flex items-center gap-3 text-sm font-mono text-muted-foreground">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
             Operational Edge Network
           </div>
         </div>

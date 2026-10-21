@@ -33,13 +33,13 @@ export function ThreadSidebar() {
       <div className="w-full md:w-[360px] lg:w-[420px] border-l border-border bg-card flex flex-col flex-shrink-0 z-50 shadow-2xl md:shadow-none fixed inset-0 md:static">
         <div className="p-4 border-b border-border flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <GitBranch className="w-4 h-4 text-emerald-400" />
+            <GitBranch className="w-4 h-4 text-foreground" />
             <h3 className="font-semibold text-sm">Thread</h3>
           </div>
           <button onClick={() => setActiveThreadId(null)} className="p-1 hover:bg-muted rounded"><X className="w-4 h-4"/></button>
         </div>
         <div className="p-8 text-center text-muted-foreground text-sm flex items-center justify-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+          <Loader2 className="w-4 h-4 animate-spin text-foreground" />
           <span>Loading thread...</span>
         </div>
       </div>
@@ -74,7 +74,7 @@ export function ThreadSidebar() {
       {/* Header */}
       <div className="h-14 border-b border-border flex items-center justify-between px-4 bg-background/80 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-foreground/10 text-foreground border border-border flex items-center justify-center shrink-0">
             <GitBranch className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -101,9 +101,9 @@ export function ThreadSidebar() {
         {/* ROOT MESSAGE (The Trunk) */}
         <div className="relative group">
           {/* Root Message Box */}
-          <div className="p-3.5 rounded-xl bg-muted/40 border border-border/80 shadow-sm relative z-10 transition-all hover:border-emerald-500/40">
+          <div className="p-3.5 rounded-xl bg-muted/40 border border-border/80 shadow-sm relative z-10 transition-all hover:border-border">
             <div className="flex items-center gap-2 mb-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-foreground/10 text-foreground border border-border">
                 <GitBranch className="w-2.5 h-2.5" />
                 Root Message
               </span>
@@ -117,7 +117,7 @@ export function ThreadSidebar() {
                 <img 
                   src={rootMessage.userAvatar || "https://github.com/shadcn.png"} 
                   alt={rootMessage.userName} 
-                  className="w-9 h-9 rounded-full bg-muted object-cover ring-2 ring-emerald-500/30" 
+                  className="w-9 h-9 rounded-full bg-muted object-cover ring-2 ring-foreground/20" 
                 />
               </div>
 
@@ -136,7 +136,7 @@ export function ThreadSidebar() {
         {/* TREE CONNECTOR LINE & REPLIES */}
         <div className="relative pl-6 pt-1">
           {/* Continuous vertical trunk spine line */}
-          <div className="absolute left-[13px] top-0 bottom-4 w-[2px] bg-gradient-to-b from-emerald-500/50 via-zinc-700/60 to-zinc-700/20 pointer-events-none" />
+          <div className="absolute left-[13px] top-0 bottom-4 w-[2px] bg-gradient-to-b from-foreground/40 via-zinc-700/60 to-zinc-700/20 pointer-events-none" />
 
           {replies.length === 0 ? (
             <div className="py-8 text-center text-xs text-muted-foreground pl-2">
@@ -149,10 +149,10 @@ export function ThreadSidebar() {
               {replies.map((r, i) => (
                 <div key={r.id} className="relative group/reply">
                   {/* Curved branch line connecting to the spine */}
-                  <div className="absolute -left-[11px] top-3.5 w-4 h-4 border-b-2 border-l-2 border-zinc-600/70 rounded-bl-[8px] pointer-events-none group-hover/reply:border-emerald-400 transition-colors" />
+                  <div className="absolute -left-[11px] top-3.5 w-4 h-4 border-b-2 border-l-2 border-zinc-600/70 rounded-bl-[8px] pointer-events-none group-hover/reply:border-foreground transition-colors" />
                   
                   {/* Branch node dot */}
-                  <div className="absolute -left-[14px] top-[18px] w-2 h-2 rounded-full bg-zinc-600 group-hover/reply:bg-emerald-400 transition-colors ring-2 ring-card pointer-events-none" />
+                  <div className="absolute -left-[14px] top-[18px] w-2 h-2 rounded-full bg-zinc-600 group-hover/reply:bg-foreground transition-colors ring-2 ring-card pointer-events-none" />
 
                   {/* Reply Card */}
                   <div className="p-3 rounded-xl bg-card border border-border/70 hover:border-border/50 hover:bg-muted/30 transition-all shadow-sm">
@@ -203,7 +203,7 @@ export function ThreadSidebar() {
             value={replyContent}
             onChange={e => setReplyContent(e.target.value)}
             placeholder={`Reply to branch...`}
-            className="w-full bg-muted/60 border border-border rounded-xl pl-3.5 pr-28 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-500/60 focus:border-emerald-500/60 transition-all placeholder:text-muted-foreground"
+            className="w-full bg-muted/60 border border-border rounded-xl pl-3.5 pr-28 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring focus:border-border transition-all placeholder:text-muted-foreground"
             autoFocus
           />
 

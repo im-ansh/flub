@@ -722,7 +722,7 @@ export const useAppStore = create<AppState>()(
   setShortcutsModalOpen: (open: boolean) => set({ isShortcutsModalOpen: open }),
 
   theme: (typeof window !== "undefined" ? (localStorage.getItem("flub-theme") as any) || "dark" : "dark"),
-  accentColor: (typeof window !== "undefined" ? (localStorage.getItem("flub-accent") as any) || "mint" : "mint"),
+  accentColor: (typeof window !== "undefined" ? (localStorage.getItem("flub-accent") as any) || "monochrome" : "monochrome"),
   setAccentColor: (accent: "mint" | "lavender" | "sky" | "peach" | "amber") => {
     if (typeof window !== "undefined") {
       localStorage.setItem("flub-accent", accent);

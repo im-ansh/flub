@@ -49,8 +49,8 @@ export function ServersSidebar() {
           <div className={cn(
             "h-11 w-11 flex items-center justify-center transition-all duration-200 cursor-pointer shadow-xs",
             isDMsActive
-              ? "rounded-[14px] bg-emerald-500 text-white shadow-emerald-500/20"
-              : "rounded-[22px] bg-card border border-border/80 text-muted-foreground hover:rounded-[14px] hover:bg-emerald-500 hover:text-white hover:border-transparent transition-all"
+              ? "rounded-[14px] bg-foreground text-background shadow-xs"
+              : "rounded-[22px] bg-card border border-border/80 text-muted-foreground hover:rounded-[14px] hover:bg-foreground hover:text-background hover:border-transparent transition-all"
           )}>
             <img src="/flub-icon.png" alt="Flub" className="h-6 w-6 object-contain" />
           </div>
